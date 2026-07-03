@@ -1,5 +1,6 @@
 package net.mt1006.mocap.mocap.playing.modifiers;
 
+import com.google.common.collect.Iterables;
 import net.mt1006.mocap.utils.ImpersonateCompat;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
@@ -90,7 +91,7 @@ public class PlayerSkin implements MocapPlayerSkin
 				for (ServerPlayer p : info.getServer().getPlayerList().getPlayers()) {
 					if (ImpersonateCompat.getShownName(p).equalsIgnoreCase(path)) {
 						GameProfile gp = ImpersonateCompat.getEditedProfile(p).orElse(p.getGameProfile());
-						Property skinProp = com.google.common.collect.Iterables.getFirst(gp.properties().get("textures"), null);
+						Property skinProp = Iterables.getFirst(gp.properties().get("textures"), null);
 						if (skinProp != null) return skinProp;
 						break;
 					}

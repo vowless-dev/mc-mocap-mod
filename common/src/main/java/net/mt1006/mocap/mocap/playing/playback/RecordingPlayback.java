@@ -1,5 +1,6 @@
 package net.mt1006.mocap.mocap.playing.playback;
 
+import com.google.common.collect.Iterables;
 import net.mt1006.mocap.utils.ImpersonateCompat;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
@@ -176,7 +177,7 @@ public class RecordingPlayback extends Playback
 				if (sourcePlayer != null) {
 					profileName = ImpersonateCompat.getShownName(sourcePlayer);
 					ProfileUtils.Profile fetched = ProfileUtils.getProfile(info.getServer(), MocapPlayerNameHandling.IGNORE_AND_REPLACE_CASING, profileName, true);
-					Property skinProp = fetched.skin != null ? fetched.skin : com.google.common.collect.Iterables.getFirst(sourcePlayer.getGameProfile().properties().get("textures"), null);
+					Property skinProp = fetched.skin != null ? fetched.skin : Iterables.getFirst(sourcePlayer.getGameProfile().properties().get("textures"), null);
 					return fetchSkin ? ProfileUtils.Profile.withSkin(profileName, skinProp) : ProfileUtils.Profile.withoutSkin(profileName);
 				} else {
 					profileName = "Player";

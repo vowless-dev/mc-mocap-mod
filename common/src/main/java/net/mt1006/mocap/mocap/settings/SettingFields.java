@@ -1,9 +1,6 @@
 package net.mt1006.mocap.mocap.settings;
 
-import com.mojang.brigadier.arguments.ArgumentType;
-import com.mojang.brigadier.arguments.BoolArgumentType;
-import com.mojang.brigadier.arguments.DoubleArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.arguments.*;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
@@ -48,6 +45,11 @@ public class SettingFields
 	public EntityFilterField add(String name, EntityFilter val)
 	{
 		return addField(name, new EntityFilterField(name, val));
+	}
+
+	public IntegerField add(String name, int val)
+	{
+		return addField(name, new IntegerField(name, val));
 	}
 
 	private <T extends Field<?>> T addField(String name, T field)
@@ -338,6 +340,29 @@ public class SettingFields
 				if (str.startsWith(remaining)) { builder.suggest(str); }
 			}
 			return builder.buildFuture();
+		}
+	}
+
+	public static class IntegerField extends Field<Integer>
+	{
+		public IntegerField(String name, int val)
+		{
+			super(name, val);
+		}
+
+		@Override public Integer parseFromString(String str)
+		{
+			return Integer.parseInt(str);
+		}
+
+		@Override public Integer parseFromCommand(FullCommandInfo info)
+		{
+			return info.getInteger("new_value");
+		}
+
+		@Override public ArgumentType<?> getArgumentType()
+		{
+			return IntegerArgumentType.integer();
 		}
 	}
 }

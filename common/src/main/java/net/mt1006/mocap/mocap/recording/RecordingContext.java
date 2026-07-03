@@ -1,14 +1,14 @@
 package net.mt1006.mocap.mocap.recording;
 
+import com.google.common.collect.Iterables;
+import com.mojang.authlib.properties.Property;
+import net.mt1006.mocap.api.v1.controller.config.*;
 import net.mt1006.mocap.utils.ImpersonateCompat;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import net.mt1006.mocap.api.v1.controller.config.MocapOnChangeDimension;
-import net.mt1006.mocap.api.v1.controller.config.MocapOnDeath;
-import net.mt1006.mocap.api.v1.controller.config.MocapRecordingConfig;
 import net.mt1006.mocap.api.v1.controller.playable.MocapActiveRecording;
 import net.mt1006.mocap.api.v1.events.MocapEvents;
 import net.mt1006.mocap.api.v1.extension.MocapRecordingContext;
@@ -19,6 +19,7 @@ import net.mt1006.mocap.mocap.actions.*;
 import net.mt1006.mocap.mocap.files.RecordingData;
 import net.mt1006.mocap.mocap.files.RecordingFiles;
 import net.mt1006.mocap.mocap.playing.playable.ActiveRecording;
+import net.mt1006.mocap.utils.ProfileUtils;
 import net.mt1006.mocap.utils.Utils;
 import org.jetbrains.annotations.Nullable;
 
@@ -58,10 +59,10 @@ public class RecordingContext implements MocapRecordingContext
 		GameProfile editedProfile = ImpersonateCompat.getEditedProfile(recordedPlayer).orElse(recordedPlayer.getGameProfile());
 		data.assignedProfile = RecordingData.AssignedProfile.create(editedProfile, config.getAssignProfile());
 
-		if (config.getAssignProfile() == net.mt1006.mocap.api.v1.controller.config.MocapAssignProfile.FULL) {
+		if (config.getAssignProfile() == MocapAssignProfile.FULL) {
 			String fakeName = ImpersonateCompat.getShownName(recordedPlayer);
-			net.mt1006.mocap.utils.ProfileUtils.Profile fetched = net.mt1006.mocap.utils.ProfileUtils.getProfile(recordedPlayer.level().getServer(), net.mt1006.mocap.api.v1.controller.config.MocapPlayerNameHandling.IGNORE_AND_REPLACE_CASING, fakeName, true);
-			com.mojang.authlib.properties.Property skinProp = fetched.skin != null ? fetched.skin : com.google.common.collect.Iterables.getFirst(editedProfile.properties().get("textures"), null);
+			ProfileUtils.Profile fetched = ProfileUtils.getProfile(recordedPlayer.level().getServer(), MocapPlayerNameHandling.IGNORE_AND_REPLACE_CASING, fakeName, true);
+			Property skinProp = fetched.skin != null ? fetched.skin : Iterables.getFirst(editedProfile.properties().get("textures"), null);
 			if (skinProp != null) {
 				data.assignedProfile = new RecordingData.AssignedProfile(fakeName, recordedPlayer.getUUID(), skinProp.value(), skinProp.signature());
 			}

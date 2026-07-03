@@ -57,6 +57,8 @@ public class Settings
 	static final SettingFields.EnumField<MocapNbtRecordingMode> NBT_RECORDING_MODE = ADVANCED.add(fields.add("nbt_recording_mode", MocapNbtRecordingMode.FILTERED));
 	public static final SettingFields.BooleanField USE_AUTHLIB_SERVICES = ADVANCED.add(fields.add("use_authlib_services", false));
 
+	public static final SettingFields.IntegerField SCENE_AUTO_INDEX = ADVANCED.add(fields.add("scene_auto_index", 1));
+
 	public static void save()
 	{
 		fields.save();

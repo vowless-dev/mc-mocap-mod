@@ -13,7 +13,10 @@ import net.mt1006.mocap.api.v1.io.CommandOutput;
 import net.mt1006.mocap.command.CommandSuggestions;
 import net.mt1006.mocap.command.CommandsContext;
 import net.mt1006.mocap.mocap.files.RecordingFiles;
+import net.mt1006.mocap.mocap.files.SceneData;
+import net.mt1006.mocap.mocap.files.SceneFiles;
 import net.mt1006.mocap.mocap.playing.PlaybackManager;
+import net.mt1006.mocap.mocap.playing.modifiers.PlaybackModifiers;
 import net.mt1006.mocap.mocap.playing.playable.ActiveRecording;
 import net.mt1006.mocap.mocap.playing.playable.RecordingFile;
 import net.mt1006.mocap.mocap.settings.Settings;
@@ -128,6 +131,23 @@ public class RecordingManager
 		boolean success = resolvedContexts.isSingle
 				? stopSingle(info, resolvedContexts.list.iterator().next(), info.getSourcePlayer())
 				: stopMultiple(info, resolvedContexts.list);
+
+		// save automatically if multiple recordings
+		if (!resolvedContexts.isSingle) {
+			// make scene
+			SceneFiles.add(info, SceneFiles.getAutoSceneName());
+
+			for (RecordingContext ctx : resolvedContexts.list) {
+				String name = info.getSourcePlayer().getName().getString().toLowerCase() + "." + ctx.recordedPlayer.getName().getString().toLowerCase() + "_" + Settings.SCENE_AUTO_INDEX.val;
+				saveSingle(info, ctx, name, false);
+
+				// add element
+				SceneFiles.addElement(info, SceneFiles.getAutoSceneName(), new SceneData.Element(name, PlaybackModifiers.DEFAULT));
+			}
+
+			Settings.SCENE_AUTO_INDEX.val++;
+			Settings.save();
+		}
 
 		if (CommandsContext.haveSyncEnabled != 0) { refreshSyncOnStop(resolvedContexts); }
 		return success;

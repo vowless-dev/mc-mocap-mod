@@ -3,7 +3,6 @@ package net.mt1006.mocap.utils;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.server.level.ServerPlayer;
-import net.mt1006.mocap.MocapMod;
 
 import java.lang.reflect.Method;
 import java.util.Optional;

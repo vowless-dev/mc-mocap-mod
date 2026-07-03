@@ -13,13 +13,13 @@ import net.mt1006.mocap.api.v1.modifiers.MocapModifiers;
 import net.mt1006.mocap.command.CommandSuggestions;
 import net.mt1006.mocap.command.CommandUtils;
 import net.mt1006.mocap.command.io.FullCommandInfo;
+import net.mt1006.mocap.mocap.playing.modifiers.PlaybackModifiers;
 import net.mt1006.mocap.mocap.playing.playable.SceneFile;
+import net.mt1006.mocap.mocap.recording.RecordingContext;
+import net.mt1006.mocap.mocap.settings.Settings;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Locale;
+import java.util.*;
 
 public class SceneFiles
 {
@@ -39,6 +39,11 @@ public class SceneFiles
 		boolean success = sceneData.save(out, file, name, "scenes.add.success", "scenes.add.error");
 		if (success) { CommandSuggestions.inputSet.add(nameWithDot(name)); }
 		return success;
+	}
+
+	public static String getAutoSceneName()
+	{
+		return "scene" + Settings.SCENE_AUTO_INDEX.val;
 	}
 
 	public static boolean addElement(CommandOutput out, String name, MocapSceneElement element)

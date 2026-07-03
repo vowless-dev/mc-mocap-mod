@@ -1,5 +1,7 @@
 package net.mt1006.mocap.command;
 
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.server.level.ServerPlayer;
 import net.mt1006.mocap.utils.ImpersonateCompat;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -60,10 +62,10 @@ public class CommandSuggestions
 		return builder.buildFuture();
 	}
 
-	public static CompletableFuture<Suggestions> onlinePlayers(CommandContext<net.minecraft.commands.CommandSourceStack> ctx, SuggestionsBuilder builder)
+	public static CompletableFuture<Suggestions> onlinePlayers(CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder)
 	{
 		String remaining = builder.getRemaining().toLowerCase(java.util.Locale.ROOT);
-		for (net.minecraft.server.level.ServerPlayer player : ctx.getSource().getServer().getPlayerList().getPlayers())
+		for (ServerPlayer player : ctx.getSource().getServer().getPlayerList().getPlayers())
 		{
 			String name = ImpersonateCompat.getShownName(player);
 			if (name.toLowerCase(java.util.Locale.ROOT).startsWith(remaining))
