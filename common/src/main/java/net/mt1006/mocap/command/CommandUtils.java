@@ -27,7 +27,7 @@ public class CommandUtils
 {
 	public static ArgumentBuilder<CommandSourceStack, ?> playerNameArgument(Command<CommandSourceStack> command)
 	{
-		return Commands.argument("player_name", StringArgumentType.string()).executes(command);
+		return Commands.argument("player_name", StringArgumentType.string()).suggests(CommandSuggestions::onlinePlayers).executes(command);
 	}
 
 	public static ArgumentBuilder<CommandSourceStack, ?> playerArguments(CommandBuildContext buildContext, Command<CommandSourceStack> command)
@@ -40,7 +40,7 @@ public class CommandUtils
 	{
 		String prefix = simpleModifiersMode ? "skin_" : "";
 
-		builder.then(Commands.literal(prefix + "from_player").then(Commands.argument("skin_player_name", StringArgumentType.greedyString()).executes(command)));
+		builder.then(Commands.literal(prefix + "from_player").then(Commands.argument("skin_player_name", StringArgumentType.greedyString()).suggests(CommandSuggestions::onlinePlayers).executes(command)));
 		builder.then(Commands.literal(prefix + "from_file").
 			then(Commands.argument("skin_filename", StringArgumentType.greedyString()).suggests(CommandSuggestions::skinFile).executes(command)));
 		builder.then(Commands.literal(prefix + "from_mineskin").then(Commands.argument("mineskin_url", StringArgumentType.greedyString()).executes(command)));
@@ -226,6 +226,18 @@ public class CommandUtils
 		if (pos < 0) { pos += size; }
 		if (pos >= size || pos < 0) { return null; }
 		return nodes.get(pos).getNode().getName();
+	}
+
+	public static @Nullable String getRawArgument(CommandContext<?> ctx, String name)
+	{
+		for (ParsedCommandNode<?> node : ctx.getNodes())
+		{
+			if (node.getNode().getName().equals(name))
+			{
+				return node.getRange().get(ctx.getInput());
+			}
+		}
+		return null;
 	}
 
 	public interface TriFunction<T, U, V, R>

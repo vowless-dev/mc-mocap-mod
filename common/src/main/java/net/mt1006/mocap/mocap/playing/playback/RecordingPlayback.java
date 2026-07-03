@@ -1,5 +1,6 @@
 package net.mt1006.mocap.mocap.playing.playback;
 
+import net.mt1006.mocap.utils.ImpersonateCompat;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import net.minecraft.core.registries.Registries;
@@ -158,16 +159,29 @@ public class RecordingPlayback extends Playback
 		if (profileName == null)
 		{
 			boolean startAsRecorded = config.getStartAsRecorded();
-			if (startAsRecorded && recordedProfile.name() != null && recordedProfile.skinValue() != null && recordedProfile.skinSignature() != null)
+			if (startAsRecorded && recordedProfile.name() != null && recordedProfile.skinValue() != null)
 			{
 				return ProfileUtils.Profile.withSkin(recordedProfile.name(),
 						new Property("textures", recordedProfile.skinValue(), recordedProfile.skinSignature()));
 			}
 
-			if (startAsRecorded && recordedProfile.name() != null) { profileName = recordedProfile.name(); }
-			else if (entity instanceof ServerPlayer) { profileName = ((ServerPlayer)entity).getGameProfile().name(); }
-			else if (!playerList.getPlayers().isEmpty()) { profileName = playerList.getPlayers().get(0).getGameProfile().name(); }
-			else { profileName = "Player"; }
+			if (startAsRecorded && recordedProfile.name() != null) {
+				profileName = recordedProfile.name();
+			}
+			else
+			{
+				ServerPlayer sourcePlayer = null;
+				if (entity instanceof ServerPlayer) { sourcePlayer = (ServerPlayer)entity; }
+
+				if (sourcePlayer != null) {
+					profileName = ImpersonateCompat.getShownName(sourcePlayer);
+					ProfileUtils.Profile fetched = ProfileUtils.getProfile(info.getServer(), MocapPlayerNameHandling.IGNORE_AND_REPLACE_CASING, profileName, true);
+					Property skinProp = fetched.skin != null ? fetched.skin : com.google.common.collect.Iterables.getFirst(sourcePlayer.getGameProfile().properties().get("textures"), null);
+					return fetchSkin ? ProfileUtils.Profile.withSkin(profileName, skinProp) : ProfileUtils.Profile.withoutSkin(profileName);
+				} else {
+					profileName = "Player";
+				}
+			}
 		}
 
 		return (fetchSkin || config.getPlayerNameHandling() == MocapPlayerNameHandling.IGNORE_AND_REPLACE_CASING)

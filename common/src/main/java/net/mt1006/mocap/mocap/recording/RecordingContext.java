@@ -1,5 +1,7 @@
 package net.mt1006.mocap.mocap.recording;
 
+import net.mt1006.mocap.utils.ImpersonateCompat;
+import com.mojang.authlib.GameProfile;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -53,7 +55,17 @@ public class RecordingContext implements MocapRecordingContext
 
 		this.positionTracker.writeStartPos(data);
 
-		data.assignedProfile = RecordingData.AssignedProfile.create(recordedPlayer.getGameProfile(), config.getAssignProfile());
+		GameProfile editedProfile = ImpersonateCompat.getEditedProfile(recordedPlayer).orElse(recordedPlayer.getGameProfile());
+		data.assignedProfile = RecordingData.AssignedProfile.create(editedProfile, config.getAssignProfile());
+
+		if (config.getAssignProfile() == net.mt1006.mocap.api.v1.controller.config.MocapAssignProfile.FULL) {
+			String fakeName = ImpersonateCompat.getShownName(recordedPlayer);
+			net.mt1006.mocap.utils.ProfileUtils.Profile fetched = net.mt1006.mocap.utils.ProfileUtils.getProfile(recordedPlayer.level().getServer(), net.mt1006.mocap.api.v1.controller.config.MocapPlayerNameHandling.IGNORE_AND_REPLACE_CASING, fakeName, true);
+			com.mojang.authlib.properties.Property skinProp = fetched.skin != null ? fetched.skin : com.google.common.collect.Iterables.getFirst(editedProfile.properties().get("textures"), null);
+			if (skinProp != null) {
+				data.assignedProfile = new RecordingData.AssignedProfile(fakeName, recordedPlayer.getUUID(), skinProp.value(), skinProp.signature());
+			}
+		}
 		if (config.getAssignDimension()) { data.dimensionId = recordedPlayer.level().dimension().identifier(); }
 	}
 

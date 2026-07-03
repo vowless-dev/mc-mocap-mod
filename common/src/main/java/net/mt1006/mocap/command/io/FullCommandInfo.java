@@ -1,5 +1,6 @@
 package net.mt1006.mocap.command.io;
 
+import net.mt1006.mocap.utils.ImpersonateCompat;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -154,6 +155,37 @@ public class FullCommandInfo implements CommandInfo
 	{
 		try { return StringArgumentType.getString(ctx, name); }
 		catch (Exception e) { return null; }
+	}
+
+	public @Nullable ServerPlayer resolvePlayerByName(String name)
+	{
+		if (name == null || name.isEmpty()) { return null; }
+
+		// exact match on display name (including Impersonate)
+		for (ServerPlayer player : server.getPlayerList().getPlayers())
+		{
+			if (ImpersonateCompat.getShownName(player).equals(name)) { return player; }
+		}
+
+		// case-insensitive match on display name (including Impersonate)
+		for (ServerPlayer player : server.getPlayerList().getPlayers())
+		{
+			if (ImpersonateCompat.getShownName(player).equalsIgnoreCase(name)) { return player; }
+		}
+
+		// exact match on actual username
+		for (ServerPlayer player : server.getPlayerList().getPlayers())
+		{
+			if (player.getGameProfile().name().equals(name)) { return player; }
+		}
+
+		// case-insensitive match on actual username
+		for (ServerPlayer player : server.getPlayerList().getPlayers())
+		{
+			if (player.getGameProfile().name().equalsIgnoreCase(name)) { return player; }
+		}
+
+		return null;
 	}
 
 	public @Nullable MocapPlayerSkin getPlayerSkin()

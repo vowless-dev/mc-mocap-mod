@@ -27,33 +27,49 @@ public class RecordingCommand
 		LiteralArgumentBuilder<CommandSourceStack> commandBuilder = Commands.literal("recording");
 
 		commandBuilder.then(Commands.literal("start").executes(COMMAND_START).
-			then(Commands.argument("player", EntityArgument.players()).executes(COMMAND_START).
-			then(Commands.argument("instant_save", StringArgumentType.string()).executes(COMMAND_START))));
+				then(Commands.argument("player", EntityArgument.players()).suggests(CommandSuggestions::onlinePlayers).executes(COMMAND_START).
+						then(Commands.argument("instant_save", StringArgumentType.string()).executes(COMMAND_START))));
 		commandBuilder.then(Commands.literal("stop").executes(CommandUtils.command(RecordingCommand::stop)).
-			then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions::currentlyRecorded).executes(CommandUtils.command(RecordingCommand::stop))));
+				then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions::currentlyRecorded).executes(CommandUtils.command(RecordingCommand::stop))));
 		commandBuilder.then(Commands.literal("discard").executes(CommandUtils.command(RecordingCommand::discard)).
-			then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions::currentlyRecorded).executes(CommandUtils.command(RecordingCommand::discard))));
+				then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions::currentlyRecorded).executes(CommandUtils.command(RecordingCommand::discard))));
 		commandBuilder.then(Commands.literal("save").then(CommandUtils.withStringArgument(RecordingCommand::saveAuto, "name").
-			then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions::currentlyRecorded).executes(CommandUtils.command(RecordingCommand::saveSpecific)))));
+				then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions::currentlyRecorded).executes(CommandUtils.command(RecordingCommand::saveSpecific)))));
 		commandBuilder.then(Commands.literal("list").executes(CommandUtils.command(RecordingCommand::list)).
-			then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions::currentlyRecorded).executes(CommandUtils.command(RecordingCommand::list))));
+				then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions::currentlyRecorded).executes(CommandUtils.command(RecordingCommand::list))));
 
 		return commandBuilder;
 	}
 
 	private static boolean start(FullCommandInfo info)
 	{
-		Collection<ServerPlayer> players;
+		Collection<ServerPlayer> players = null;
 		String instantSave = null;
 
-		try
-		{
-			players = EntityArgument.getOptionalPlayers(info.ctx, "player");
-			if (players.isEmpty()) { return info.sendFailure("recording.start.player_not_found"); }
+		String playerNameArg = CommandUtils.getRawArgument(info.ctx, "player");
 
-			instantSave = info.getNullableString("instant_save");
+		if (playerNameArg != null)
+		{
+			ServerPlayer resolvedPlayer = info.resolvePlayerByName(playerNameArg);
+			if (resolvedPlayer != null)
+			{
+				players = List.of(resolvedPlayer);
+			}
+			else
+			{
+				try
+				{
+					players = EntityArgument.getOptionalPlayers(info.ctx, "player");
+				}
+				catch (Exception e) {}
+
+				if (players == null || players.isEmpty())
+				{
+					return info.sendFailure("recording.start.player_not_found");
+				}
+			}
 		}
-		catch (Exception e)
+		else
 		{
 			Entity entity = info.getSourceEntity();
 			if (!(entity instanceof ServerPlayer))
@@ -63,9 +79,10 @@ public class RecordingCommand
 						? "recording.start.player_not_specified.with_tip"
 						: "recording.start.player_not_specified.no_tip");
 			}
-
 			players = List.of((ServerPlayer)entity);
 		}
+
+		instantSave = info.getNullableString("instant_save");
 
 		RecordingSource source = RecordingSource.forCommand(info);
 		int successes = 0;
