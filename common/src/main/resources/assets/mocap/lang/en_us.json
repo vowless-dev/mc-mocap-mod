@@ -105,6 +105,9 @@
 
   "mocap.recordings.failure.already_exists": "Recording with this name already exists!",
   "mocap.recordings.failure.already_exists.alternative": "Try \"%s\" instead",
+  "mocap.recordings.failure.not_found": "§lError:§r recording not found!",
+  "mocap.recordings.failure.failed_to_load": "§lError:§r failed to load the recording!",
+  "mocap.recordings.disguise.success": "Successfully disguised recording \"%s\" as \"%s\"!",
 
 
   "mocap.scenes.add.error": "§lError:§r unable to add scene!",
@@ -132,6 +135,11 @@
 
   "mocap.scenes.modify.error": "§lError:§r unable to modify scene element!",
   "mocap.scenes.modify.success": "Element successfully modified",
+  "mocap.scenes.randomize.list_not_found": "§lError:§r mocap_files/randomize/list.txt not found!",
+  "mocap.scenes.randomize.read_error": "§lError:§r Failed to read randomize lists!",
+  "mocap.scenes.randomize.no_names": "§lError:§r Randomize list contains no valid names after excluding!",
+  "mocap.scenes.randomize.success": "Successfully randomized element names and skins in the scene!",
+  "mocap.scenes.randomize.error": "§lError:§r failed to randomize elements in scene!",
 
   "mocap.scenes.element_info.info": "§l[SCENE ELEMENT INFORMATION]§r",
   "mocap.scenes.element_info.id": "§lScene/Position:§r %s / %d",

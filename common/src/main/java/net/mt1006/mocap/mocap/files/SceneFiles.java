@@ -10,15 +10,16 @@ import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.api.v1.controller.playable.MocapSceneElement;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
 import net.mt1006.mocap.api.v1.modifiers.MocapModifiers;
+import net.mt1006.mocap.api.v1.modifiers.MocapPlayerSkin;
 import net.mt1006.mocap.command.CommandSuggestions;
 import net.mt1006.mocap.command.CommandUtils;
 import net.mt1006.mocap.command.io.FullCommandInfo;
-import net.mt1006.mocap.mocap.playing.modifiers.PlaybackModifiers;
+import net.mt1006.mocap.mocap.playing.modifiers.PlayerSkin;
+import net.mt1006.mocap.mocap.playing.playable.RecordingFile;
 import net.mt1006.mocap.mocap.playing.playable.SceneFile;
-import net.mt1006.mocap.mocap.recording.RecordingContext;
-import net.mt1006.mocap.mocap.settings.Settings;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.File;
 import java.util.*;
 
 public class SceneFiles
@@ -39,11 +40,6 @@ public class SceneFiles
 		boolean success = sceneData.save(out, file, name, "scenes.add.success", "scenes.add.error");
 		if (success) { CommandSuggestions.inputSet.add(nameWithDot(name)); }
 		return success;
-	}
-
-	public static String getAutoSceneName()
-	{
-		return "scene" + Settings.SCENE_AUTO_INDEX.val;
 	}
 
 	public static boolean addElement(CommandOutput out, String name, MocapSceneElement element)
@@ -79,6 +75,100 @@ public class SceneFiles
 
 		sceneData.elements.set(pos - 1, newElement);
 		return sceneData.save(info, file, name, "scenes.modify.success", "scenes.modify.error");
+	}
+
+	public static boolean addToExcludeList(CommandOutput out, String name)
+	{
+		try {
+			File excludeFile = new java.io.File(Files.randomizeDirectory, "exclude.txt");
+			if (!excludeFile.exists()) { excludeFile.createNewFile(); }
+			java.nio.file.Files.writeString(excludeFile.toPath(), name + System.lineSeparator(), java.nio.file.StandardOpenOption.APPEND);
+			out.sendSuccess("scenes.exclude.success", name);
+			return true;
+		} catch (java.io.IOException e) {
+			out.sendFailure("scenes.exclude.error");
+			return false;
+		}
+	}
+
+	public static boolean randomize(CommandOutput out, String name)
+	{
+		File listFile = new File(Files.randomizeDirectory, "list.txt");
+		File excludeFile = new File(Files.randomizeDirectory, "exclude.txt");
+
+		if (!listFile.exists()) {
+			out.sendFailure("scenes.randomize.list_not_found");
+			return false;
+		}
+
+		List<String> names = new ArrayList<>();
+		Set<String> excludes = new HashSet<>();
+
+		try {
+			for (String line : java.nio.file.Files.readAllLines(listFile.toPath())) {
+				for (String word : line.split("\\s+")) {
+					if (!word.isEmpty()) names.add(word);
+				}
+			}
+			if (excludeFile.exists()) {
+				for (String line : java.nio.file.Files.readAllLines(excludeFile.toPath())) {
+					for (String word : line.split("\\s+")) {
+						if (!word.isEmpty()) excludes.add(word);
+					}
+				}
+			}
+		} catch (java.io.IOException e) {
+			out.sendFailure("scenes.randomize.read_error");
+			return false;
+		}
+
+		names.removeIf(n -> n.trim().length() > 16 || excludes.contains(n.trim()));
+		Collections.shuffle(names);
+
+		if (names.isEmpty()) {
+			out.sendFailure("scenes.randomize.no_names");
+			return false;
+		}
+
+		// Track which names have been used if we want, but for now just pass the state to the recursive function.
+		int[] nameIdx = new int[]{0};
+		return randomizeRecursive(out, name, names, excludes, nameIdx);
+	}
+
+	private static boolean randomizeRecursive(CommandOutput out, String name, List<String> names, Set<String> excludes, int[] nameIdx)
+	{
+		SceneFile file = SceneFile.get(out, name);
+		SceneData sceneData = loadSceneData(out, file);
+		if (sceneData == null || sceneData.elements.isEmpty()) { return false; }
+
+		for (int i = 0; i < sceneData.elements.size(); i++) {
+			MocapSceneElement element = sceneData.elements.get(i);
+
+			if (element.getName().startsWith(".")) {
+				// It's a subscene! Recursively randomize it.
+				randomizeRecursive(out, element.getName(), names, excludes, nameIdx);
+				// We don't apply modifiers to the subscene element itself to avoid overwriting children's properties
+			} else {
+				RecordingFile recFile = RecordingFile.get(out, element.getName());
+				if (recFile != null && recFile.exists()) {
+					RecordingData recData = new RecordingData();
+					if (recData.load(out, recFile) && recData.assignedProfile.name() != null) {
+						if (excludes.contains(recData.assignedProfile.name().trim())) {
+							continue;
+						}
+					}
+				}
+
+				String pickedName = names.get(nameIdx[0] % names.size()).trim();
+
+			MocapModifiers newModifiers = element.getModifiers().withPlayerName(pickedName).withPlayerSkin(new PlayerSkin(MocapPlayerSkin.Source.FROM_PLAYER, pickedName));
+
+				sceneData.elements.set(i, new SceneData.Element(element.getName(), newModifiers));
+				nameIdx[0]++;
+			}
+		}
+
+		return sceneData.save(out, file, name, "scenes.randomize.success", "scenes.randomize.error");
 	}
 
 	private static @Nullable MocapSceneElement modifySubscene(FullCommandInfo rootCommandInfo, MocapSceneElement element)

@@ -2,6 +2,11 @@ package net.mt1006.mocap.mocap.recording;
 
 import com.google.common.collect.Iterables;
 import com.mojang.authlib.properties.Property;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.api.v1.controller.config.*;
 import net.mt1006.mocap.utils.ImpersonateCompat;
 import com.mojang.authlib.GameProfile;
@@ -42,11 +47,13 @@ public class RecordingContext implements MocapRecordingContext
 	private boolean died = false;
 	private ResourceKey<Level> lastDimension;
 	public boolean requiresSafeDiscard = false;
+	private final int maxDurationTicks;
 
 	public RecordingContext(RecordingId id, ServerPlayer recordedPlayer, RecordingSource source,
-							MocapRecordingConfig config, @Nullable String instantSave)
+							MocapRecordingConfig config, @Nullable String instantSave, int maxDurationTicks)
 	{
 		this.id = id;
+		this.maxDurationTicks = maxDurationTicks;
 		this.recordedPlayer = recordedPlayer;
 		this.source = source;
 		this.config = config;
@@ -144,6 +151,25 @@ public class RecordingContext implements MocapRecordingContext
 	private void onTickRecording()
 	{
 		tick++;
+		if (maxDurationTicks > 0 && tick >= maxDurationTicks) {
+			selfStop(false);
+			return;
+		}
+
+		// Accurately check if the player disconnected from the server
+		if (!net.mt1006.mocap.events.PlayerConnectionEvent.players.contains(recordedPlayer))
+		{
+			String leaveJson = null;
+			try {
+				Component leaveMsg = Component.translatable("multiplayer.player.left", recordedPlayer.getDisplayName()).withStyle(ChatFormatting.YELLOW);
+				Component fallbackMsg = Component.literal(leaveMsg.getString()).withStyle(ChatFormatting.YELLOW);
+				leaveJson = ComponentSerialization.CODEC.encodeStart(JsonOps.INSTANCE, fallbackMsg).getOrThrow().toString();
+			} catch (Exception ignored) {}
+			addAction(new Leave(leaveJson));
+			selfStop(false);
+			return;
+		}
+
 		if (died)
 		{
 			int tickDiff = tick - diedOnTick;
@@ -173,21 +199,16 @@ public class RecordingContext implements MocapRecordingContext
 
 		if (recordedPlayer.isDeadOrDying())
 		{
-			addAction(Die.INSTANCE);
-			died = true;
-			diedOnTick = tick;
-
-			if (config.getOnDeath() != MocapOnDeath.END_RECORDING) { RecordingManager.waitingForRespawn.put(recordedPlayer, this); }
+			if (!died) {
+				recordDeath(recordedPlayer.getCombatTracker().getDeathMessage());
+			}
 		}
 		else if (recordedPlayer.level().dimension() != lastDimension)
 		{
 			onDimensionChange();
 			lastDimension = recordedPlayer.level().dimension();
 		}
-		else if (recordedPlayer.isRemoved())
-		{
-			selfStop(false);
-		}
+
 
 		addTickAction();
 	}
@@ -235,7 +256,7 @@ public class RecordingContext implements MocapRecordingContext
 		setState(State.WAITING_FOR_DECISION);
 		Utils.sendMessage(source.player, "recording.stop.split");
 
-		boolean success = (RecordingManager.start(newPlayer, source, config, null, true, false) != null);
+		boolean success = (RecordingManager.start(newPlayer, source, config, null, true, false, maxDurationTicks) != null);
 		if (!success) { Utils.sendMessage(source.player, "recording.stop.split.error"); }
 	}
 
@@ -284,6 +305,29 @@ public class RecordingContext implements MocapRecordingContext
 	@Override public RecordingData getRecordingData()
 	{
 		return data;
+	}
+
+	public void recordDeath(Component msg)
+	{
+		if (died) return;
+
+		String deathJson = null;
+		try {
+			if (msg != null) {
+				try {
+					deathJson = ComponentSerialization.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, msg).getOrThrow().toString();
+				} catch (Exception e) {
+					Component fallbackMsg = Component.literal(msg.getString());
+					deathJson = ComponentSerialization.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, fallbackMsg).getOrThrow().toString();
+				}
+			}
+		} catch (Exception ignored) {}
+
+		addAction(new Die(deathJson));
+		died = true;
+		diedOnTick = tick;
+
+		if (config.getOnDeath() != MocapOnDeath.END_RECORDING) { RecordingManager.waitingForRespawn.put(recordedPlayer, this); }
 	}
 
 	public void addTickAction()

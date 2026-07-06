@@ -34,13 +34,13 @@ public class RecordingManager
 	public static final BiMultimap<ServerPlayer, RecordingContext> waitingForRespawn = new BiMultimap<>();
 
 	public static @Nullable RecordingContext startOrWait(CommandInfo info, ServerPlayer player, RecordingSource source,
-														 @Nullable String instantSave, boolean multiplePlayers)
+														 @Nullable String instantSave, boolean multiplePlayers, int maxDurationTicks)
 	{
 		if (!checkDoubleStart(info, player)) { return null; }
 		boolean startInstantly = Settings.START_INSTANTLY.val || multiplePlayers;
 
 		RecordingContext ctx = start(player, source,
-				MocapRecordingConfig.createFromSettings(), instantSave, startInstantly, !multiplePlayers);
+				MocapRecordingConfig.createFromSettings(), instantSave, startInstantly, !multiplePlayers, maxDurationTicks);
 		if (ctx != null && !startInstantly)
 		{
 			info.sendSuccess(player.equals(info.getSourcePlayer())
@@ -55,12 +55,12 @@ public class RecordingManager
 	}
 
 	public static @Nullable RecordingContext start(ServerPlayer player, RecordingSource source, MocapRecordingConfig config,
-												   @Nullable String instantSave, boolean startNow, boolean sendMessage)
+												   @Nullable String instantSave, boolean startNow, boolean sendMessage, int maxDurationTicks)
 	{
 		RecordingId id = new RecordingId(contexts, player, source.name);
 		if (!id.isProper()) { return null; }
 
-		RecordingContext ctx = new RecordingContext(id, player, source, config, instantSave);
+		RecordingContext ctx = new RecordingContext(id, player, source, config, instantSave, maxDurationTicks);
 		contextsBySource.put(source.name, ctx);
 		CommandSuggestions.inputSet.add(id.str);
 
@@ -131,23 +131,6 @@ public class RecordingManager
 		boolean success = resolvedContexts.isSingle
 				? stopSingle(info, resolvedContexts.list.iterator().next(), info.getSourcePlayer())
 				: stopMultiple(info, resolvedContexts.list);
-
-		// save automatically if multiple recordings
-		if (!resolvedContexts.isSingle) {
-			// make scene
-			SceneFiles.add(info, SceneFiles.getAutoSceneName());
-
-			for (RecordingContext ctx : resolvedContexts.list) {
-				String name = info.getSourcePlayer().getName().getString().toLowerCase() + "." + ctx.recordedPlayer.getName().getString().toLowerCase() + "_" + Settings.SCENE_AUTO_INDEX.val;
-				saveSingle(info, ctx, name, false);
-
-				// add element
-				SceneFiles.addElement(info, SceneFiles.getAutoSceneName(), new SceneData.Element(name, PlaybackModifiers.DEFAULT));
-			}
-
-			Settings.SCENE_AUTO_INDEX.val++;
-			Settings.save();
-		}
 
 		if (CommandsContext.haveSyncEnabled != 0) { refreshSyncOnStop(resolvedContexts); }
 		return success;
@@ -429,6 +412,7 @@ public class RecordingManager
 		}
 
 		boolean somethingFailed = false;
+		java.util.List<String> successfullySavedNames = new ArrayList<>();
 		for (int i = 0; i < stopped.size(); i++)
 		{
 			RecordingContext ctx = stopped.get(i);
@@ -436,11 +420,21 @@ public class RecordingManager
 
 			switch (ctx.getState())
 			{
-				case SAVED -> out.sendSuccess("recording.save.multiple.saved", ctx.id.str, filenames.get(i));
+				case SAVED -> {
+					out.sendSuccess("recording.save.multiple.saved", ctx.id.str, filenames.get(i));
+					successfullySavedNames.add(filenames.get(i));
+				}
 				case WAITING_FOR_DECISION -> out.sendFailure("recording.save.multiple.failed", ctx.id.str, filenames.get(i));
 				default -> out.sendFailure("recording.save.multiple.unknown_state", ctx.id.str, filenames.get(i), ctx.getState().name());
 			}
 			if (ctx.getState() != RecordingContext.State.SAVED) { somethingFailed = true; }
+		}
+
+		if (!successfullySavedNames.isEmpty() && !somethingFailed) {
+			SceneFiles.add(out, namePrefix);
+			for (String savedName : successfullySavedNames) {
+				SceneFiles.addElement(out, namePrefix, new SceneData.Element(savedName, PlaybackModifiers.DEFAULT));
+			}
 		}
 
 		if (somethingFailed) { out.sendFailure("recording.save.multiple.error"); }

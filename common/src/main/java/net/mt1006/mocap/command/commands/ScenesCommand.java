@@ -11,6 +11,7 @@ import net.minecraft.commands.Commands;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
 import net.mt1006.mocap.api.v1.modifiers.MocapModifiers;
 import net.mt1006.mocap.api.v1.modifiers.MocapTime;
+import net.mt1006.mocap.api.v1.controller.playable.MocapSceneElement;
 import net.mt1006.mocap.api.v1.modifiers.MocapTimeModifiers;
 import net.mt1006.mocap.command.CommandSuggestions;
 import net.mt1006.mocap.command.CommandUtils;
@@ -19,6 +20,7 @@ import net.mt1006.mocap.mocap.files.RecordingFiles;
 import net.mt1006.mocap.mocap.files.SceneData;
 import net.mt1006.mocap.mocap.files.SceneFiles;
 import net.mt1006.mocap.mocap.playing.modifiers.PlaybackModifiers;
+import net.mt1006.mocap.mocap.playing.playable.RecordingFile;
 import net.mt1006.mocap.mocap.playing.playable.SceneFile;
 import net.mt1006.mocap.mocap.recording.RecordingManager;
 import net.mt1006.mocap.utils.Utils;
@@ -53,8 +55,19 @@ public class ScenesCommand
 			then(CommandUtils.withTwoInputArguments(SceneFiles::elementInfo, CommandSuggestions::scene, CommandSuggestions::sceneElement, "scene_name", "element_pos")));
 		commandBuilder.then(Commands.literal("list").executes(CommandUtils.command(ScenesCommand::list)).
 			then(CommandUtils.withInputArgument(SceneFiles::listElements, CommandSuggestions::scene, "scene_name")));
+		commandBuilder.then(Commands.literal("randomize").
+			then(CommandUtils.withInputArgument(SceneFiles::randomize, CommandSuggestions::scene, "scene_name")));
+		commandBuilder.then(Commands.literal("exclude").
+			then(Commands.argument("player_name", StringArgumentType.string()).executes(CommandUtils.command(ScenesCommand::exclude))));
+		commandBuilder.then(Commands.literal("copy_full").then(CommandUtils.withInputAndStringArgument(ScenesCommand::copy_full, CommandSuggestions::scene, "src_name", "dest_name")));
 
 		return commandBuilder;
+	}
+
+	public static boolean exclude(FullCommandInfo info)
+	{
+		String name = info.getString("player_name");
+		return SceneFiles.addToExcludeList(info, name);
 	}
 
 	public static boolean copy(CommandOutput out, String srcName, String destName)
@@ -64,6 +77,89 @@ public class ScenesCommand
 		if (srcFile == null || destFile == null) { return false; }
 
 		return srcFile.copy(out, destFile) != null;
+	}
+
+	public static boolean copy_full(CommandOutput out, String srcName, String destName)
+	{
+		SceneFile srcFile = SceneFile.get(out, srcName);
+		SceneFile destFile = SceneFile.get(out, destName);
+		if (srcFile == null || destFile == null) { return false; }
+
+		if (destFile.exists()) {
+			out.sendFailure("scenes.failure.already_exists");
+			return false;
+		}
+
+		if (srcFile.copy(CommandOutput.LOGS, destFile) != null) {
+			boolean result = updateSceneElementsRecursive(CommandOutput.LOGS, srcName, destName, destFile);
+			if (result) {
+				out.sendSuccess("scenes.copy.success");
+				return true;
+			} else {
+				out.sendFailure("scenes.copy.failed");
+				return false;
+			}
+		}
+
+		out.sendFailure("scenes.copy.failed");
+		return false;
+	}
+
+	private static boolean updateSceneElementsRecursive(CommandOutput out, String srcName, String destName, SceneFile destFile)
+	{
+		SceneData data = destFile.loadSceneData(out);
+		if (data == null) { return false; }
+
+		List<MocapSceneElement> newElements = new ArrayList<>();
+
+		for (MocapSceneElement element : data.elements)
+		{
+			String origName = element.getName();
+			if (origName.startsWith("-")) {
+				newElements.add(element);
+				continue;
+			}
+
+			boolean isScene = origName.startsWith(".");
+			String cleanElement = isScene ? origName.substring(1) : origName;
+
+			String newClean;
+			if (cleanElement.startsWith(srcName)) {
+				newClean = destName + cleanElement.substring(srcName.length());
+			} else {
+				int lastSlash = cleanElement.lastIndexOf('/');
+				String baseName = lastSlash == -1 ? cleanElement : cleanElement.substring(lastSlash + 1);
+				newClean = destName + "/" + baseName;
+			}
+
+			String newName = isScene ? "." + newClean : newClean;
+
+			if (isScene) {
+				SceneFile subSrc = SceneFile.get(out, cleanElement);
+				SceneFile subDest = SceneFile.get(out, newClean);
+				if (subSrc != null && subDest != null) {
+					if (!subDest.exists()) {
+						if (subSrc.copy(out, subDest) != null) {
+							updateSceneElementsRecursive(out, cleanElement, newClean, subDest);
+						}
+					}
+				}
+			} else {
+				RecordingFile recSrc = RecordingFile.get(out, cleanElement);
+				RecordingFile recDest = RecordingFile.get(out, newClean);
+				if (recSrc != null && recDest != null) {
+					if (!recDest.exists()) {
+						recSrc.copy(out, recDest);
+					}
+				}
+			}
+
+			newElements.add(element.withName(newName));
+		}
+
+		data.elements.clear();
+		data.elements.addAll(newElements);
+		return data.save(out, destFile, destName, "scenes.copy.success", "scenes.copy.failed");
 	}
 
 	public static boolean rename(CommandOutput out, String srcName, String destName)

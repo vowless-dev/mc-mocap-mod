@@ -43,14 +43,16 @@ public enum ActionType
 	BREAK_BLOCK_PROGRESS(20, (MocapAction.FromReaderOnly)BreakBlockProgress::new),
 	MOVEMENT(21, Movement::new),
 	SKIP_TICKS(22, SkipTicks::new),
-	DIE(23, (reader) -> Die.INSTANCE),
+	DIE(23, Die::readLegacy),
 	RESPAWN(24, (reader) -> Respawn.INSTANCE),
 	CHAT_MESSAGE(25, ChatMessage::new),
 	SET_SPECTATOR(26, SetSpectator::new, SetSpectator::new),
 	DUMMY(27, (reader) -> DummyAction.INSTANCE),
 	CLOSE_CONTAINER(28, (reader) -> CloseContainer.INSTANCE),
 	SET_EFFECT_PARTICLES(29, SetEffectParticles::new, SetEffectParticles::fromEntity),
-	SET_NON_PLAYER_ENTITY_DATA(30, SetNonPlayerEntityData::new, SetNonPlayerEntityData::fromEntity);
+	SET_NON_PLAYER_ENTITY_DATA(30, SetNonPlayerEntityData::new, SetNonPlayerEntityData::fromEntity),
+	DIE_WITH_MESSAGE(31, Die::new),
+	LEAVE(32, Leave::new);
 
 	public final byte id;
 

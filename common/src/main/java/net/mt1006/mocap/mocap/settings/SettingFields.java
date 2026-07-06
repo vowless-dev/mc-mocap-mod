@@ -52,6 +52,11 @@ public class SettingFields
 		return addField(name, new IntegerField(name, val));
 	}
 
+	public StringField add(String name, String val)
+	{
+		return addField(name, new StringField(name, val));
+	}
+
 	private <T extends Field<?>> T addField(String name, T field)
 	{
 		if (fieldMap.put(name, field) != null) { throw new RuntimeException("Duplicate field names!"); }
@@ -363,6 +368,29 @@ public class SettingFields
 		@Override public ArgumentType<?> getArgumentType()
 		{
 			return IntegerArgumentType.integer();
+		}
+	}
+
+	public static class StringField extends Field<String>
+	{
+		public StringField(String name, String val)
+		{
+			super(name, val);
+		}
+
+		@Override public String parseFromString(String str)
+		{
+			return str;
+		}
+
+		@Override public String parseFromCommand(FullCommandInfo info)
+		{
+			return info.getString("new_value");
+		}
+
+		@Override public ArgumentType<?> getArgumentType()
+		{
+			return StringArgumentType.string();
 		}
 	}
 }

@@ -15,6 +15,7 @@ public class Files
 	private static final String SCENE_DIR_NAME = "scenes";
 	private static final String SKIN_DIR_NAME = "skins";
 	private static final String SLIM_SKIN_DIR_NAME = "slim";
+	private static final String RANDOMIZE_DIR_NAME = "randomize";
 
 	private static final String CONFIG_FILE_NAME = "settings.txt";
 	public static final String RECORDING_EXTENSION = ".mcmocap_rec";
@@ -31,6 +32,7 @@ public class Files
 	public static File skinDirectory = null;
 	public static File slimSkinDirectory = null;
 	public static File skinListDirectory = null;
+	public static File randomizeDirectory = null;
 
 	public static void init()
 	{
@@ -46,11 +48,21 @@ public class Files
 		skinDirectory = createDirectory(mocapDirectory, SKIN_DIR_NAME);
 		slimSkinDirectory = createDirectory(skinDirectory, SLIM_SKIN_DIR_NAME);
 		skinListDirectory = createDirectory(skinDirectory, SKIN_LIST_PREFIX);
+		randomizeDirectory = createDirectory(mocapDirectory, RANDOMIZE_DIR_NAME);
 
 		if (!mocapDirectory.isDirectory() || !recordingsDirectory.isDirectory() || !sceneDirectory.isDirectory()
-				|| !skinDirectory.isDirectory() || !slimSkinDirectory.isDirectory())
+				|| !skinDirectory.isDirectory() || !slimSkinDirectory.isDirectory() || !randomizeDirectory.isDirectory())
 		{
 			return;
+		}
+
+		File listFile = new File(randomizeDirectory, "list.txt");
+		File excludeFile = new File(randomizeDirectory, "exclude.txt");
+		try {
+			if (!listFile.exists()) { listFile.createNewFile(); }
+			if (!excludeFile.exists()) { excludeFile.createNewFile(); }
+		} catch (java.io.IOException e) {
+			MocapMod.LOGGER.warn("Failed to create randomize txt files: ", e);
 		}
 
 		initialized = true;

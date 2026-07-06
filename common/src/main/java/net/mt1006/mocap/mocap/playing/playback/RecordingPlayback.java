@@ -71,6 +71,8 @@ public class RecordingPlayback extends Playback
 		if (!modifiers.getPlayerAsEntity().isEnabled())
 		{
 			FakePlayer fakePlayer = new FakePlayer(level, newProfile, config.getInvulnerablePlayback());
+			fakePlayer.originalName = recording.assignedProfile.name();
+			fakePlayer.dataManager = dataManager;
 			entity = fakePlayer;
 
 			fakePlayer.gameMode.changeGameModeForPlayer(Settings.USE_CREATIVE_GAME_MODE.val ? GameType.CREATIVE : GameType.SURVIVAL);
@@ -114,6 +116,8 @@ public class RecordingPlayback extends Playback
 			if (Settings.ALLOW_GHOSTS.val)
 			{
 				ghost = new FakePlayer(level, newProfile, config.getInvulnerablePlayback());
+				ghost.originalName = recording.assignedProfile.name();
+				ghost.dataManager = dataManager;
 				ghost.gameMode.changeGameModeForPlayer(Settings.USE_CREATIVE_GAME_MODE.val ? GameType.CREATIVE : GameType.SURVIVAL);
 				recording.initEntityPosition(ghost, transformer, delayedStart);
 				level.addNewPlayer(ghost);
@@ -260,7 +264,7 @@ public class RecordingPlayback extends Playback
 					return;
 
 				case END:
-					if (recording.endsWithDeath) { Die.INSTANCE.execute(ctx); }
+					if (recording.endsWithDeath) { new Die((String)null).execute(ctx); }
 					finishOrWaitOnEnd();
 					return;
 

@@ -8,9 +8,11 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.mt1006.mocap.api.v1.io.CommandOutput;
 import net.mt1006.mocap.command.CommandSuggestions;
 import net.mt1006.mocap.command.CommandUtils;
 import net.mt1006.mocap.command.io.FullCommandInfo;
+import net.mt1006.mocap.mocap.playing.playable.RecordingFile;
 import net.mt1006.mocap.mocap.recording.RecordingManager;
 import net.mt1006.mocap.mocap.recording.RecordingSource;
 import net.mt1006.mocap.mocap.settings.Settings;
@@ -28,7 +30,8 @@ public class RecordingCommand
 
 		commandBuilder.then(Commands.literal("start").executes(COMMAND_START).
 				then(Commands.argument("player", EntityArgument.players()).suggests(CommandSuggestions::onlinePlayers).executes(COMMAND_START).
-						then(Commands.argument("instant_save", StringArgumentType.string()).executes(COMMAND_START))));
+						then(Commands.argument("duration", StringArgumentType.string()).executes(COMMAND_START).
+								then(Commands.argument("instant_save", StringArgumentType.string()).executes(COMMAND_START)))));
 		commandBuilder.then(Commands.literal("stop").executes(CommandUtils.command(RecordingCommand::stop)).
 				then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions::currentlyRecorded).executes(CommandUtils.command(RecordingCommand::stop))));
 		commandBuilder.then(Commands.literal("discard").executes(CommandUtils.command(RecordingCommand::discard)).
@@ -82,16 +85,45 @@ public class RecordingCommand
 			players = List.of((ServerPlayer)entity);
 		}
 
+		String durationStr = info.getNullableString("duration");
 		instantSave = info.getNullableString("instant_save");
+		int maxDurationTicks = 0;
+
+		if (durationStr != null) {
+			int parsed = parseDuration(durationStr);
+			if (parsed > 0) {
+				maxDurationTicks = parsed;
+			} else {
+				// If it fails to parse as a duration, they probably typed the name first and omitted duration!
+				if (instantSave == null) {
+					instantSave = durationStr;
+				} else {
+					info.sendFailure("error.unable_to_get_argument");
+					return false;
+				}
+			}
+		}
 
 		RecordingSource source = RecordingSource.forCommand(info);
 		int successes = 0;
 		for (ServerPlayer player : players)
 		{
-			String instantSaveName = (players.size() > 1 && instantSave != null)
-					? (instantSave + "_" + player.getName().getString())
-					: instantSave;
-			successes += (RecordingManager.startOrWait(info, player, source, instantSaveName, players.size() > 1) != null) ? 1 : 0;
+			String instantSaveName = instantSave;
+			if (maxDurationTicks > 0 && instantSave == null && players.size() == 1) {
+				int i = 1;
+				String baseName = player.getName().getString().toLowerCase(java.util.Locale.ROOT);
+				while (RecordingFile.get(CommandOutput.DUMMY, baseName + i) != null && RecordingFile.get(CommandOutput.DUMMY, baseName + i).exists()) i++;
+				instantSaveName = baseName + i;
+			} else if (players.size() > 1 && instantSave != null) {
+				instantSaveName = instantSave + "_" + player.getName().getString().toLowerCase(java.util.Locale.ROOT);
+			} else if (players.size() > 1 && instantSave == null && maxDurationTicks > 0) {
+				int i = 1;
+				String baseName = player.getName().getString().toLowerCase(java.util.Locale.ROOT);
+				while (RecordingFile.get(CommandOutput.DUMMY, baseName + i) != null && RecordingFile.get(CommandOutput.DUMMY, baseName + i).exists()) i++;
+				instantSaveName = baseName + i;
+			}
+
+			successes += (RecordingManager.startOrWait(info, player, source, instantSaveName, players.size() > 1, maxDurationTicks) != null) ? 1 : 0;
 		}
 
 		if (players.size() > 1)
@@ -101,6 +133,27 @@ public class RecordingCommand
 			else { info.sendFailure("recording.start.error"); }
 		}
 		return (successes == players.size());
+	}
+
+	private static int parseDuration(String str) {
+		str = str.toLowerCase(java.util.Locale.ROOT);
+		if (str.matches("^\\d+(\\.\\d+)?[smt]?$")) {
+			try {
+				double multiplier = 20.0;
+				if (str.endsWith("s")) {
+					str = str.substring(0, str.length() - 1);
+				} else if (str.endsWith("m")) {
+					multiplier = 1200.0;
+					str = str.substring(0, str.length() - 1);
+				} else if (str.endsWith("t")) {
+					multiplier = 1.0;
+					str = str.substring(0, str.length() - 1);
+				}
+
+				return (int) Math.round(Double.parseDouble(str) * multiplier);
+			} catch (Exception ignored) {}
+		}
+		return 0;
 	}
 
 	private static boolean stop(FullCommandInfo info)

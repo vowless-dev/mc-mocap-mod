@@ -27,6 +27,8 @@ public class FakePlayer extends ServerPlayer
 {
 	private static final ClientInformation DEFAULT_CLIENT_INFO = ClientInformation.createDefault();
 	public RecordingPlayback playback;
+	public net.mt1006.mocap.mocap.playing.PlaybackDataManager dataManager = null;
+	public String originalName = null;
 	private final boolean isInvulnerable;
 	private int dyingTicks = -1;
 	private boolean killedByPlayback = false;
