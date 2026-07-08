@@ -175,10 +175,6 @@ public class PlaybackCommand
 				net.minecraft.world.level.block.state.BlockState space1 = level.getBlockState(pos.above(1));
 				net.minecraft.world.level.block.state.BlockState space2 = level.getBlockState(pos.above(2));
 
-				MocapMod.LOGGER.info("FLOOR: " + floor);
-				MocapMod.LOGGER.info("SPACE1: " + space1);
-				MocapMod.LOGGER.info("SPACE2: " + space2);
-
 				// Floor must have a solid collision shape, and the two blocks above must NOT have collision
 				if (!floor.getCollisionShape(level, pos).isEmpty()
 						&& space1.getCollisionShape(level, pos.above(1)).isEmpty()
@@ -227,27 +223,23 @@ public class PlaybackCommand
 							MocapTime delayTime = MocapTime.fromTicks(i * intervalTicks);
 							iterModifiers = iterModifiers.withTimeModifiers(iterModifiers.getTimeModifiers().withStartDelay(delayTime));
 
-							// Apply frozen area randomization offset if requested
+							net.minecraft.world.phys.Vec3 offset = null;
 							if (randomizeAreaRadius > 0 && offsetIndex[0] < areaOffsets.size()) {
-								net.minecraft.world.phys.Vec3 offset = areaOffsets.get(offsetIndex[0]++);
-
-								net.mt1006.mocap.api.v1.modifiers.MocapOffset mocapOffset = new net.mt1006.mocap.api.v1.modifiers.MocapOffset(offset.x, offset.y, offset.z);
-								net.mt1006.mocap.api.v1.modifiers.MocapTransformationsConfig newConfig = iterModifiers.getTransformations().getConfig()
-										.withRecordingCenter(net.mt1006.mocap.api.v1.modifiers.MocapTransformationsConfig.RecordingCenter.BLOCK_CORNER);
-
-								iterModifiers = iterModifiers.withTransformations(iterModifiers.getTransformations().withConfig(newConfig).withOffset(mocapOffset));
+								offset = areaOffsets.get(offsetIndex[0]++);
 							}
 
-							if (!randomizeSkin) {
+							// If neither skin randomization nor area randomization is requested, just play it.
+							if (!randomizeSkin && offset == null) {
 								playable.startPlayback(info, iterModifiers, MocapPlaybackConfig.createFromSettings(), false);
 								continue;
 							}
 
-							// Completely custom in-memory randomized scene construction
+							// Completely custom in-memory randomized construction (Required for per-actor Y snapping!)
 							if (playable instanceof net.mt1006.mocap.mocap.playing.playable.SceneFile sceneFile) {
 								net.mt1006.mocap.mocap.playing.PlaybackDataManager dataManager = new net.mt1006.mocap.mocap.playing.PlaybackDataManager();
 								dataManager.loadScene(info, sceneFile);
-								mutateDataManager(info, dataManager, sceneFile, toFetch, sequenceIndex);
+								if (randomizeSkin) mutateDataManager(info, dataManager, sceneFile, toFetch, sequenceIndex);
+								if (offset != null) applyTerrainSnapping(info, dataManager, sceneFile, offset);
 
 								net.mt1006.mocap.mocap.playing.playback.ScenePlayback playback = net.mt1006.mocap.mocap.playing.playback.ScenePlayback.start(
 									info, true, dataManager, dataManager.getScene(sceneFile), MocapPlaybackConfig.createFromSettings(), iterModifiers, null
@@ -257,10 +249,17 @@ public class PlaybackCommand
 								net.mt1006.mocap.mocap.playing.PlaybackDataManager dataManager = new net.mt1006.mocap.mocap.playing.PlaybackDataManager();
 								dataManager.loadRecording(info, recFile);
 
-								String pName = sequenceIndex[0] < toFetch.size() ? toFetch.get(sequenceIndex[0]++) : "Player";
-								MocapModifiers mod = iterModifiers
-									.withPlayerName(pName)
-									.withPlayerSkin(new net.mt1006.mocap.mocap.playing.modifiers.PlayerSkin(net.mt1006.mocap.api.v1.modifiers.MocapPlayerSkin.Source.FROM_PLAYER, pName));
+								MocapModifiers mod = iterModifiers;
+								if (offset != null) {
+									net.mt1006.mocap.api.v1.modifiers.MocapOffset mocapOffset = new net.mt1006.mocap.api.v1.modifiers.MocapOffset(offset.x, offset.y, offset.z);
+									mod = mod.withTransformations(mod.getTransformations().withOffset(mocapOffset));
+								}
+								if (randomizeSkin) {
+									String pName = sequenceIndex[0] < toFetch.size() ? toFetch.get(sequenceIndex[0]++) : "Player";
+									mod = mod
+										.withPlayerName(pName)
+										.withPlayerSkin(new net.mt1006.mocap.mocap.playing.modifiers.PlayerSkin(net.mt1006.mocap.api.v1.modifiers.MocapPlayerSkin.Source.FROM_PLAYER, pName));
+								}
 
 								net.mt1006.mocap.mocap.playing.playback.RecordingPlayback playback = net.mt1006.mocap.mocap.playing.playback.RecordingPlayback.start(
 									info, true, dataManager, dataManager.getRecording(recFile), MocapPlaybackConfig.createFromSettings(), mod, null
@@ -362,6 +361,44 @@ public class PlaybackCommand
 						.withPlayerName(pName)
 						.withPlayerSkin(new net.mt1006.mocap.mocap.playing.modifiers.PlayerSkin(net.mt1006.mocap.api.v1.modifiers.MocapPlayerSkin.Source.FROM_PLAYER, pName));
 					data.elements.set(i, new net.mt1006.mocap.mocap.files.SceneData.Element(el.getName(), mod));
+				}
+			}
+		}
+	}
+
+	private static void applyTerrainSnapping(CommandInfo info, net.mt1006.mocap.mocap.playing.PlaybackDataManager dataManager, net.mt1006.mocap.mocap.playing.playable.SceneFile sceneFile, net.minecraft.world.phys.Vec3 rigidOffset) {
+		net.mt1006.mocap.mocap.files.SceneData data = dataManager.getScene(sceneFile);
+		if (data == null || info.getSourcePlayer() == null) return;
+
+		for (int i = 0; i < data.elements.size(); i++) {
+			net.mt1006.mocap.api.v1.controller.playable.MocapSceneElement el = data.elements.get(i);
+			if (el.getName().startsWith(".")) {
+				net.mt1006.mocap.mocap.playing.playable.SceneFile sub = net.mt1006.mocap.mocap.playing.playable.SceneFile.get(net.mt1006.mocap.api.v1.io.CommandOutput.LOGS, el.getName());
+				if (sub != null) applyTerrainSnapping(info, dataManager, sub, rigidOffset);
+			} else {
+				net.mt1006.mocap.mocap.playing.playable.RecordingFile rec = net.mt1006.mocap.mocap.playing.playable.RecordingFile.get(net.mt1006.mocap.api.v1.io.CommandOutput.LOGS, el.getName());
+				if (rec != null) {
+					net.mt1006.mocap.mocap.playing.playable.RecordingFile.Info recInfo = rec.getInfo(info);
+					if (recInfo != null) {
+						net.minecraft.world.phys.Vec3 origPos = recInfo.startPos();
+						net.minecraft.core.BlockPos basePos = net.minecraft.core.BlockPos.containing(origPos);
+						int checkX = basePos.getX() + (int)rigidOffset.x;
+						int checkZ = basePos.getZ() + (int)rigidOffset.z;
+
+						net.minecraft.core.BlockPos surfacePos = info.getSourcePlayer().level().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new net.minecraft.core.BlockPos(checkX, 0, checkZ));
+						net.minecraft.core.BlockPos floorPos = surfacePos.below();
+
+						// Retain the rigid X/Z offset, but calculate a hyper-local Y offset for THIS actor!
+						net.mt1006.mocap.api.v1.modifiers.MocapOffset localMocapOffset = new net.mt1006.mocap.api.v1.modifiers.MocapOffset(
+							rigidOffset.x,
+							floorPos.getY() + 1 - basePos.getY(),
+							rigidOffset.z
+						);
+
+						MocapModifiers mod = el.getModifiers();
+						mod = mod.withTransformations(mod.getTransformations().withOffset(localMocapOffset));
+						data.elements.set(i, new net.mt1006.mocap.mocap.files.SceneData.Element(el.getName(), mod));
+					}
 				}
 			}
 		}
