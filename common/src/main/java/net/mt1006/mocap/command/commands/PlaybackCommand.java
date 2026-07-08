@@ -184,8 +184,8 @@ public class PlaybackCommand
 			}
 
 			if (foundGround) {
-				net.minecraft.world.phys.Vec3 newPos = new net.minecraft.world.phys.Vec3(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5);
-				return newPos.subtract(originalPos);
+				// Offset MUST be exact integers so that block placements align with the grid!
+				return new net.minecraft.world.phys.Vec3(pos.getX() - basePos.getX(), pos.getY() + 1 - baseY, pos.getZ() - basePos.getZ());
 			}
 		}
 		return net.minecraft.world.phys.Vec3.ZERO;
