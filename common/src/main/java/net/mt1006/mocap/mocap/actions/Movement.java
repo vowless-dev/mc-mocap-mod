@@ -272,9 +272,10 @@ public class Movement implements MocapAction
 			default -> oldPos.y; // Y_DELTA0
 		};
 
+		// Set the recorded on-ground state BEFORE changing position so ActionContext can read it!
+		entity.setOnGround((flags & ON_GROUND) != 0);
 		ctx.changePosition(new Vec3(x, y, z), rotY, rotX, updateRot);
 		if (updateRot) { entity.setYHeadRot(finHeadRot); }
-		entity.setOnGround((flags & ON_GROUND) != 0);
 		entity.applyEffectsFromBlocks(oldPos, entity.position());
 
 		ctx.fluentMovement(() -> new ClientboundTeleportEntityPacket(entity.getId(),

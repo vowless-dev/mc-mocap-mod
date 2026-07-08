@@ -6,6 +6,7 @@ import com.mojang.datafixers.util.Pair;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.api.v1.controller.config.MocapPlaybackConfig;
 import net.mt1006.mocap.api.v1.controller.config.MocapPlayerNameHandling;
 import net.mt1006.mocap.api.v1.controller.playable.MocapPlayable;
@@ -171,12 +172,16 @@ public class PlaybackCommand
 				pos.set(checkX, baseY + yOffset, checkZ);
 
 				net.minecraft.world.level.block.state.BlockState floor = level.getBlockState(pos);
-				net.minecraft.world.level.block.state.BlockState space1 = level.getBlockState(pos.above());
+				net.minecraft.world.level.block.state.BlockState space1 = level.getBlockState(pos.above(1));
 				net.minecraft.world.level.block.state.BlockState space2 = level.getBlockState(pos.above(2));
+
+				MocapMod.LOGGER.info("FLOOR: " + floor);
+				MocapMod.LOGGER.info("SPACE1: " + space1);
+				MocapMod.LOGGER.info("SPACE2: " + space2);
 
 				// Floor must have a solid collision shape, and the two blocks above must NOT have collision
 				if (!floor.getCollisionShape(level, pos).isEmpty()
-						&& space1.getCollisionShape(level, pos.above()).isEmpty()
+						&& space1.getCollisionShape(level, pos.above(1)).isEmpty()
 						&& space2.getCollisionShape(level, pos.above(2)).isEmpty()) {
 					foundGround = true;
 					break;
@@ -185,9 +190,11 @@ public class PlaybackCommand
 
 			if (foundGround) {
 				// Offset MUST be exact integers so that block placements align with the grid!
+				net.mt1006.mocap.MocapMod.LOGGER.info("FOUND SAFE SPAWN! BasePos: " + basePos + " | Found Floor Pos: " + pos + " | Floor Block: " + level.getBlockState(pos).getBlock() + " | Offset Y: " + (pos.getY() + 1 - baseY));
 				return new net.minecraft.world.phys.Vec3(pos.getX() - basePos.getX(), pos.getY() + 1 - baseY, pos.getZ() - basePos.getZ());
 			}
 		}
+		net.mt1006.mocap.MocapMod.LOGGER.info("FAILED TO FIND SAFE SPAWN AROUND " + basePos + " AFTER 50 ATTEMPTS. RETURNING ZERO OFFSET.");
 		return net.minecraft.world.phys.Vec3.ZERO;
 	}
 
@@ -225,7 +232,10 @@ public class PlaybackCommand
 								net.minecraft.world.phys.Vec3 offset = areaOffsets.get(offsetIndex[0]++);
 
 								net.mt1006.mocap.api.v1.modifiers.MocapOffset mocapOffset = new net.mt1006.mocap.api.v1.modifiers.MocapOffset(offset.x, offset.y, offset.z);
-								iterModifiers = iterModifiers.withTransformations(iterModifiers.getTransformations().withOffset(mocapOffset));
+								net.mt1006.mocap.api.v1.modifiers.MocapTransformationsConfig newConfig = iterModifiers.getTransformations().getConfig()
+										.withRecordingCenter(net.mt1006.mocap.api.v1.modifiers.MocapTransformationsConfig.RecordingCenter.BLOCK_CORNER);
+
+								iterModifiers = iterModifiers.withTransformations(iterModifiers.getTransformations().withConfig(newConfig).withOffset(mocapOffset));
 							}
 
 							if (!randomizeSkin) {

@@ -221,11 +221,37 @@ public class ActionContext implements MocapActionContext
 
 	@Override public void changePosition(Vec3 newPos, float rotY, float rotX, boolean transformRot)
 	{
+		double intendedDeltaY = newPos.y - position.y;
 		position = newPos;
 		Vec3 finPos = transformer.transformPos(position);
 		float finRotY = transformRot ? transformer.transformRotation(rotY) : rotY;
 
-		entity.snapTo(finPos, finRotY, rotX);
+		Vec3 delta = finPos.subtract(entity.position());
+		boolean recordedOnGround = entity.onGround();
+
+		// If they were on the ground in the recording, we clamp upward forces to prevent flying when they fall.
+		// If they were NOT on the ground (jumping, elytra, creative, swimming), we let the recording guide them freely!
+		if (recordedOnGround) {
+			if (delta.y > 0 && intendedDeltaY <= 0) {
+				delta = new Vec3(delta.x, 0, delta.z);
+			} else if (delta.y > 0 && intendedDeltaY > 0) {
+				// Allow enough extra vertical delta to overcome gravity and scale blocks perfectly
+				delta = new Vec3(delta.x, Math.min(delta.y, intendedDeltaY + 0.35), delta.z);
+			}
+		}
+
+		double maxXZ = 1.5;
+		if (delta.horizontalDistanceSqr() > maxXZ * maxXZ) {
+			Vec3 horiz = new Vec3(delta.x, 0, delta.z).normalize().scale(maxXZ);
+			delta = new Vec3(horiz.x, delta.y, horiz.z);
+		}
+
+		entity.move(net.minecraft.world.entity.MoverType.SELF, delta);
+
+		entity.setYRot(finRotY);
+		entity.setXRot(rotX);
+		entity.setYHeadRot(finRotY);
+
 		if (ghostPlayer != null && entity == mainEntityData.entity) { ghostPlayer.snapTo(finPos, finRotY, rotX); }
 	}
 
