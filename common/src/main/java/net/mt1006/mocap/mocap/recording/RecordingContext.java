@@ -156,18 +156,25 @@ public class RecordingContext implements MocapRecordingContext
 			return;
 		}
 
-		// Accurately check if the player disconnected from the server
-		if (!net.mt1006.mocap.events.PlayerConnectionEvent.players.contains(recordedPlayer))
+		if (recordedPlayer.isRemoved())
 		{
-			String leaveJson = null;
-			try {
-				Component leaveMsg = Component.translatable("multiplayer.player.left", recordedPlayer.getDisplayName()).withStyle(ChatFormatting.YELLOW);
-				Component fallbackMsg = Component.literal(leaveMsg.getString()).withStyle(ChatFormatting.YELLOW);
-				leaveJson = ComponentSerialization.CODEC.encodeStart(JsonOps.INSTANCE, fallbackMsg).getOrThrow().toString();
-			} catch (Exception ignored) {}
-			addAction(new Leave(leaveJson));
-			selfStop(false);
-			return;
+			boolean isFakePlayer = recordedPlayer instanceof net.mt1006.mocap.utils.FakePlayer;
+			boolean isInPlayerList = recordedPlayer.level().getServer().getPlayerList().getPlayer(recordedPlayer.getUUID()) != null;
+
+			// If it's a real player and their UUID is still in the PlayerList, they just died (on death screen) or changed dimension.
+			// Only trigger the disconnect/leave sequence if it's a FakePlayer ending, or a real player actually logging off.
+			if (isFakePlayer || !isInPlayerList)
+			{
+				String leaveJson = null;
+				try {
+					Component leaveMsg = Component.translatable("multiplayer.player.left", recordedPlayer.getDisplayName()).withStyle(ChatFormatting.YELLOW);
+					Component fallbackMsg = Component.literal(leaveMsg.getString()).withStyle(ChatFormatting.YELLOW);
+					leaveJson = ComponentSerialization.CODEC.encodeStart(JsonOps.INSTANCE, fallbackMsg).getOrThrow().toString();
+				} catch (Exception ignored) {}
+				addAction(new Leave(leaveJson));
+				selfStop(false);
+				return;
+			}
 		}
 
 		if (died)
@@ -208,7 +215,6 @@ public class RecordingContext implements MocapRecordingContext
 			onDimensionChange();
 			lastDimension = recordedPlayer.level().dimension();
 		}
-
 
 		addTickAction();
 	}

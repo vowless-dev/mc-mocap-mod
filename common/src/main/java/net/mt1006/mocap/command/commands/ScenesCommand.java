@@ -58,16 +58,29 @@ public class ScenesCommand
 		commandBuilder.then(Commands.literal("randomize").
 			then(CommandUtils.withInputArgument(SceneFiles::randomize, CommandSuggestions::scene, "scene_name")));
 		commandBuilder.then(Commands.literal("exclude").
-			then(Commands.argument("player_name", StringArgumentType.string()).executes(CommandUtils.command(ScenesCommand::exclude))));
+			then(Commands.literal("add").then(Commands.argument("player_name", StringArgumentType.string()).executes(CommandUtils.command(ScenesCommand::excludeAdd)))).
+			then(Commands.literal("remove").then(Commands.argument("player_name", StringArgumentType.string()).executes(CommandUtils.command(ScenesCommand::excludeRemove)))).
+			then(Commands.literal("list").executes(CommandUtils.command(ScenesCommand::excludeList))));
 		commandBuilder.then(Commands.literal("copy_full").then(CommandUtils.withInputAndStringArgument(ScenesCommand::copy_full, CommandSuggestions::scene, "src_name", "dest_name")));
 
 		return commandBuilder;
 	}
 
-	public static boolean exclude(FullCommandInfo info)
+	public static boolean excludeAdd(FullCommandInfo info)
 	{
 		String name = info.getString("player_name");
 		return SceneFiles.addToExcludeList(info, name);
+	}
+
+	public static boolean excludeRemove(FullCommandInfo info)
+	{
+		String name = info.getString("player_name");
+		return SceneFiles.removeFromExcludeList(info, name);
+	}
+
+	public static boolean excludeList(FullCommandInfo info)
+	{
+		return SceneFiles.listExcludeList(info);
 	}
 
 	public static boolean copy(CommandOutput out, String srcName, String destName)

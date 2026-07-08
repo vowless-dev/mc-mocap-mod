@@ -83,7 +83,67 @@ public class SceneFiles
 			File excludeFile = new java.io.File(Files.randomizeDirectory, "exclude.txt");
 			if (!excludeFile.exists()) { excludeFile.createNewFile(); }
 			java.nio.file.Files.writeString(excludeFile.toPath(), name + System.lineSeparator(), java.nio.file.StandardOpenOption.APPEND);
-			out.sendSuccess("scenes.exclude.success", name);
+			out.sendSuccess("scenes.exclude.add.success", name);
+			return true;
+		} catch (java.io.IOException e) {
+			out.sendFailure("scenes.exclude.error");
+			return false;
+		}
+	}
+
+	public static boolean removeFromExcludeList(CommandOutput out, String name)
+	{
+		try {
+			File excludeFile = new java.io.File(Files.randomizeDirectory, "exclude.txt");
+			if (!excludeFile.exists()) {
+				out.sendFailure("scenes.exclude.remove.not_found", name);
+				return false;
+			}
+			List<String> lines = java.nio.file.Files.readAllLines(excludeFile.toPath());
+			boolean removed = false;
+			List<String> newLines = new ArrayList<>();
+			for (String line : lines) {
+				if (line.trim().equals(name)) {
+					removed = true;
+				} else {
+					newLines.add(line);
+				}
+			}
+			if (removed) {
+				java.nio.file.Files.write(excludeFile.toPath(), newLines);
+				out.sendSuccess("scenes.exclude.remove.success", name);
+				return true;
+			} else {
+				out.sendFailure("scenes.exclude.remove.not_found", name);
+				return false;
+			}
+		} catch (java.io.IOException e) {
+			out.sendFailure("scenes.exclude.error");
+			return false;
+		}
+	}
+
+	public static boolean listExcludeList(CommandOutput out)
+	{
+		try {
+			File excludeFile = new java.io.File(Files.randomizeDirectory, "exclude.txt");
+			if (!excludeFile.exists()) {
+				out.sendSuccess("scenes.exclude.list.empty");
+				return true;
+			}
+			List<String> lines = java.nio.file.Files.readAllLines(excludeFile.toPath());
+			List<String> names = new ArrayList<>();
+			for (String line : lines) {
+				String trimmed = line.trim();
+				if (!trimmed.isEmpty()) {
+					names.add(trimmed);
+				}
+			}
+			if (names.isEmpty()) {
+				out.sendSuccess("scenes.exclude.list.empty");
+			} else {
+				out.sendSuccess("scenes.exclude.list", String.join(", ", names));
+			}
 			return true;
 		} catch (java.io.IOException e) {
 			out.sendFailure("scenes.exclude.error");

@@ -140,6 +140,12 @@
   "mocap.scenes.randomize.no_names": "§lError:§r Randomize list contains no valid names after excluding!",
   "mocap.scenes.randomize.success": "Successfully randomized element names and skins in the scene!",
   "mocap.scenes.randomize.error": "§lError:§r failed to randomize elements in scene!",
+  "mocap.scenes.exclude.add.success": "Successfully added %s to the randomize exclusion list.",
+  "mocap.scenes.exclude.remove.success": "Successfully removed %s from the randomize exclusion list.",
+  "mocap.scenes.exclude.remove.not_found": "§lError:§r %s is not in the randomize exclusion list.",
+  "mocap.scenes.exclude.list": "Excluded names: %s",
+  "mocap.scenes.exclude.list.empty": "The randomize exclusion list is currently empty.",
+  "mocap.scenes.exclude.error": "§lError:§r Failed to modify the randomize exclusion list file.",
 
   "mocap.scenes.element_info.info": "§l[SCENE ELEMENT INFORMATION]§r",
   "mocap.scenes.element_info.id": "§lScene/Position:§r %s / %d",
