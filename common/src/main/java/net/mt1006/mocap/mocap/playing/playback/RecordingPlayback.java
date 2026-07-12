@@ -217,7 +217,10 @@ public class RecordingPlayback extends Playback
 			recording.firstExecute(ctx.getEntity());
 			tickInitialActions();
 		}
-				if (startDelay + waitOnStart <= tickCounter) { tickActions(); }
+		if (startDelay + waitOnStart <= tickCounter) {
+			tickActions();
+			ctx.enforcePositions();
+		}
 	}
 
 	private void tickInitialActions()

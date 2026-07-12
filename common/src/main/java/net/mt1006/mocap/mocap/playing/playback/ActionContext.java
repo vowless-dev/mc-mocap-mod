@@ -171,6 +171,25 @@ public class ActionContext implements MocapActionContext
 		}
 	}
 
+	public void enforcePositions()
+	{
+		if (currentEntityData != null) { currentEntityData.lastPosition = position; }
+
+		for (EntityData data : entityDataMap.values())
+		{
+			if (data.entity != null && data.entity.isAlive() && data.lastPosition != null)
+			{
+				Vec3 expectedWorldPos = transformer.transformPos(data.lastPosition);
+				// Only snap if they've drifted more than a tiny margin to prevent weird packet micro-jitter
+				if (data.entity.position().distanceToSqr(expectedWorldPos) > 0.0001)
+				{
+					data.entity.setPos(expectedWorldPos);
+					data.entity.setDeltaMovement(0, 0, 0);
+				}
+			}
+		}
+	}
+
 	public void removeAdditionalEntities()
 	{
 		entityDataMap.values().forEach((data) -> removeEntity(data.entity, level));

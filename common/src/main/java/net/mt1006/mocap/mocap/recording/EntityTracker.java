@@ -59,11 +59,34 @@ public class EntityTracker
 				continue;
 			}
 
+			boolean riddenByOtherPlayer = false;
+			for (Entity passenger : entity.getPassengers())
+			{
+				if (passenger instanceof Player && passenger != ctx.recordedPlayer)
+				{
+					riddenByOtherPlayer = true;
+					break;
+				}
+			}
+			if (riddenByOtherPlayer) { continue; }
+
 			if (!filter.isAllowed(entity)) { continue; }
 
 			TrackedEntity trackedEntity = map.get(entity);
 			if (trackedEntity == null)
 			{
+				boolean trackedByOther = false;
+				for (RecordingContext otherCtx : RecordingManager.allContexts())
+				{
+					if (otherCtx != this.ctx && otherCtx.getTrackedEntity(entity) != null)
+					{
+						trackedByOther = true;
+						break;
+					}
+				}
+				// If another recording is already tracking this entity, ignore it unless WE are physically riding it!
+				if (trackedByOther && ctx.recordedPlayer.getVehicle() != entity) { continue; }
+
 				trackedEntity = new TrackedEntity(ctx, counter++, entity);
 				map.put(entity, trackedEntity);
 				ctx.addAction(EntityUpdate.addEntity(trackedEntity.id, entity, ctx.config));
