@@ -60,7 +60,9 @@ public class PlaybackCommand
 			then(Commands.argument("name", StringArgumentType.string()).suggests(CommandSuggestions::playable).
 				then(Commands.argument("loops", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1)).
 					then(Commands.argument("interval", StringArgumentType.string()).
+						executes(CommandUtils.command(PlaybackCommand::loop)).
 						then(Commands.argument("randomize_skin", com.mojang.brigadier.arguments.BoolArgumentType.bool()).
+							executes(CommandUtils.command(PlaybackCommand::loop)).
 							then(Commands.argument("randomize_area_radius", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0)).
 								executes(CommandUtils.command(PlaybackCommand::loop)).
 								then(Commands.argument("strict_y", com.mojang.brigadier.arguments.BoolArgumentType.bool()).
@@ -103,8 +105,10 @@ public class PlaybackCommand
 		String name = info.getString("name");
 		int loops = info.getInteger("loops");
 		int intervalTicks = parseDuration(info.getString("interval"));
-		boolean randomizeSkin = info.getBool("randomize_skin");
-		int randomizeAreaRadius = info.getInteger("randomize_area_radius");
+		boolean randomizeSkin = false;
+		try { randomizeSkin = info.getBool("randomize_skin"); } catch (IllegalArgumentException ignored) {}
+		int randomizeAreaRadius = 0;
+		try { randomizeAreaRadius = info.getInteger("randomize_area_radius"); } catch (IllegalArgumentException ignored) {}
 		boolean strictY = false;
 		try { strictY = info.getBool("strict_y"); } catch (IllegalArgumentException ignored) {}
 
@@ -166,9 +170,11 @@ public class PlaybackCommand
 
 			MocapModifiers simpleModifiers = info.getSimpleModifiers(info);
 			boolean finalStrictY = strictY;
+			boolean finalRandomizeSkin = randomizeSkin;
+			int finalRandomizeAreaRadius = randomizeAreaRadius;
 			lastPlaybackReplay = new ReplayAction() {
 				@Override public void execute(FullCommandInfo replayInfo) {
-					executeLoop(replayInfo, name, loops, intervalTicks, randomizeSkin, randomizeAreaRadius, finalStrictY, toFetch, areaOffsets, simpleModifiers, true);
+					executeLoop(replayInfo, name, loops, intervalTicks, finalRandomizeSkin, finalRandomizeAreaRadius, finalStrictY, toFetch, areaOffsets, simpleModifiers, true);
 				}
 				@Override public boolean save(FullCommandInfo saveInfo, String sceneName) {
 					try {
@@ -183,10 +189,10 @@ public class PlaybackCommand
 								MocapModifiers iterModifiers = finalModifiers;
 								iterModifiers = iterModifiers.withTimeModifiers(iterModifiers.getTimeModifiers().withStartDelay(MocapTime.fromTicks(i * intervalTicks)));
 								net.minecraft.world.phys.Vec3 offset = null;
-								if (randomizeAreaRadius > 0 && offsetIndex[0] < areaOffsets.size()) {
+								if (finalRandomizeAreaRadius > 0 && offsetIndex[0] < areaOffsets.size()) {
 									offset = areaOffsets.get(offsetIndex[0]++);
 								}
-								appendPlayableToScene(saveInfo, playable, destScene, iterModifiers, randomizeSkin, toFetch, sequenceIndex, offset, finalStrictY);
+								appendPlayableToScene(saveInfo, playable, destScene, iterModifiers, finalRandomizeSkin, toFetch, sequenceIndex, offset, finalStrictY);
 							}
 						}
 						net.mt1006.mocap.mocap.playing.playable.SceneFile destFile = net.mt1006.mocap.mocap.playing.playable.SceneFile.get(saveInfo, sceneName);
@@ -212,41 +218,26 @@ public class PlaybackCommand
 			if (radius <= 0) return net.minecraft.world.phys.Vec3.ZERO;
 			net.minecraft.core.BlockPos basePos = net.minecraft.core.BlockPos.containing(originalPos);
 
-			for (int attempts = 0; attempts < 1000; attempts++) { // Massively increased attempts for strictY flat-searching
+			for (int attempts = 0; attempts < 1000; attempts++) {
 				int offsetX = random.nextInt(radius * 2 + 1) - radius;
 				int offsetZ = random.nextInt(radius * 2 + 1) - radius;
-
 				int checkX = basePos.getX() + offsetX;
 				int checkZ = basePos.getZ() + offsetZ;
-				int baseY = basePos.getY();
 
-				net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos();
-				boolean foundGround = false;
-
-				int maxSearch = strictY ? 1 : 30;
-				for (int i = 0; i < maxSearch; i++) {
-					// Floor is at -1! If strictY is true, we ONLY check -1.
-					int yOffset = strictY ? -1 : ((i % 2 == 0) ? (i / 2) : -(i / 2 + 1));
-					pos.set(checkX, baseY + yOffset, checkZ);
-
-					net.minecraft.world.level.block.state.BlockState floor = level.getBlockState(pos);
-					net.minecraft.world.level.block.state.BlockState space1 = level.getBlockState(pos.above(1));
-					net.minecraft.world.level.block.state.BlockState space2 = level.getBlockState(pos.above(2));
-
-					if (!floor.getCollisionShape(level, pos).isEmpty() && floor.getFluidState().isEmpty()
-							&& space1.getCollisionShape(level, pos.above(1)).isEmpty() && space1.getFluidState().isEmpty()
-							&& space2.getCollisionShape(level, pos.above(2)).isEmpty() && space2.getFluidState().isEmpty()) {
-						foundGround = true;
-						break;
-					}
+				if (strictY) {
+					// If strictY is true, they ONLY want the exact same Y. Just return X/Z offsets.
+					return new net.minecraft.world.phys.Vec3(offsetX, 0, offsetZ);
 				}
 
-				if (foundGround) {
-					return new net.minecraft.world.phys.Vec3(pos.getX() - basePos.getX(), pos.getY() + 1 - baseY, pos.getZ() - basePos.getZ());
-				}
+				int originalGroundY = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, basePos.getX(), basePos.getZ());
+				int newGroundY = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, checkX, checkZ);
+
+				// Maintain the exact relative floating height they had above the terrain!
+				int offsetY = newGroundY - originalGroundY;
+				return new net.minecraft.world.phys.Vec3(offsetX, offsetY, offsetZ);
+			}
+			return net.minecraft.world.phys.Vec3.ZERO;
 		}
-		return net.minecraft.world.phys.Vec3.ZERO;
-	}
 
 	private static void executeLoop(FullCommandInfo info, String name, int loops, int intervalTicks, boolean randomizeSkin, int randomizeAreaRadius, boolean strictY, java.util.List<String> toFetch, java.util.List<net.minecraft.world.phys.Vec3> areaOffsets, MocapModifiers simpleModifiers, boolean isReplay)
 	{
@@ -459,32 +450,19 @@ public class PlaybackCommand
 				net.minecraft.core.BlockPos basePos = net.minecraft.core.BlockPos.containing(origPos);
 				int checkX = basePos.getX() + (int)rigidOffset.x;
 				int checkZ = basePos.getZ() + (int)rigidOffset.z;
-				int baseY = basePos.getY();
 
 				net.minecraft.server.level.ServerLevel level = info.getSourcePlayer().level();
-				net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos();
-				boolean foundGround = false;
 
-				int maxSearch = strictY ? 1 : 30;
-				for (int j = 0; j < maxSearch; j++) {
-					int yOffset = strictY ? -1 : ((j % 2 == 0) ? (j / 2) : -(j / 2 + 1));
-					pos.set(checkX, baseY + yOffset, checkZ);
-
-					net.minecraft.world.level.block.state.BlockState floor = level.getBlockState(pos);
-					net.minecraft.world.level.block.state.BlockState space1 = level.getBlockState(pos.above(1));
-					net.minecraft.world.level.block.state.BlockState space2 = level.getBlockState(pos.above(2));
-
-					if (!floor.getCollisionShape(level, pos).isEmpty() && floor.getFluidState().isEmpty()
-							&& space1.getCollisionShape(level, pos.above(1)).isEmpty() && space1.getFluidState().isEmpty()
-							&& space2.getCollisionShape(level, pos.above(2)).isEmpty() && space2.getFluidState().isEmpty()) {
-						foundGround = true;
-						break;
-					}
+				int offsetY = 0;
+				if (!strictY) {
+					int originalGroundY = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, basePos.getX(), basePos.getZ());
+					int newGroundY = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, checkX, checkZ);
+					offsetY = newGroundY - originalGroundY;
 				}
 
 				net.mt1006.mocap.api.v1.modifiers.MocapOffset localMocapOffset = new net.mt1006.mocap.api.v1.modifiers.MocapOffset(
 						rigidOffset.x,
-						foundGround ? (pos.getY() + 1 - baseY) : 0,
+						offsetY,
 						rigidOffset.z
 				);
 				return mod.withTransformations(mod.getTransformations().withOffset(localMocapOffset));
@@ -565,33 +543,19 @@ public class PlaybackCommand
 						net.minecraft.core.BlockPos basePos = net.minecraft.core.BlockPos.containing(origPos);
 						int checkX = basePos.getX() + (int)rigidOffset.x;
 						int checkZ = basePos.getZ() + (int)rigidOffset.z;
-						int baseY = basePos.getY();
 
 						net.minecraft.server.level.ServerLevel level = info.getSourcePlayer().level();
-						net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos();
-						boolean foundGround = false;
 
-						int maxSearch = strictY ? 1 : 30;
-						for (int j = 0; j < maxSearch; j++) {
-							int yOffset = strictY ? -1 : ((j % 2 == 0) ? (j / 2) : -(j / 2 + 1));
-							pos.set(checkX, baseY + yOffset, checkZ);
-
-							net.minecraft.world.level.block.state.BlockState floor = level.getBlockState(pos);
-							net.minecraft.world.level.block.state.BlockState space1 = level.getBlockState(pos.above(1));
-							net.minecraft.world.level.block.state.BlockState space2 = level.getBlockState(pos.above(2));
-
-							if (!floor.getCollisionShape(level, pos).isEmpty() && floor.getFluidState().isEmpty()
-									&& space1.getCollisionShape(level, pos.above(1)).isEmpty() && space1.getFluidState().isEmpty()
-									&& space2.getCollisionShape(level, pos.above(2)).isEmpty() && space2.getFluidState().isEmpty()) {
-								foundGround = true;
-								break;
-							}
+						int offsetY = 0;
+						if (!strictY) {
+							int originalGroundY = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, basePos.getX(), basePos.getZ());
+							int newGroundY = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, checkX, checkZ);
+							offsetY = newGroundY - originalGroundY;
 						}
 
-						// If we couldn't find ground nearby, just fall back to their original Y elevation.
 						net.mt1006.mocap.api.v1.modifiers.MocapOffset localMocapOffset = new net.mt1006.mocap.api.v1.modifiers.MocapOffset(
 							rigidOffset.x,
-							foundGround ? (pos.getY() + 1 - baseY) : 0,
+							offsetY,
 							rigidOffset.z
 						);
 
