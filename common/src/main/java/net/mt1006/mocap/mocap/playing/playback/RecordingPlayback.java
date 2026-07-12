@@ -217,15 +217,7 @@ public class RecordingPlayback extends Playback
 			recording.firstExecute(ctx.getEntity());
 			tickInitialActions();
 		}
-		if (startDelay + waitOnStart <= tickCounter) { tickActions(); }
-
-		Entity debugEnt = ctx.getEntity();
-		MocapMod.LOGGER.info("FAKEPLAYER DEBUG - Tick: {}, UUID: {}, Pos: [{}, {}, {}], Vel: [{}, {}, {}], Yaw: {}, Pitch: {}, HeadYaw: {}, OnGround: {}, isFallFlying: {}",
-				tickCounter, debugEnt.getUUID(),
-				debugEnt.getX(), debugEnt.getY(), debugEnt.getZ(),
-				debugEnt.getDeltaMovement().x, debugEnt.getDeltaMovement().y, debugEnt.getDeltaMovement().z,
-				debugEnt.getYRot(), debugEnt.getXRot(), debugEnt.getYHeadRot(),
-				debugEnt.onGround(), (debugEnt instanceof net.minecraft.world.entity.LivingEntity ? ((net.minecraft.world.entity.LivingEntity)debugEnt).isFallFlying() : false));
+				if (startDelay + waitOnStart <= tickCounter) { tickActions(); }
 	}
 
 	private void tickInitialActions()
