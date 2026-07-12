@@ -221,12 +221,14 @@ public class ActionContext implements MocapActionContext
 
 	@Override public void changePosition(Vec3 newPos, float rotY, float rotX, boolean transformRot)
 	{
+		Vec3 oldFinPos = transformer.transformPos(position);
 		double intendedDeltaY = newPos.y - position.y;
 		position = newPos;
 		Vec3 finPos = transformer.transformPos(position);
 		float finRotY = transformRot ? transformer.transformRotation(rotY) : rotY;
 
 		Vec3 delta = finPos.subtract(entity.position());
+		Vec3 trueVelocity = finPos.subtract(oldFinPos);
 		boolean recordedOnGround = entity.onGround();
 
 		// If they were on the ground in the recording, we clamp upward forces to prevent flying when they fall.
@@ -247,6 +249,7 @@ public class ActionContext implements MocapActionContext
 		}
 
 		entity.move(net.minecraft.world.entity.MoverType.SELF, delta);
+		entity.setDeltaMovement(trueVelocity);
 
 		entity.setYRot(finRotY);
 		entity.setXRot(rotX);

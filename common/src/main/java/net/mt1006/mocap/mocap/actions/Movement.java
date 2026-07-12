@@ -280,6 +280,7 @@ public class Movement implements MocapAction
 
 		ctx.fluentMovement(() -> new ClientboundTeleportEntityPacket(entity.getId(),
 				PositionMoveRotation.of(entity), Set.of(), ((flags & ON_GROUND) != 0))); //TODO: try packet with higher precision
+		ctx.fluentMovement(() -> new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(entity));
 		if (updateRot)
 		{
 			byte headRotData = (byte)Math.floor(finHeadRot * 256.0f / 360.0f);
