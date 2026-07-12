@@ -15,6 +15,7 @@ public class PlaybackRoot implements MocapPlaybackRoot
 	private final String suggestedId;
 	private final MocapPlaybackConfig config;
 	private final boolean isHidden;
+	private boolean isPaused = false;
 
 	public PlaybackRoot(Playback instance, int id, String name, MocapPlaybackConfig config, boolean isHidden)
 	{
@@ -69,5 +70,24 @@ public class PlaybackRoot implements MocapPlaybackRoot
 	public void tick()
 	{
 		instance.tick();
+	}
+
+	public boolean isPaused() {
+		return isPaused;
+	}
+
+	public boolean togglePause() {
+		isPaused = !isPaused;
+		return isPaused;
+	}
+
+	public int getCurrentTick() {
+		return instance.tickCounter;
+	}
+
+	public void fastForwardTo(int targetTick) {
+		for (int i = 0; i < targetTick; i++) {
+			tick();
+		}
 	}
 }

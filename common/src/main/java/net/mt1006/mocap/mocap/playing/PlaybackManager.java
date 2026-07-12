@@ -188,7 +188,7 @@ public class PlaybackManager
 			for (PlaybackRoot playback : playbacks)
 			{
 				if (playback.isFinished()) { toRemove.add(playback); }
-				else { playback.tick(); }
+				else if (!playback.isPaused()) { playback.tick(); }
 			}
 
 			removePlaybacks(toRemove);

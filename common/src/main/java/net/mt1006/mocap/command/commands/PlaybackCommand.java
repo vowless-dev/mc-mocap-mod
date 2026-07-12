@@ -31,7 +31,11 @@ import java.util.Random;
 
 public class PlaybackCommand
 {
-	private static java.util.function.Consumer<FullCommandInfo> lastPlaybackReplay = null;
+	private interface ReplayAction {
+		void execute(FullCommandInfo info);
+		boolean save(FullCommandInfo info, String sceneName);
+	}
+	private static ReplayAction lastPlaybackReplay = null;
 
 	public static LiteralArgumentBuilder<CommandSourceStack> getArgumentBuilder(CommandBuildContext buildContext)
 	{
@@ -40,7 +44,12 @@ public class PlaybackCommand
 		commandBuilder.then(Commands.literal("start").
 			then(Commands.argument("name", StringArgumentType.string()).
 				suggests(CommandSuggestions::playable).executes(CommandUtils.command(PlaybackCommand::start)).
+				then(Commands.argument("start_tick", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0)).
+					executes(CommandUtils.command(PlaybackCommand::start))).
 			then(CommandUtils.playerArguments(buildContext, CommandUtils.command(PlaybackCommand::start)))));
+		commandBuilder.then(Commands.literal("pause").
+			then(Commands.argument("id", StringArgumentType.string()).
+				suggests(CommandSuggestions::playbackId).executes(CommandUtils.command(PlaybackCommand::pause))));
 		commandBuilder.then(Commands.literal("stop").
 			then(Commands.argument("id", StringArgumentType.string()).
 				suggests(CommandSuggestions::playbackId).executes(CommandUtils.command(PlaybackCommand::stop))));
@@ -53,8 +62,11 @@ public class PlaybackCommand
 					then(Commands.argument("interval", StringArgumentType.string()).
 						then(Commands.argument("randomize_skin", com.mojang.brigadier.arguments.BoolArgumentType.bool()).
 							then(Commands.argument("randomize_area_radius", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0)).
-								executes(CommandUtils.command(PlaybackCommand::loop))))))));
-		commandBuilder.then(Commands.literal("replay").executes(CommandUtils.command(PlaybackCommand::replay)));
+								executes(CommandUtils.command(PlaybackCommand::loop)).
+								then(Commands.argument("strict_y", com.mojang.brigadier.arguments.BoolArgumentType.bool()).
+									executes(CommandUtils.command(PlaybackCommand::loop)))))))));
+		commandBuilder.then(Commands.literal("replay").executes(CommandUtils.command(PlaybackCommand::replay))
+			.then(Commands.literal("save").then(Commands.argument("scene_name", StringArgumentType.string()).executes(CommandUtils.command(PlaybackCommand::replaySave)))));
 		commandBuilder.then(Commands.literal("modifiers").
 			then(CommandUtils.withModifiers(buildContext, Commands.literal("set"), CommandUtils.command(PlaybackManager::modifiersSet), false)).
 			then(Commands.literal("list").executes(CommandUtils.command(PlaybackManager::modifiersList))).
@@ -74,8 +86,16 @@ public class PlaybackCommand
 			info.sendSuccessLiteral("§cNo previous playback found to replay!§r");
 			return false;
 		}
-		lastPlaybackReplay.accept(info);
+		lastPlaybackReplay.execute(info);
 		return true;
+	}
+
+	private static boolean replaySave(FullCommandInfo info) {
+		if (lastPlaybackReplay == null) {
+			info.sendSuccessLiteral("§cNo previous playback found to save!§r");
+			return false;
+		}
+		return lastPlaybackReplay.save(info, info.getString("scene_name"));
 	}
 
 	private static boolean loop(FullCommandInfo info)
@@ -85,6 +105,8 @@ public class PlaybackCommand
 		int intervalTicks = parseDuration(info.getString("interval"));
 		boolean randomizeSkin = info.getBool("randomize_skin");
 		int randomizeAreaRadius = info.getInteger("randomize_area_radius");
+		boolean strictY = false;
+		try { strictY = info.getBool("strict_y"); } catch (IllegalArgumentException ignored) {}
 
 		try {
 			List<MocapPlayable> playableList = getPlayable(info, name);
@@ -135,15 +157,50 @@ public class PlaybackCommand
 			java.util.List<net.minecraft.world.phys.Vec3> areaOffsets = new java.util.ArrayList<>();
 			if (randomizeAreaRadius > 0 && info.getSourcePlayer() != null) {
 				Random random = new Random();
-				net.minecraft.world.phys.Vec3 centerPos = info.getSourcePlayer().position();
+				net.minecraft.world.phys.Vec3 centerPos = getPlayableCenterPos(info, playableList.get(0));
+				if (centerPos == null) centerPos = info.getSourcePlayer().position();
 				for (int i = 0; i < loops * playableList.size(); i++) {
-					areaOffsets.add(findSafeSpawnOffset(info.getSourcePlayer().level(), centerPos, randomizeAreaRadius, random));
+					areaOffsets.add(findSafeSpawnOffset(info.getSourcePlayer().level(), centerPos, randomizeAreaRadius, random, strictY));
 				}
 			}
 
 			MocapModifiers simpleModifiers = info.getSimpleModifiers(info);
-			lastPlaybackReplay = (replayInfo) -> executeLoop(replayInfo, name, loops, intervalTicks, randomizeSkin, randomizeAreaRadius, toFetch, areaOffsets, simpleModifiers);
-			executeLoop(info, name, loops, intervalTicks, randomizeSkin, randomizeAreaRadius, toFetch, areaOffsets, simpleModifiers);
+			boolean finalStrictY = strictY;
+			lastPlaybackReplay = new ReplayAction() {
+				@Override public void execute(FullCommandInfo replayInfo) {
+					executeLoop(replayInfo, name, loops, intervalTicks, randomizeSkin, randomizeAreaRadius, finalStrictY, toFetch, areaOffsets, simpleModifiers, true);
+				}
+				@Override public boolean save(FullCommandInfo saveInfo, String sceneName) {
+					try {
+						List<MocapPlayable> pList = getPlayable(saveInfo, name);
+						if (pList.isEmpty()) return false;
+						MocapModifiers finalModifiers = CommandsContext.getFinalModifiers(saveInfo.getSourcePlayer(), simpleModifiers != null ? simpleModifiers : PlaybackModifiers.DEFAULT);
+						int[] sequenceIndex = new int[]{0};
+						int[] offsetIndex = new int[]{0};
+						net.mt1006.mocap.mocap.files.SceneData destScene = new net.mt1006.mocap.mocap.files.SceneData();
+						for (int i = 0; i < loops; i++) {
+							for (MocapPlayable playable : pList) {
+								MocapModifiers iterModifiers = finalModifiers;
+								iterModifiers = iterModifiers.withTimeModifiers(iterModifiers.getTimeModifiers().withStartDelay(MocapTime.fromTicks(i * intervalTicks)));
+								net.minecraft.world.phys.Vec3 offset = null;
+								if (randomizeAreaRadius > 0 && offsetIndex[0] < areaOffsets.size()) {
+									offset = areaOffsets.get(offsetIndex[0]++);
+								}
+								appendPlayableToScene(saveInfo, playable, destScene, iterModifiers, randomizeSkin, toFetch, sequenceIndex, offset, finalStrictY);
+							}
+						}
+						net.mt1006.mocap.mocap.playing.playable.SceneFile destFile = net.mt1006.mocap.mocap.playing.playable.SceneFile.get(saveInfo, sceneName);
+						if (destFile == null) return false;
+						boolean success = destScene.save(saveInfo, destFile, sceneName, "scenes.add_to.success", "scenes.add_to.error");
+						if (success) {
+							saveInfo.sendSuccessLiteral("Replay successfully saved to scene: ." + sceneName);
+							CommandSuggestions.inputSet.add("." + sceneName);
+						}
+						return success;
+					} catch (Exception e) { return saveInfo.sendException(e, "playback.start.error"); }
+				}
+			};
+			executeLoop(info, name, loops, intervalTicks, randomizeSkin, randomizeAreaRadius, strictY, toFetch, areaOffsets, simpleModifiers, false);
 
 			return true;
 		} catch (Exception e) {
@@ -151,66 +208,68 @@ public class PlaybackCommand
 		}
 	}
 
-	private static net.minecraft.world.phys.Vec3 findSafeSpawnOffset(net.minecraft.server.level.ServerLevel level, net.minecraft.world.phys.Vec3 originalPos, int radius, Random random) {
-		if (radius <= 0) return net.minecraft.world.phys.Vec3.ZERO;
-		net.minecraft.core.BlockPos basePos = net.minecraft.core.BlockPos.containing(originalPos);
+		private static net.minecraft.world.phys.Vec3 findSafeSpawnOffset(net.minecraft.server.level.ServerLevel level, net.minecraft.world.phys.Vec3 originalPos, int radius, Random random, boolean strictY) {
+			if (radius <= 0) return net.minecraft.world.phys.Vec3.ZERO;
+			net.minecraft.core.BlockPos basePos = net.minecraft.core.BlockPos.containing(originalPos);
 
-		for (int attempts = 0; attempts < 50; attempts++) {
-			int offsetX = random.nextInt(radius * 2 + 1) - radius;
-			int offsetZ = random.nextInt(radius * 2 + 1) - radius;
+			for (int attempts = 0; attempts < 1000; attempts++) { // Massively increased attempts for strictY flat-searching
+				int offsetX = random.nextInt(radius * 2 + 1) - radius;
+				int offsetZ = random.nextInt(radius * 2 + 1) - radius;
 
-			int checkX = basePos.getX() + offsetX;
-			int checkZ = basePos.getZ() + offsetZ;
-			int baseY = basePos.getY();
+				int checkX = basePos.getX() + offsetX;
+				int checkZ = basePos.getZ() + offsetZ;
+				int baseY = basePos.getY();
 
-			net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos();
+				net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos();
+				boolean foundGround = false;
 
-			boolean foundGround = false;
-			// Check offsets 0, 1, -1, 2, -2 ... up to 15, -15 to find the valid ground closest to original Y
-			for (int i = 0; i < 30; i++) {
-				int yOffset = (i % 2 == 0) ? (i / 2) : -(i / 2 + 1);
-				pos.set(checkX, baseY + yOffset, checkZ);
+				int maxSearch = strictY ? 1 : 30;
+				for (int i = 0; i < maxSearch; i++) {
+					// Floor is at -1! If strictY is true, we ONLY check -1.
+					int yOffset = strictY ? -1 : ((i % 2 == 0) ? (i / 2) : -(i / 2 + 1));
+					pos.set(checkX, baseY + yOffset, checkZ);
 
-				net.minecraft.world.level.block.state.BlockState floor = level.getBlockState(pos);
-				net.minecraft.world.level.block.state.BlockState space1 = level.getBlockState(pos.above(1));
-				net.minecraft.world.level.block.state.BlockState space2 = level.getBlockState(pos.above(2));
+					net.minecraft.world.level.block.state.BlockState floor = level.getBlockState(pos);
+					net.minecraft.world.level.block.state.BlockState space1 = level.getBlockState(pos.above(1));
+					net.minecraft.world.level.block.state.BlockState space2 = level.getBlockState(pos.above(2));
 
-				// Floor must have a solid collision shape, and the two blocks above must NOT have collision
-				if (!floor.getCollisionShape(level, pos).isEmpty()
-						&& space1.getCollisionShape(level, pos.above(1)).isEmpty()
-						&& space2.getCollisionShape(level, pos.above(2)).isEmpty()) {
-					foundGround = true;
-					break;
+					if (!floor.getCollisionShape(level, pos).isEmpty() && floor.getFluidState().isEmpty()
+							&& space1.getCollisionShape(level, pos.above(1)).isEmpty() && space1.getFluidState().isEmpty()
+							&& space2.getCollisionShape(level, pos.above(2)).isEmpty() && space2.getFluidState().isEmpty()) {
+						foundGround = true;
+						break;
+					}
 				}
-			}
 
-			if (foundGround) {
-				// Offset MUST be exact integers so that block placements align with the grid!
-				net.mt1006.mocap.MocapMod.LOGGER.info("FOUND SAFE SPAWN! BasePos: " + basePos + " | Found Floor Pos: " + pos + " | Floor Block: " + level.getBlockState(pos).getBlock() + " | Offset Y: " + (pos.getY() + 1 - baseY));
-				return new net.minecraft.world.phys.Vec3(pos.getX() - basePos.getX(), pos.getY() + 1 - baseY, pos.getZ() - basePos.getZ());
-			}
+				if (foundGround) {
+					return new net.minecraft.world.phys.Vec3(pos.getX() - basePos.getX(), pos.getY() + 1 - baseY, pos.getZ() - basePos.getZ());
+				}
 		}
-		net.mt1006.mocap.MocapMod.LOGGER.info("FAILED TO FIND SAFE SPAWN AROUND " + basePos + " AFTER 50 ATTEMPTS. RETURNING ZERO OFFSET.");
 		return net.minecraft.world.phys.Vec3.ZERO;
 	}
 
-	private static void executeLoop(FullCommandInfo info, String name, int loops, int intervalTicks, boolean randomizeSkin, int randomizeAreaRadius, java.util.List<String> toFetch, java.util.List<net.minecraft.world.phys.Vec3> areaOffsets, MocapModifiers simpleModifiers)
+	private static void executeLoop(FullCommandInfo info, String name, int loops, int intervalTicks, boolean randomizeSkin, int randomizeAreaRadius, boolean strictY, java.util.List<String> toFetch, java.util.List<net.minecraft.world.phys.Vec3> areaOffsets, MocapModifiers simpleModifiers, boolean isReplay)
 	{
-		java.util.List<String> uniqueToFetch = new java.util.ArrayList<>(new java.util.HashSet<>(toFetch));
-		info.sendSuccessLiteral("Preloading " + uniqueToFetch.size() + " unique skins asynchronously...");
+		if (!isReplay && randomizeSkin) {
+			java.util.List<String> uniqueToFetch = new java.util.ArrayList<>(new java.util.HashSet<>(toFetch));
+			info.sendSuccessLiteral("Preloading " + uniqueToFetch.size() + " unique skins asynchronously...");
 
-		new Thread(() -> {
-			// Async pre-fetch phase
-			if (randomizeSkin) {
+			new Thread(() -> {
 				for (String pName : uniqueToFetch) {
 					ProfileUtils.getProfile(info.getServer(), MocapPlayerNameHandling.IGNORE_CASING, pName, true);
 					try { Thread.sleep(150); } catch (InterruptedException ignored) {}
 				}
-			}
+				info.getServer().execute(() -> runLoopExecution(info, name, loops, intervalTicks, randomizeSkin, randomizeAreaRadius, strictY, toFetch, areaOffsets, simpleModifiers));
+			}).start();
+		} else {
+			runLoopExecution(info, name, loops, intervalTicks, randomizeSkin, randomizeAreaRadius, strictY, toFetch, areaOffsets, simpleModifiers);
+		}
+	}
 
-			info.getServer().execute(() -> {
-				try {
-					List<MocapPlayable> playableList = getPlayable(info, name);
+	private static void runLoopExecution(FullCommandInfo info, String name, int loops, int intervalTicks, boolean randomizeSkin, int randomizeAreaRadius, boolean strictY, java.util.List<String> toFetch, java.util.List<net.minecraft.world.phys.Vec3> areaOffsets, MocapModifiers simpleModifiers)
+	{
+		try {
+			List<MocapPlayable> playableList = getPlayable(info, name);
 					if (playableList.isEmpty()) return;
 
 					MocapModifiers finalModifiers = CommandsContext.getFinalModifiers(info.getSourcePlayer(), simpleModifiers != null ? simpleModifiers : PlaybackModifiers.DEFAULT);
@@ -239,7 +298,7 @@ public class PlaybackCommand
 								net.mt1006.mocap.mocap.playing.PlaybackDataManager dataManager = new net.mt1006.mocap.mocap.playing.PlaybackDataManager();
 								dataManager.loadScene(info, sceneFile);
 								if (randomizeSkin) mutateDataManager(info, dataManager, sceneFile, toFetch, sequenceIndex);
-								if (offset != null) applyTerrainSnapping(info, dataManager, sceneFile, offset);
+								if (offset != null) applyTerrainSnapping(info, dataManager, sceneFile, offset, strictY);
 
 								net.mt1006.mocap.mocap.playing.playback.ScenePlayback playback = net.mt1006.mocap.mocap.playing.playback.ScenePlayback.start(
 									info, true, dataManager, dataManager.getScene(sceneFile), MocapPlaybackConfig.createFromSettings(), iterModifiers, null
@@ -268,12 +327,10 @@ public class PlaybackCommand
 							}
 						}
 					}
-					info.sendSuccessLiteral("Loop playback executed successfully.");
-				} catch (Exception e) {
-					info.sendException(e, "playback.start.error");
-				}
-			});
-		}).start();
+			info.sendSuccessLiteral("Loop playback executed successfully.");
+		} catch (Exception e) {
+			info.sendException(e, "playback.start.error");
+		}
 	}
 
 	private static boolean start(FullCommandInfo info)
@@ -288,11 +345,36 @@ public class PlaybackCommand
 		MocapModifiers simpleModifiers = info.getSimpleModifiers(info);
 		if (simpleModifiers == null) { return false; }
 
-		lastPlaybackReplay = (replayInfo) -> executeStart(replayInfo, name, simpleModifiers);
-		return executeStart(info, name, simpleModifiers);
+		int startTick = 0;
+		try { startTick = info.getInteger("start_tick"); } catch (IllegalArgumentException ignored) {}
+		int finalStartTick = startTick;
+
+		lastPlaybackReplay = new ReplayAction() {
+			@Override public void execute(FullCommandInfo replayInfo) { executeStart(replayInfo, name, finalStartTick, simpleModifiers); }
+			@Override public boolean save(FullCommandInfo saveInfo, String sceneName) {
+				try {
+					net.mt1006.mocap.mocap.files.SceneData destScene = new net.mt1006.mocap.mocap.files.SceneData();
+					MocapModifiers finalModifiers = CommandsContext.getFinalModifiers(saveInfo.getSourcePlayer(), simpleModifiers != null ? simpleModifiers : PlaybackModifiers.DEFAULT);
+					List<MocapPlayable> playableList = getPlayable(saveInfo, name);
+					if (playableList.isEmpty()) return false;
+					for (MocapPlayable playable : playableList) {
+						destScene.elements.add(new net.mt1006.mocap.mocap.files.SceneData.Element(playable.getName(), finalModifiers));
+					}
+					net.mt1006.mocap.mocap.playing.playable.SceneFile destFile = net.mt1006.mocap.mocap.playing.playable.SceneFile.get(saveInfo, sceneName);
+					if (destFile == null) return false;
+					boolean success = destScene.save(saveInfo, destFile, sceneName, "scenes.add_to.success", "scenes.add_to.error");
+					if (success) {
+						saveInfo.sendSuccessLiteral("Replay successfully saved to scene: ." + sceneName);
+						CommandSuggestions.inputSet.add("." + sceneName);
+					}
+					return success;
+				} catch (Exception e) { return saveInfo.sendException(e, "playback.start.error"); }
+			}
+		};
+		return executeStart(info, name, startTick, simpleModifiers);
 	}
 
-	private static boolean executeStart(FullCommandInfo info, String name, MocapModifiers simpleModifiers)
+	private static boolean executeStart(FullCommandInfo info, String name, int startTick, MocapModifiers simpleModifiers)
 	{
 		try
 		{
@@ -305,7 +387,11 @@ public class PlaybackCommand
 			for (MocapPlayable playable : playableList)
 			{
 				// each playback should have own copy of config, as it's mutable
-				if (playable.startPlayback(info, finalModifiers, MocapPlaybackConfig.createFromSettings(), false) != null) { successes++; }
+				net.mt1006.mocap.api.v1.controller.MocapPlaybackRoot root = playable.startPlayback(info, finalModifiers, MocapPlaybackConfig.createFromSettings(), false);
+				if (root instanceof net.mt1006.mocap.mocap.playing.playback.PlaybackRoot pr) {
+					if (startTick > 0) pr.fastForwardTo(startTick);
+					successes++;
+				}
 			}
 
 			if (successes != 0)
@@ -328,6 +414,23 @@ public class PlaybackCommand
 		}
 	}
 
+	private static net.minecraft.world.phys.Vec3 getPlayableCenterPos(CommandInfo info, MocapPlayable playable) {
+		if (playable instanceof net.mt1006.mocap.mocap.playing.playable.RecordingFile recFile) {
+			net.mt1006.mocap.mocap.playing.playable.RecordingFile.Info recInfo = recFile.getInfo(info);
+			if (recInfo != null) return recInfo.startPos();
+		} else if (playable instanceof net.mt1006.mocap.mocap.playing.playable.ActiveRecording activeRec) {
+			net.mt1006.mocap.mocap.recording.RecordingContext ctx = activeRec.ctx;
+			if (ctx != null) return ctx.data.startPos;
+		} else if (playable instanceof net.mt1006.mocap.mocap.playing.playable.SceneFile sceneFile) {
+			net.mt1006.mocap.mocap.files.SceneData sceneData = sceneFile.loadSceneData(info);
+			if (sceneData != null && !sceneData.elements.isEmpty()) {
+				MocapPlayable firstEl = MocapPlayable.get(info, sceneData.elements.get(0).getName());
+				if (firstEl != null) return getPlayableCenterPos(info, firstEl);
+			}
+		}
+		return null;
+	}
+
 	private static int countRecordings(MocapPlayable playable) {
 		if (playable instanceof net.mt1006.mocap.mocap.playing.playable.SceneFile sceneFile) {
 			net.mt1006.mocap.mocap.files.SceneData data = sceneFile.loadSceneData(net.mt1006.mocap.api.v1.io.CommandOutput.LOGS);
@@ -344,6 +447,84 @@ public class PlaybackCommand
 			return count;
 		}
 		return 1;
+	}
+
+	private static MocapModifiers applyLocalTerrainSnapping(CommandInfo info, String recName, MocapModifiers mod, net.minecraft.world.phys.Vec3 rigidOffset, boolean strictY) {
+		if (info.getSourcePlayer() == null) return mod;
+		net.mt1006.mocap.mocap.playing.playable.RecordingFile rec = net.mt1006.mocap.mocap.playing.playable.RecordingFile.get(net.mt1006.mocap.api.v1.io.CommandOutput.LOGS, recName);
+		if (rec != null) {
+			net.mt1006.mocap.mocap.playing.playable.RecordingFile.Info recInfo = rec.getInfo(info);
+			if (recInfo != null) {
+				net.minecraft.world.phys.Vec3 origPos = recInfo.startPos();
+				net.minecraft.core.BlockPos basePos = net.minecraft.core.BlockPos.containing(origPos);
+				int checkX = basePos.getX() + (int)rigidOffset.x;
+				int checkZ = basePos.getZ() + (int)rigidOffset.z;
+				int baseY = basePos.getY();
+
+				net.minecraft.server.level.ServerLevel level = info.getSourcePlayer().level();
+				net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos();
+				boolean foundGround = false;
+
+				int maxSearch = strictY ? 1 : 30;
+				for (int j = 0; j < maxSearch; j++) {
+					int yOffset = strictY ? -1 : ((j % 2 == 0) ? (j / 2) : -(j / 2 + 1));
+					pos.set(checkX, baseY + yOffset, checkZ);
+
+					net.minecraft.world.level.block.state.BlockState floor = level.getBlockState(pos);
+					net.minecraft.world.level.block.state.BlockState space1 = level.getBlockState(pos.above(1));
+					net.minecraft.world.level.block.state.BlockState space2 = level.getBlockState(pos.above(2));
+
+					if (!floor.getCollisionShape(level, pos).isEmpty() && floor.getFluidState().isEmpty()
+							&& space1.getCollisionShape(level, pos.above(1)).isEmpty() && space1.getFluidState().isEmpty()
+							&& space2.getCollisionShape(level, pos.above(2)).isEmpty() && space2.getFluidState().isEmpty()) {
+						foundGround = true;
+						break;
+					}
+				}
+
+				net.mt1006.mocap.api.v1.modifiers.MocapOffset localMocapOffset = new net.mt1006.mocap.api.v1.modifiers.MocapOffset(
+						rigidOffset.x,
+						foundGround ? (pos.getY() + 1 - baseY) : 0,
+						rigidOffset.z
+				);
+				return mod.withTransformations(mod.getTransformations().withOffset(localMocapOffset));
+			}
+		}
+		return mod;
+	}
+
+	private static void appendPlayableToScene(CommandInfo info, MocapPlayable playable, net.mt1006.mocap.mocap.files.SceneData destScene, MocapModifiers baseModifiers, boolean randomizeSkin, java.util.List<String> toFetch, int[] sequenceIndex, net.minecraft.world.phys.Vec3 rigidOffset, boolean strictY) {
+		if (playable instanceof net.mt1006.mocap.mocap.playing.playable.SceneFile sceneFile) {
+			net.mt1006.mocap.mocap.files.SceneData data = sceneFile.loadSceneData(info);
+			if (data != null) {
+				for (net.mt1006.mocap.api.v1.controller.playable.MocapSceneElement el : data.elements) {
+					MocapModifiers merged = el.getModifiers().mergeWithParent(baseModifiers);
+					if (el.getName().startsWith(".")) {
+						net.mt1006.mocap.mocap.playing.playable.SceneFile sub = net.mt1006.mocap.mocap.playing.playable.SceneFile.get(info, el.getName());
+						if (sub != null) appendPlayableToScene(info, sub, destScene, merged, randomizeSkin, toFetch, sequenceIndex, rigidOffset, strictY);
+					} else {
+						if (randomizeSkin && sequenceIndex[0] < toFetch.size()) {
+							String pName = toFetch.get(sequenceIndex[0]++);
+							merged = merged.withPlayerName(pName).withPlayerSkin(new net.mt1006.mocap.mocap.playing.modifiers.PlayerSkin(net.mt1006.mocap.api.v1.modifiers.MocapPlayerSkin.Source.FROM_PLAYER, pName));
+						}
+						if (rigidOffset != null) {
+							merged = applyLocalTerrainSnapping(info, el.getName(), merged, rigidOffset, strictY);
+						}
+						destScene.elements.add(new net.mt1006.mocap.mocap.files.SceneData.Element(el.getName(), merged));
+					}
+				}
+			}
+		} else {
+			MocapModifiers merged = baseModifiers;
+			if (randomizeSkin && sequenceIndex[0] < toFetch.size()) {
+				String pName = toFetch.get(sequenceIndex[0]++);
+				merged = merged.withPlayerName(pName).withPlayerSkin(new net.mt1006.mocap.mocap.playing.modifiers.PlayerSkin(net.mt1006.mocap.api.v1.modifiers.MocapPlayerSkin.Source.FROM_PLAYER, pName));
+			}
+			if (rigidOffset != null) {
+				merged = applyLocalTerrainSnapping(info, playable.getName(), merged, rigidOffset, strictY);
+			}
+			destScene.elements.add(new net.mt1006.mocap.mocap.files.SceneData.Element(playable.getName(), merged));
+		}
 	}
 
 	private static void mutateDataManager(CommandInfo info, net.mt1006.mocap.mocap.playing.PlaybackDataManager dataManager, net.mt1006.mocap.mocap.playing.playable.SceneFile sceneFile, java.util.List<String> sequence, int[] index) {
@@ -366,7 +547,7 @@ public class PlaybackCommand
 		}
 	}
 
-	private static void applyTerrainSnapping(CommandInfo info, net.mt1006.mocap.mocap.playing.PlaybackDataManager dataManager, net.mt1006.mocap.mocap.playing.playable.SceneFile sceneFile, net.minecraft.world.phys.Vec3 rigidOffset) {
+		private static void applyTerrainSnapping(CommandInfo info, net.mt1006.mocap.mocap.playing.PlaybackDataManager dataManager, net.mt1006.mocap.mocap.playing.playable.SceneFile sceneFile, net.minecraft.world.phys.Vec3 rigidOffset, boolean strictY) {
 		net.mt1006.mocap.mocap.files.SceneData data = dataManager.getScene(sceneFile);
 		if (data == null || info.getSourcePlayer() == null) return;
 
@@ -374,7 +555,7 @@ public class PlaybackCommand
 			net.mt1006.mocap.api.v1.controller.playable.MocapSceneElement el = data.elements.get(i);
 			if (el.getName().startsWith(".")) {
 				net.mt1006.mocap.mocap.playing.playable.SceneFile sub = net.mt1006.mocap.mocap.playing.playable.SceneFile.get(net.mt1006.mocap.api.v1.io.CommandOutput.LOGS, el.getName());
-				if (sub != null) applyTerrainSnapping(info, dataManager, sub, rigidOffset);
+				if (sub != null) applyTerrainSnapping(info, dataManager, sub, rigidOffset, strictY);
 			} else {
 				net.mt1006.mocap.mocap.playing.playable.RecordingFile rec = net.mt1006.mocap.mocap.playing.playable.RecordingFile.get(net.mt1006.mocap.api.v1.io.CommandOutput.LOGS, el.getName());
 				if (rec != null) {
@@ -384,14 +565,33 @@ public class PlaybackCommand
 						net.minecraft.core.BlockPos basePos = net.minecraft.core.BlockPos.containing(origPos);
 						int checkX = basePos.getX() + (int)rigidOffset.x;
 						int checkZ = basePos.getZ() + (int)rigidOffset.z;
+						int baseY = basePos.getY();
 
-						net.minecraft.core.BlockPos surfacePos = info.getSourcePlayer().level().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new net.minecraft.core.BlockPos(checkX, 0, checkZ));
-						net.minecraft.core.BlockPos floorPos = surfacePos.below();
+						net.minecraft.server.level.ServerLevel level = info.getSourcePlayer().level();
+						net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos();
+						boolean foundGround = false;
 
-						// Retain the rigid X/Z offset, but calculate a hyper-local Y offset for THIS actor!
+						int maxSearch = strictY ? 1 : 30;
+						for (int j = 0; j < maxSearch; j++) {
+							int yOffset = strictY ? -1 : ((j % 2 == 0) ? (j / 2) : -(j / 2 + 1));
+							pos.set(checkX, baseY + yOffset, checkZ);
+
+							net.minecraft.world.level.block.state.BlockState floor = level.getBlockState(pos);
+							net.minecraft.world.level.block.state.BlockState space1 = level.getBlockState(pos.above(1));
+							net.minecraft.world.level.block.state.BlockState space2 = level.getBlockState(pos.above(2));
+
+							if (!floor.getCollisionShape(level, pos).isEmpty() && floor.getFluidState().isEmpty()
+									&& space1.getCollisionShape(level, pos.above(1)).isEmpty() && space1.getFluidState().isEmpty()
+									&& space2.getCollisionShape(level, pos.above(2)).isEmpty() && space2.getFluidState().isEmpty()) {
+								foundGround = true;
+								break;
+							}
+						}
+
+						// If we couldn't find ground nearby, just fall back to their original Y elevation.
 						net.mt1006.mocap.api.v1.modifiers.MocapOffset localMocapOffset = new net.mt1006.mocap.api.v1.modifiers.MocapOffset(
 							rigidOffset.x,
-							floorPos.getY() + 1 - basePos.getY(),
+							foundGround ? (pos.getY() + 1 - baseY) : 0,
 							rigidOffset.z
 						);
 
@@ -420,6 +620,23 @@ public class PlaybackCommand
 			contexts.forEach((ctx) -> list.add(ActiveRecording.get(ctx)));
 			return list;
 		}
+	}
+
+	private static boolean pause(FullCommandInfo info)
+	{
+		try {
+			Pair<String, String> idPair = CommandUtils.splitIdStr(info.getString("id"));
+			net.mt1006.mocap.mocap.playing.playback.PlaybackRoot playback = PlaybackManager.findPlayback(info, idPair.getFirst(), idPair.getSecond());
+			if (playback == null) { return info.sendFailureWithTip("playback.stop.unable_to_find_playback"); }
+
+			boolean isPaused = playback.togglePause();
+			if (isPaused) {
+				info.sendSuccessLiteral("Playback scene paused at " + playback.getCurrentTick() + " ticks.");
+			} else {
+				info.sendSuccessLiteral("Playback scene resumed from " + playback.getCurrentTick() + " ticks.");
+			}
+			return true;
+		} catch (IllegalArgumentException e) { return info.sendException(e, "error.unable_to_get_argument"); }
 	}
 
 	private static boolean stop(FullCommandInfo info)
