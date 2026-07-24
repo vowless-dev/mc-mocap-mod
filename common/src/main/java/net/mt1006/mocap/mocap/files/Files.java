@@ -10,7 +10,7 @@ import java.io.FileInputStream;
 
 public class Files
 {
-	private static final String MOCAP_DIR_NAME = "mocap_files";
+	private static final String MOCAP_DIR_NAME = "mocap";
 	private static final String RECORDINGS_DIR_NAME = "recordings";
 	private static final String SCENE_DIR_NAME = "scenes";
 	private static final String SKIN_DIR_NAME = "skins";
@@ -34,15 +34,11 @@ public class Files
 	public static File skinListDirectory = null;
 	public static File randomizeDirectory = null;
 
-	public static void init()
+		public static void init()
 	{
 		if (initialized) { return; }
-		if (MocapMod.server == null)
-		{
-			throw new RuntimeException("Failed to init directories - server is null!");
-		}
 
-		mocapDirectory = createDirectory(MocapMod.server.getWorldPath(LevelResource.ROOT).toFile(), MOCAP_DIR_NAME);
+		mocapDirectory = createDirectory(MocapMod.loaderInterface.getConfigDirectory(), MOCAP_DIR_NAME);
 		recordingsDirectory = createDirectory(mocapDirectory, RECORDINGS_DIR_NAME);
 		sceneDirectory = createDirectory(mocapDirectory, SCENE_DIR_NAME);
 		skinDirectory = createDirectory(mocapDirectory, SKIN_DIR_NAME);

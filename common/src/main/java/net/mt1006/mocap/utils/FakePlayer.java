@@ -55,19 +55,21 @@ public class FakePlayer extends ServerPlayer
 		// for attacking other entities when swinging
 		attackStrengthTicker++;
 
-		if (!this.isNoGravity() && !this.onGround()) {
-			if (this.isInWater() || this.isInLava()) {
-				this.setDeltaMovement(this.getDeltaMovement().add(0, -0.02, 0));
-			} else {
-				this.setDeltaMovement(this.getDeltaMovement().add(0, -0.08, 0));
+				if (net.mt1006.mocap.mocap.settings.Settings.PLAYER_PHYSICS.val) {
+			if (!this.isNoGravity()) {
+				if (this.isInWater() || this.isInLava()) {
+					this.setDeltaMovement(this.getDeltaMovement().add(0, -0.02, 0));
+				} else {
+					this.setDeltaMovement(this.getDeltaMovement().add(0, -0.08, 0));
+				}
 			}
-		}
-		this.move(net.minecraft.world.entity.MoverType.SELF, this.getDeltaMovement());
+			this.move(net.minecraft.world.entity.MoverType.SELF, this.getDeltaMovement());
 
-		if (this.isInWater() || this.isInLava()) {
-			this.setDeltaMovement(this.getDeltaMovement().multiply(0.8, 0.8, 0.8));
-		} else {
-			this.setDeltaMovement(this.getDeltaMovement().multiply(0.91, 0.98, 0.91));
+			if (this.isInWater() || this.isInLava()) {
+				this.setDeltaMovement(this.getDeltaMovement().multiply(0.8, 0.8, 0.8));
+			} else {
+				this.setDeltaMovement(this.getDeltaMovement().multiply(0.91, 0.98, 0.91));
+			}
 		}
 	}
 

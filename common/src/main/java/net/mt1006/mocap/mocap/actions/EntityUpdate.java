@@ -215,6 +215,10 @@ public class EntityUpdate implements MocapAction
 		Entity entity = EntityType.create(nbt, ctx.getLevel(), EntitySpawnReason.MOB_SUMMONED).orElse(null);
 		if (entity == null || !filter.isAllowed(entity)) { return Result.IGNORED; }
 
+		if (compoundTag.getBooleanOr("MocapAttachedFirework", false)) {
+			entity.setInvisible(true);
+		}
+
 		entity.setPos(ctx.getTransformer().transformPos(position));
 		entity.setDeltaMovement(0.0, 0.0, 0.0);
 		entity.setNoGravity(true);

@@ -8,6 +8,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModLoadingContext;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
@@ -41,8 +42,13 @@ public class MocapModNeoForge implements MocapModLoaderInterface
 		PacketDistributor.sendToPlayer(player, packet);
 	}
 
-	@Override public void sendPacketToServer(MocapPacketC2S packet)
+		@Override public void sendPacketToServer(MocapPacketC2S packet)
 	{
 		ClientPacketDistributor.sendToServer(packet);
+	}
+	
+	@Override public java.io.File getConfigDirectory()
+	{
+		return FMLPaths.CONFIGDIR.get().toFile();
 	}
 }

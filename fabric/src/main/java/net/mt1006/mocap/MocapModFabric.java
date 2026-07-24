@@ -68,8 +68,13 @@ public class MocapModFabric implements ModInitializer, MocapModLoaderInterface
 		ServerPlayNetworking.send(player, packet);
 	}
 
-	@Override public void sendPacketToServer(MocapPacketC2S packet)
+		@Override public void sendPacketToServer(MocapPacketC2S packet)
 	{
 		ClientPlayNetworking.send(packet);
+	}
+	
+	@Override public java.io.File getConfigDirectory()
+	{
+		return FABRIC_LOADER.getConfigDir().toFile();
 	}
 }

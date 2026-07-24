@@ -171,7 +171,7 @@ public class ActionContext implements MocapActionContext
 		}
 	}
 
-	public void enforcePositions()
+		public void enforcePositions()
 	{
 		if (currentEntityData != null) { currentEntityData.lastPosition = position; }
 
@@ -183,8 +183,10 @@ public class ActionContext implements MocapActionContext
 				// Only snap if they've drifted more than a tiny margin to prevent weird packet micro-jitter
 				if (data.entity.position().distanceToSqr(expectedWorldPos) > 0.0001)
 				{
-					data.entity.setPos(expectedWorldPos);
-					data.entity.setDeltaMovement(0, 0, 0);
+					if (!Settings.PLAYER_PHYSICS.val) {
+						data.entity.setPos(expectedWorldPos);
+						data.entity.setDeltaMovement(0, 0, 0);
+					}
 				}
 			}
 		}
@@ -238,43 +240,42 @@ public class ActionContext implements MocapActionContext
 		return position;
 	}
 
-	@Override public void changePosition(Vec3 newPos, float rotY, float rotX, boolean transformRot)
+		@Override public void changePosition(Vec3 newPos, float rotY, float rotX, boolean transformRot)
 	{
-		Vec3 oldFinPos = transformer.transformPos(position);
-		double intendedDeltaY = newPos.y - position.y;
-		position = newPos;
-		Vec3 finPos = transformer.transformPos(position);
-		float finRotY = transformRot ? transformer.transformRotation(rotY) : rotY;
+		if (!Settings.PLAYER_PHYSICS.val) {
+			position = newPos;
+			Vec3 finPos = transformer.transformPos(position);
+			float finRotY = transformRot ? transformer.transformRotation(rotY) : rotY;
 
-		Vec3 delta = finPos.subtract(entity.position());
-		Vec3 trueVelocity = finPos.subtract(oldFinPos);
-		boolean recordedOnGround = entity.onGround();
+			entity.snapTo(finPos, finRotY, rotX);
+			if (ghostPlayer != null && entity == mainEntityData.entity) { ghostPlayer.snapTo(finPos, finRotY, rotX); }
+		} else {
+			Vec3 oldFinPos = transformer.transformPos(position);
+			double intendedDeltaY = newPos.y - position.y;
+			position = newPos;
+			Vec3 finPos = transformer.transformPos(position);
+			float finRotY = transformRot ? transformer.transformRotation(rotY) : rotY;
 
-		// If they were on the ground in the recording, we clamp upward forces to prevent flying when they fall.
-		// If they were NOT on the ground (jumping, elytra, creative, swimming), we let the recording guide them freely!
-		if (recordedOnGround) {
-			if (delta.y > 0 && intendedDeltaY <= 0) {
-				delta = new Vec3(delta.x, 0, delta.z);
-			} else if (delta.y > 0 && intendedDeltaY > 0) {
-				// Allow enough extra vertical delta to overcome gravity and scale blocks perfectly
-				delta = new Vec3(delta.x, Math.min(delta.y, intendedDeltaY + 0.35), delta.z);
+			Vec3 delta = finPos.subtract(entity.position());
+			Vec3 trueVelocity = finPos.subtract(oldFinPos);
+
+			// Always enforce recorded horizontal velocity (to simulate movement)
+			// But zero out vertical Delta to let standard engine gravity take over entirely
+			entity.setDeltaMovement(new Vec3(trueVelocity.x, entity.getDeltaMovement().y, trueVelocity.z));
+			
+			// We only physically move the player via move() if they need a gentle upward nudge 
+			// (like walking upstairs or slabs). Downward plunging is handled purely by the deltaMovement above.
+			if (delta.y > 0 && intendedDeltaY > 0) {
+				delta = new Vec3(0, Math.min(delta.y, intendedDeltaY + 0.35), 0);
+				entity.move(net.minecraft.world.entity.MoverType.SELF, delta);
 			}
+
+			entity.setYRot(finRotY);
+			entity.setXRot(rotX);
+			entity.setYHeadRot(finRotY);
+
+			if (ghostPlayer != null && entity == mainEntityData.entity) { ghostPlayer.snapTo(finPos, finRotY, rotX); }
 		}
-
-		double maxXZ = 1.5;
-		if (delta.horizontalDistanceSqr() > maxXZ * maxXZ) {
-			Vec3 horiz = new Vec3(delta.x, 0, delta.z).normalize().scale(maxXZ);
-			delta = new Vec3(horiz.x, delta.y, horiz.z);
-		}
-
-		entity.move(net.minecraft.world.entity.MoverType.SELF, delta);
-		entity.setDeltaMovement(trueVelocity);
-
-		entity.setYRot(finRotY);
-		entity.setXRot(rotX);
-		entity.setYHeadRot(finRotY);
-
-		if (ghostPlayer != null && entity == mainEntityData.entity) { ghostPlayer.snapTo(finPos, finRotY, rotX); }
 	}
 
 	@Override public MocapEntityFilter getEntityFilter()

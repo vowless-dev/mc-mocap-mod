@@ -3,9 +3,10 @@
 	"minVersion": "0.8",
 	"package": "net.mt1006.mocap.mixin",
 	"compatibilityLevel": "JAVA_21",
-	"mixins":
+		"mixins":
 	[
 		"EntityMixin",
+		"FireworkRocketEntityMixin",
 		"LivingEntityMethodMixin",
 		"ServerLevelMixin",
 		"fields.AbstractArrowFields",
@@ -13,8 +14,9 @@
 		"fields.AgeableModFields",
 		"fields.AvatarFields",
 		"fields.BoatFields",
-		"fields.EntityFields",
+				"fields.EntityFields",
 		"fields.EntityIdFields",
+		"fields.FireworkRocketEntityFields",
 		"fields.HorseFields",
 		"fields.LevelFields",
 		"fields.LivingEntityFields",

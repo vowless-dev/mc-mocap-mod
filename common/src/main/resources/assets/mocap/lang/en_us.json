@@ -135,7 +135,7 @@
 
   "mocap.scenes.modify.error": "§lError:§r unable to modify scene element!",
   "mocap.scenes.modify.success": "Element successfully modified",
-  "mocap.scenes.randomize.list_not_found": "§lError:§r mocap_files/randomize/list.txt not found!",
+  "mocap.scenes.randomize.list_not_found": "§lError:§r mocap/randomize/list.txt not found!",
   "mocap.scenes.randomize.read_error": "§lError:§r Failed to read randomize lists!",
   "mocap.scenes.randomize.no_names": "§lError:§r Randomize list contains no valid names after excluding!",
   "mocap.scenes.randomize.success": "Successfully randomized element names and skins in the scene!",
@@ -275,6 +275,7 @@
   "mocap.settings.info.about.precise_rotation_playback": "Increases played head rotation precision (recordings also need to be recorded with higher precision for it to make take affect)",
   "mocap.settings.info.about.allow_mineskin_requests": "Allows HTTPS requests to mineskin.org in order to load skins",
   "mocap.settings.info.about.prevent_saving_entities": "Prevents game from saving played entities in case of for example leaving game",
+  "mocap.settings.info.about.player_physics": "Toggles whether or not the mocap players have physics (gravity, collision, etc.)",
   "mocap.settings.info.about.use_creative_game_mode": "Sets fake players game mode to creative (monsters will ignore them)",
   "mocap.settings.info.about.allow_ghosts": "Allows usage of ghosts (invisible, server-side only players) when using \"player_as_entity\" modifier. They're created in order to perform actions that can't be done by a non-player entity.",
   "mocap.settings.info.about.experimental_release_warning": "Warns players when a server is using experimental (alpha or beta) release of Motion Capture mod",

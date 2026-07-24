@@ -9,6 +9,8 @@ public interface MocapModLoaderInterface
 	String getLoaderName();
 	String getModVersion();
 
-	void sendPacketToClient(ServerPlayer player, MocapPacketS2C packet);
+		void sendPacketToClient(ServerPlayer player, MocapPacketS2C packet);
 	void sendPacketToServer(MocapPacketC2S packet);
+	
+	java.io.File getConfigDirectory();
 }

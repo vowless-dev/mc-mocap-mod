@@ -188,9 +188,10 @@ public class PlaybackCommand
 							for (MocapPlayable playable : pList) {
 								MocapModifiers iterModifiers = finalModifiers;
 								iterModifiers = iterModifiers.withTimeModifiers(iterModifiers.getTimeModifiers().withStartDelay(MocapTime.fromTicks(i * intervalTicks)));
-								net.minecraft.world.phys.Vec3 offset = null;
+																net.minecraft.world.phys.Vec3 offset = null;
 								if (finalRandomizeAreaRadius > 0 && offsetIndex[0] < areaOffsets.size()) {
 									offset = areaOffsets.get(offsetIndex[0]++);
+									if (offset == null) continue;
 								}
 								appendPlayableToScene(saveInfo, playable, destScene, iterModifiers, finalRandomizeSkin, toFetch, sequenceIndex, offset, finalStrictY);
 							}
@@ -214,30 +215,40 @@ public class PlaybackCommand
 		}
 	}
 
-		private static net.minecraft.world.phys.Vec3 findSafeSpawnOffset(net.minecraft.server.level.ServerLevel level, net.minecraft.world.phys.Vec3 originalPos, int radius, Random random, boolean strictY) {
-			if (radius <= 0) return net.minecraft.world.phys.Vec3.ZERO;
-			net.minecraft.core.BlockPos basePos = net.minecraft.core.BlockPos.containing(originalPos);
+			private static boolean isValidSpawnPosition(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos pos) {
+		if (!level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()) return false;
+		if (!level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty()) return false;
+		if (level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).isEmpty()) return false;
+		return true;
+	}
 
-			for (int attempts = 0; attempts < 1000; attempts++) {
-				int offsetX = random.nextInt(radius * 2 + 1) - radius;
-				int offsetZ = random.nextInt(radius * 2 + 1) - radius;
-				int checkX = basePos.getX() + offsetX;
-				int checkZ = basePos.getZ() + offsetZ;
+	private static net.minecraft.world.phys.Vec3 findSafeSpawnOffset(net.minecraft.server.level.ServerLevel level, net.minecraft.world.phys.Vec3 originalPos, int radius, Random random, boolean strictY) {
+		if (radius <= 0) return net.minecraft.world.phys.Vec3.ZERO;
+		net.minecraft.core.BlockPos basePos = net.minecraft.core.BlockPos.containing(originalPos);
 
-				if (strictY) {
-					// If strictY is true, they ONLY want the exact same Y. Just return X/Z offsets.
+		for (int attempts = 0; attempts < 1000; attempts++) {
+			int offsetX = random.nextInt(radius * 2 + 1) - radius;
+			int offsetZ = random.nextInt(radius * 2 + 1) - radius;
+			int checkX = basePos.getX() + offsetX;
+			int checkZ = basePos.getZ() + offsetZ;
+
+			if (strictY) {
+				net.minecraft.core.BlockPos checkPos = new net.minecraft.core.BlockPos(checkX, basePos.getY(), checkZ);
+				if (isValidSpawnPosition(level, checkPos)) {
 					return new net.minecraft.world.phys.Vec3(offsetX, 0, offsetZ);
 				}
-
-				int originalGroundY = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, basePos.getX(), basePos.getZ());
-				int newGroundY = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, checkX, checkZ);
-
-				// Maintain the exact relative floating height they had above the terrain!
-				int offsetY = newGroundY - originalGroundY;
-				return new net.minecraft.world.phys.Vec3(offsetX, offsetY, offsetZ);
+				continue;
 			}
-			return net.minecraft.world.phys.Vec3.ZERO;
+
+			int originalGroundY = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, basePos.getX(), basePos.getZ());
+			int newGroundY = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, checkX, checkZ);
+
+			// Maintain the exact relative floating height they had above the terrain!
+			int offsetY = newGroundY - originalGroundY;
+			return new net.minecraft.world.phys.Vec3(offsetX, offsetY, offsetZ);
 		}
+		return null;
+	}
 
 	private static void executeLoop(FullCommandInfo info, String name, int loops, int intervalTicks, boolean randomizeSkin, int randomizeAreaRadius, boolean strictY, java.util.List<String> toFetch, java.util.List<net.minecraft.world.phys.Vec3> areaOffsets, MocapModifiers simpleModifiers, boolean isReplay)
 	{
@@ -273,13 +284,14 @@ public class PlaybackCommand
 							MocapTime delayTime = MocapTime.fromTicks(i * intervalTicks);
 							iterModifiers = iterModifiers.withTimeModifiers(iterModifiers.getTimeModifiers().withStartDelay(delayTime));
 
-							net.minecraft.world.phys.Vec3 offset = null;
+														net.minecraft.world.phys.Vec3 offset = null;
 							if (randomizeAreaRadius > 0 && offsetIndex[0] < areaOffsets.size()) {
 								offset = areaOffsets.get(offsetIndex[0]++);
+								if (offset == null) continue;
 							}
 
 							// If neither skin randomization nor area randomization is requested, just play it.
-							if (!randomizeSkin && offset == null) {
+							if (!randomizeSkin && offset == null && randomizeAreaRadius <= 0) {
 								playable.startPlayback(info, iterModifiers, MocapPlaybackConfig.createFromSettings(), false);
 								continue;
 							}
@@ -451,10 +463,15 @@ public class PlaybackCommand
 				int checkX = basePos.getX() + (int)rigidOffset.x;
 				int checkZ = basePos.getZ() + (int)rigidOffset.z;
 
-				net.minecraft.server.level.ServerLevel level = info.getSourcePlayer().level();
+								net.minecraft.server.level.ServerLevel level = info.getSourcePlayer().level();
 
 				int offsetY = 0;
-				if (!strictY) {
+				if (strictY) {
+					net.minecraft.core.BlockPos checkPos = new net.minecraft.core.BlockPos(checkX, basePos.getY(), checkZ);
+					if (!isValidSpawnPosition(level, checkPos)) {
+						return null;
+					}
+				} else {
 					int originalGroundY = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, basePos.getX(), basePos.getZ());
 					int newGroundY = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, checkX, checkZ);
 					offsetY = newGroundY - originalGroundY;
@@ -485,10 +502,12 @@ public class PlaybackCommand
 							String pName = toFetch.get(sequenceIndex[0]++);
 							merged = merged.withPlayerName(pName).withPlayerSkin(new net.mt1006.mocap.mocap.playing.modifiers.PlayerSkin(net.mt1006.mocap.api.v1.modifiers.MocapPlayerSkin.Source.FROM_PLAYER, pName));
 						}
-						if (rigidOffset != null) {
+												if (rigidOffset != null) {
 							merged = applyLocalTerrainSnapping(info, el.getName(), merged, rigidOffset, strictY);
 						}
-						destScene.elements.add(new net.mt1006.mocap.mocap.files.SceneData.Element(el.getName(), merged));
+						if (merged != null) {
+							destScene.elements.add(new net.mt1006.mocap.mocap.files.SceneData.Element(el.getName(), merged));
+						}
 					}
 				}
 			}
@@ -498,10 +517,12 @@ public class PlaybackCommand
 				String pName = toFetch.get(sequenceIndex[0]++);
 				merged = merged.withPlayerName(pName).withPlayerSkin(new net.mt1006.mocap.mocap.playing.modifiers.PlayerSkin(net.mt1006.mocap.api.v1.modifiers.MocapPlayerSkin.Source.FROM_PLAYER, pName));
 			}
-			if (rigidOffset != null) {
+						if (rigidOffset != null) {
 				merged = applyLocalTerrainSnapping(info, playable.getName(), merged, rigidOffset, strictY);
 			}
-			destScene.elements.add(new net.mt1006.mocap.mocap.files.SceneData.Element(playable.getName(), merged));
+			if (merged != null) {
+				destScene.elements.add(new net.mt1006.mocap.mocap.files.SceneData.Element(playable.getName(), merged));
+			}
 		}
 	}
 
@@ -544,24 +565,35 @@ public class PlaybackCommand
 						int checkX = basePos.getX() + (int)rigidOffset.x;
 						int checkZ = basePos.getZ() + (int)rigidOffset.z;
 
-						net.minecraft.server.level.ServerLevel level = info.getSourcePlayer().level();
+												net.minecraft.server.level.ServerLevel level = info.getSourcePlayer().level();
 
 						int offsetY = 0;
-						if (!strictY) {
+						boolean valid = true;
+						if (strictY) {
+							net.minecraft.core.BlockPos checkPos = new net.minecraft.core.BlockPos(checkX, basePos.getY(), checkZ);
+							if (!isValidSpawnPosition(level, checkPos)) {
+								valid = false;
+							}
+						} else {
 							int originalGroundY = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, basePos.getX(), basePos.getZ());
 							int newGroundY = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, checkX, checkZ);
 							offsetY = newGroundY - originalGroundY;
 						}
 
-						net.mt1006.mocap.api.v1.modifiers.MocapOffset localMocapOffset = new net.mt1006.mocap.api.v1.modifiers.MocapOffset(
-							rigidOffset.x,
-							offsetY,
-							rigidOffset.z
-						);
+						if (valid) {
+							net.mt1006.mocap.api.v1.modifiers.MocapOffset localMocapOffset = new net.mt1006.mocap.api.v1.modifiers.MocapOffset(
+								rigidOffset.x,
+								offsetY,
+								rigidOffset.z
+							);
 
-						MocapModifiers mod = el.getModifiers();
-						mod = mod.withTransformations(mod.getTransformations().withOffset(localMocapOffset));
-						data.elements.set(i, new net.mt1006.mocap.mocap.files.SceneData.Element(el.getName(), mod));
+							MocapModifiers mod = el.getModifiers();
+							mod = mod.withTransformations(mod.getTransformations().withOffset(localMocapOffset));
+							data.elements.set(i, new net.mt1006.mocap.mocap.files.SceneData.Element(el.getName(), mod));
+						} else {
+							data.elements.remove(i);
+							i--;
+						}
 					}
 				}
 			}
