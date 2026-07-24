@@ -270,16 +270,29 @@ public class ActionContext implements MocapActionContext
 			Vec3 finPos = transformer.transformPos(position);
 			float finRotY = transformRot ? transformer.transformRotation(rotY) : rotY;
 
-			Vec3 delta = finPos.subtract(entity.position());
+						Vec3 delta = finPos.subtract(entity.position());
 			Vec3 trueVelocity = finPos.subtract(oldFinPos);
+			boolean recordedOnGround = entity.onGround();
+
+			double newDy;
+			if (!recordedOnGround) {
+				// Airborne (jumping/falling/swimming in recording) -> Strictly follow recorded velocity!
+				newDy = trueVelocity.y;
+			} else {
+				// On ground in recording -> Let physics handle missing floors
+				newDy = entity.getDeltaMovement().y;
+				// Prevent gravity buildup when actively stepping up blocks
+				if (intendedDeltaY > 0 && newDy < 0) {
+					newDy = 0;
+				}
+			}
 
 			// Always enforce recorded horizontal velocity (to simulate movement)
-			// But zero out vertical Delta to let standard engine gravity take over entirely
-			entity.setDeltaMovement(new Vec3(trueVelocity.x, entity.getDeltaMovement().y, trueVelocity.z));
+			entity.setDeltaMovement(new Vec3(trueVelocity.x, newDy, trueVelocity.z));
 			
 			// We only physically move the player via move() if they need a gentle upward nudge 
 			// (like walking upstairs or slabs). Downward plunging is handled purely by the deltaMovement above.
-			if (delta.y > 0 && intendedDeltaY > 0) {
+			if (delta.y > 0 && intendedDeltaY > 0 && recordedOnGround) {
 				delta = new Vec3(0, Math.min(delta.y, intendedDeltaY + 0.35), 0);
 				entity.move(net.minecraft.world.entity.MoverType.SELF, delta);
 			}
