@@ -89,7 +89,14 @@ public class EntityUpdate implements MocapAction
 		nbt.remove("Pos");
 		nbt.remove("Motion");
 
-		if (config.getNbtRecordingMode() == MocapNbtRecordingMode.FILTERED) { filterEntityNBT(nbt, entity); }
+				if (config.getNbtRecordingMode() == MocapNbtRecordingMode.FILTERED) { filterEntityNBT(nbt, entity); }
+
+		if (entity instanceof net.minecraft.world.entity.projectile.FireworkRocketEntity) {
+			if (((net.mt1006.mocap.mixin.fields.FireworkRocketEntityFields) entity).callIsAttachedToEntity()) {
+				nbt.putBoolean("MocapAttachedFirework", true);
+			}
+		}
+
 		return nbt;
 	}
 
@@ -215,11 +222,14 @@ public class EntityUpdate implements MocapAction
 		Entity entity = EntityType.create(nbt, ctx.getLevel(), EntitySpawnReason.MOB_SUMMONED).orElse(null);
 		if (entity == null || !filter.isAllowed(entity)) { return Result.IGNORED; }
 
-		if (compoundTag.getBooleanOr("MocapAttachedFirework", false)) {
-			entity.setInvisible(true);
-		} else if (entity instanceof net.minecraft.world.entity.projectile.FireworkRocketEntity && ctx.getMainEntity() != null && ctx.getMainEntity() instanceof LivingEntity && ((LivingEntity)ctx.getMainEntity()).isFallFlying()) {
-			// Fallback for old recordings where the NBT flag was not saved
-			entity.setInvisible(true);
+				if (compoundTag.getBooleanOr("MocapAttachedFirework", false) || 
+			(entity instanceof net.minecraft.world.entity.projectile.FireworkRocketEntity && ctx.getMainEntity() != null && ctx.getMainEntity() instanceof LivingEntity && ((LivingEntity)ctx.getMainEntity()).isFallFlying())) {
+			
+			// If it's a firework attached to a player, we must empty out its item data on the server.
+			// This tells the vanilla client renderer not to draw the rocket model, while keeping the particle trail!
+			if (entity instanceof net.minecraft.world.entity.projectile.FireworkRocketEntity) {
+				entity.getEntityData().set(net.mt1006.mocap.mixin.fields.FireworkRocketEntityFields.getDATA_ID_FIREWORKS_ITEM(), net.minecraft.world.item.ItemStack.EMPTY);
+			}
 		}
 
 		entity.setPos(ctx.getTransformer().transformPos(position));
