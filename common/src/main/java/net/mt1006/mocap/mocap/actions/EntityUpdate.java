@@ -217,6 +217,9 @@ public class EntityUpdate implements MocapAction
 
 		if (compoundTag.getBooleanOr("MocapAttachedFirework", false)) {
 			entity.setInvisible(true);
+		} else if (entity instanceof net.minecraft.world.entity.projectile.FireworkRocketEntity && ctx.getMainEntity() != null && ctx.getMainEntity() instanceof LivingEntity && ((LivingEntity)ctx.getMainEntity()).isFallFlying()) {
+			// Fallback for old recordings where the NBT flag was not saved
+			entity.setInvisible(true);
 		}
 
 		entity.setPos(ctx.getTransformer().transformPos(position));

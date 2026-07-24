@@ -171,7 +171,7 @@ public class ActionContext implements MocapActionContext
 		}
 	}
 
-		public void enforcePositions()
+	public void enforcePositions()
 	{
 		if (currentEntityData != null) { currentEntityData.lastPosition = position; }
 
@@ -242,12 +242,26 @@ public class ActionContext implements MocapActionContext
 
 		@Override public void changePosition(Vec3 newPos, float rotY, float rotX, boolean transformRot)
 	{
-		if (!Settings.PLAYER_PHYSICS.val) {
+				boolean isElytra = entity instanceof LivingEntity && ((LivingEntity)entity).isFallFlying();
+		if (!Settings.PLAYER_PHYSICS.val || isElytra) {
+			Vec3 oldFinPos = transformer.transformPos(position);
 			position = newPos;
 			Vec3 finPos = transformer.transformPos(position);
 			float finRotY = transformRot ? transformer.transformRotation(rotY) : rotY;
+			
+			Vec3 trueVelocity = finPos.subtract(oldFinPos);
+			entity.setDeltaMovement(trueVelocity);
 
-			entity.snapTo(finPos, finRotY, rotX);
+			if (isElytra) {
+				Vec3 delta = finPos.subtract(entity.position());
+				entity.move(net.minecraft.world.entity.MoverType.SELF, delta);
+				entity.setYRot(finRotY);
+				entity.setXRot(rotX);
+				entity.setYHeadRot(finRotY);
+			} else {
+				entity.snapTo(finPos, finRotY, rotX);
+			}
+
 			if (ghostPlayer != null && entity == mainEntityData.entity) { ghostPlayer.snapTo(finPos, finRotY, rotX); }
 		} else {
 			Vec3 oldFinPos = transformer.transformPos(position);
