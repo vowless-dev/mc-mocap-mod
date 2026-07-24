@@ -177,13 +177,15 @@ public class ActionContext implements MocapActionContext
 
 		for (EntityData data : entityDataMap.values())
 		{
-			if (data.entity != null && data.entity.isAlive() && data.lastPosition != null)
+						if (data.entity != null && data.entity.isAlive() && data.lastPosition != null)
 			{
 				Vec3 expectedWorldPos = transformer.transformPos(data.lastPosition);
 				// Only snap if they've drifted more than a tiny margin to prevent weird packet micro-jitter
 				if (data.entity.position().distanceToSqr(expectedWorldPos) > 0.0001)
 				{
-					if (!Settings.PLAYER_PHYSICS.val) {
+					boolean isLiving = data.entity instanceof LivingEntity;
+					boolean isPassenger = data.entity.isPassenger();
+					if (!Settings.PLAYER_PHYSICS.val || !isLiving || isPassenger) {
 						data.entity.setPos(expectedWorldPos);
 						data.entity.setDeltaMovement(0, 0, 0);
 					}
@@ -242,9 +244,10 @@ public class ActionContext implements MocapActionContext
 
 		@Override public void changePosition(Vec3 newPos, float rotY, float rotX, boolean transformRot)
 	{
-		boolean isElytra = entity instanceof LivingEntity && ((LivingEntity)entity).isFallFlying();
+		boolean isLiving = entity instanceof LivingEntity;
+		boolean isElytra = isLiving && ((LivingEntity)entity).isFallFlying();
 		boolean isPassenger = entity.isPassenger();
-		if (!Settings.PLAYER_PHYSICS.val || isElytra || isPassenger) {
+		if (!Settings.PLAYER_PHYSICS.val || !isLiving || isElytra || isPassenger) {
 			Vec3 oldFinPos = transformer.transformPos(position);
 			position = newPos;
 			Vec3 finPos = transformer.transformPos(position);
