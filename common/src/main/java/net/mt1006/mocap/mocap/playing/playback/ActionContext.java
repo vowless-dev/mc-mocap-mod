@@ -242,8 +242,9 @@ public class ActionContext implements MocapActionContext
 
 		@Override public void changePosition(Vec3 newPos, float rotY, float rotX, boolean transformRot)
 	{
-				boolean isElytra = entity instanceof LivingEntity && ((LivingEntity)entity).isFallFlying();
-		if (!Settings.PLAYER_PHYSICS.val || isElytra) {
+		boolean isElytra = entity instanceof LivingEntity && ((LivingEntity)entity).isFallFlying();
+		boolean isPassenger = entity.isPassenger();
+		if (!Settings.PLAYER_PHYSICS.val || isElytra || isPassenger) {
 			Vec3 oldFinPos = transformer.transformPos(position);
 			position = newPos;
 			Vec3 finPos = transformer.transformPos(position);

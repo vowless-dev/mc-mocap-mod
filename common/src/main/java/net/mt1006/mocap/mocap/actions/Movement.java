@@ -278,8 +278,9 @@ public class Movement implements MocapAction
 		if (updateRot) { entity.setYHeadRot(finHeadRot); }
 		entity.applyEffectsFromBlocks(oldPos, entity.position());
 
-				boolean isElytra = entity instanceof net.minecraft.world.entity.LivingEntity && ((net.minecraft.world.entity.LivingEntity)entity).isFallFlying();
-		if (!Settings.PLAYER_PHYSICS.val || isElytra) {
+		boolean isElytra = entity instanceof net.minecraft.world.entity.LivingEntity && ((net.minecraft.world.entity.LivingEntity)entity).isFallFlying();
+		boolean isPassenger = entity.isPassenger();
+		if (!Settings.PLAYER_PHYSICS.val || isElytra || isPassenger) {
 			ctx.fluentMovement(() -> new ClientboundTeleportEntityPacket(entity.getId(),
 					PositionMoveRotation.of(entity), Set.of(), ((flags & ON_GROUND) != 0))); //TODO: try packet with higher precision
 		}

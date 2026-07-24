@@ -55,7 +55,7 @@ public class FakePlayer extends ServerPlayer
 		// for attacking other entities when swinging
 		attackStrengthTicker++;
 
-		if (net.mt1006.mocap.mocap.settings.Settings.PLAYER_PHYSICS.val && !this.isFallFlying()) {
+		if (net.mt1006.mocap.mocap.settings.Settings.PLAYER_PHYSICS.val && !this.isFallFlying() && !this.isPassenger()) {
 			if (!this.isNoGravity()) {
 				if (this.isInWater() || this.isInLava()) {
 					this.setDeltaMovement(this.getDeltaMovement().add(0, -0.02, 0));
