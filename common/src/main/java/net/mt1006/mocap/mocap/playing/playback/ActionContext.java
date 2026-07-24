@@ -282,6 +282,7 @@ public class ActionContext implements MocapActionContext
 			if (!recordedOnGround) {
 				// Airborne (jumping/falling/swimming in recording) -> Strictly follow recorded velocity!
 				newDy = trueVelocity.y;
+				entity.setNoGravity(true);
 			} else {
 				// On ground in recording -> Let physics handle missing floors
 				newDy = entity.getDeltaMovement().y;
@@ -289,6 +290,7 @@ public class ActionContext implements MocapActionContext
 				if (intendedDeltaY > 0 && newDy < 0) {
 					newDy = 0;
 				}
+				entity.setNoGravity(false);
 			}
 
 			// Always enforce recorded horizontal velocity (to simulate movement)
