@@ -16,6 +16,7 @@ public class Die implements MocapAction
 {
 
 	private final @Nullable String deathMessageJson;
+	private static final java.util.concurrent.ConcurrentHashMap<String, Long> broadcastHistory = new java.util.concurrent.ConcurrentHashMap<>();
 
 	private Die() {
 		this.deathMessageJson = null;
@@ -45,12 +46,21 @@ public class Die implements MocapAction
 			try {
 				Component msg = ComponentSerialization.CODEC.decode(JsonOps.INSTANCE, new JsonParser().parse(deathMessageJson)).getOrThrow().getFirst();
 				if (msg != null) {
-					String flatText = msg.getString();
+										String flatText = msg.getString();
 					net.mt1006.mocap.mocap.playing.PlaybackDataManager activeDataManager = (ctx.getEntity() instanceof net.mt1006.mocap.utils.FakePlayer f) ? f.dataManager : null;
+
+					// Priority replacement for the dying entity
+					if (ctx.getEntity() instanceof net.mt1006.mocap.utils.FakePlayer dyingPlayer) {
+						String originalName = dyingPlayer.originalName;
+						String currentName = dyingPlayer.getName().getString();
+						if (originalName != null && !originalName.isEmpty() && !originalName.equals(currentName)) {
+							flatText = flatText.replaceAll("\\b" + java.util.regex.Pattern.quote(originalName) + "\\b", java.util.regex.Matcher.quoteReplacement(currentName));
+						}
+					}
 
 					for (net.minecraft.server.level.ServerLevel level : ctx.getLevel().getServer().getAllLevels()) {
 						for (net.minecraft.server.level.ServerPlayer p : level.players()) {
-							if (p instanceof net.mt1006.mocap.utils.FakePlayer fakePlayer) {
+							if (p instanceof net.mt1006.mocap.utils.FakePlayer fakePlayer && p != ctx.getEntity()) {
 								// Strictly limit replacements to fake players in the exact same scene execution
 								if (activeDataManager != null && fakePlayer.dataManager != activeDataManager) continue;
 
@@ -63,9 +73,14 @@ public class Die implements MocapAction
 						}
 					}
 
-					// Fully flatten the message into a pure string literal so Impersonate cannot crash while recursively modifying inner ImmutableList siblings
-					MutableComponent safeMsg = Component.literal(flatText).withStyle(msg.getStyle());
-					ctx.getLevel().getServer().getPlayerList().broadcastSystemMessage(safeMsg, false);
+					long currentTime = System.currentTimeMillis();
+					Long lastBroadcastTime = broadcastHistory.get(flatText);
+					if (lastBroadcastTime == null || currentTime - lastBroadcastTime > 50) {
+						broadcastHistory.put(flatText, currentTime);
+						// Fully flatten the message into a pure string literal so Impersonate cannot crash while recursively modifying inner ImmutableList siblings
+						MutableComponent safeMsg = Component.literal(flatText).withStyle(msg.getStyle());
+						ctx.getLevel().getServer().getPlayerList().broadcastSystemMessage(safeMsg, false);
+					}
 				}
 			} catch (Exception ignored) {}
 		}
