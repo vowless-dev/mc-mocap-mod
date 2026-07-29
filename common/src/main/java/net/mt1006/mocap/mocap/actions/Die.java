@@ -40,9 +40,9 @@ public class Die implements MocapAction
 		if (deathMessageJson != null) writer.addString(deathMessageJson);
 	}
 
-	@Override public Result execute(MocapActionContext ctx)
+		@Override public Result execute(MocapActionContext ctx)
 	{
-		if (deathMessageJson != null && ctx.getLevel().getServer() != null) {
+		if (deathMessageJson != null && ctx.getLevel().getServer() != null && ctx.getConfig().getChatPlayback()) {
 			try {
 				Component msg = ComponentSerialization.CODEC.decode(JsonOps.INSTANCE, new JsonParser().parse(deathMessageJson)).getOrThrow().getFirst();
 				if (msg != null) {

@@ -29,8 +29,8 @@ public class Leave implements MocapAction {
 		if (leaveMessageJson != null) writer.addString(leaveMessageJson);
 	}
 
-	@Override public Result execute(MocapActionContext ctx) {
-		if (leaveMessageJson != null && ctx.getLevel().getServer() != null) {
+		@Override public Result execute(MocapActionContext ctx) {
+		if (leaveMessageJson != null && ctx.getLevel().getServer() != null && ctx.getConfig().getChatPlayback()) {
 			try {
 				Component msg = ComponentSerialization.CODEC.decode(JsonOps.INSTANCE, new JsonParser().parse(leaveMessageJson)).getOrThrow().getFirst();
 				if (msg != null) {
