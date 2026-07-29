@@ -54,7 +54,7 @@ public class Die implements MocapAction
 						String originalName = dyingPlayer.originalName;
 						String currentName = dyingPlayer.getName().getString();
 						if (originalName != null && !originalName.isEmpty() && !originalName.equals(currentName)) {
-							flatText = flatText.replaceAll("\\b" + java.util.regex.Pattern.quote(originalName) + "\\b", java.util.regex.Matcher.quoteReplacement(currentName));
+							flatText = flatText.replaceFirst("\\b" + java.util.regex.Pattern.quote(originalName) + "\\b", java.util.regex.Matcher.quoteReplacement(currentName));
 						}
 					}
 
@@ -67,7 +67,7 @@ public class Die implements MocapAction
 								String originalName = fakePlayer.originalName;
 								String currentName = fakePlayer.getName().getString();
 								if (originalName != null && !originalName.isEmpty() && !originalName.equals(currentName)) {
-									flatText = flatText.replaceAll("\\b" + java.util.regex.Pattern.quote(originalName) + "\\b", java.util.regex.Matcher.quoteReplacement(currentName));
+									flatText = flatText.replaceFirst("\\b" + java.util.regex.Pattern.quote(originalName) + "\\b", java.util.regex.Matcher.quoteReplacement(currentName));
 								}
 							}
 						}
