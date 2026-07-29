@@ -78,63 +78,70 @@ public class PlaybackCommand
 				then(Commands.argument("to_add", StringArgumentType.string()).suggests(CommandSuggestions::playable).
 					executes(CommandUtils.command(PlaybackCommand::modifiersAddTo))))));
 				commandBuilder.then(Commands.literal("list").executes(CommandUtils.command(PlaybackManager::list)));
-		commandBuilder.then(Commands.literal("debug_fix_legacy_names").executes(CommandUtils.command(PlaybackCommand::debugFixLegacyNames)));
+		commandBuilder.then(Commands.literal("re_randomize_scene").
+				then(Commands.argument("scene_name", StringArgumentType.string()).suggests(CommandSuggestions::scene).
+				executes(CommandUtils.command(PlaybackCommand::reRandomizeScene))));
 
 		return commandBuilder;
 	}
 
-	private static boolean debugFixLegacyNames(FullCommandInfo info) {
-		info.sendSuccessLiteral("Starting legacy name fix on all scenes...");
-		new Thread(() -> {
-			java.io.File dir = net.mt1006.mocap.mocap.files.Files.scenesDirectory;
-			if (!dir.exists() || !dir.isDirectory()) {
-				info.getServer().execute(() -> info.sendSuccessLiteral("No scenes directory found."));
-				return;
-			}
-			
-			java.io.File[] files = dir.listFiles((d, name) -> name.endsWith(net.mt1006.mocap.mocap.files.Files.SCENE_EXTENSION));
-			if (files == null || files.length == 0) {
-				info.getServer().execute(() -> info.sendSuccessLiteral("No scenes found."));
-				return;
-			}
-			
-			int fixedCount = 0;
-			for (java.io.File file : files) {
-				try {
-					net.mt1006.mocap.mocap.playing.playable.SceneFile sceneFile = net.mt1006.mocap.mocap.playing.playable.SceneFile.get(info, "." + file.getName().replace(net.mt1006.mocap.mocap.files.Files.SCENE_EXTENSION, ""));
-					if (sceneFile == null) continue;
-					
-					net.mt1006.mocap.mocap.files.SceneData data = new net.mt1006.mocap.mocap.files.SceneData();
-					if (!data.load(info, sceneFile)) continue;
+	private static boolean reRandomizeScene(FullCommandInfo info) {
+		String sceneName = info.getString("scene_name");
+		net.mt1006.mocap.mocap.playing.playable.SceneFile sceneFile = net.mt1006.mocap.mocap.playing.playable.SceneFile.get(info, sceneName);
+		if (sceneFile == null) return false;
 
-					boolean modified = false;
-					java.util.List<net.mt1006.mocap.api.v1.controller.playable.MocapSceneElement> uniqueElements = new java.util.ArrayList<>();
-					java.util.Set<String> seenHashes = new java.util.HashSet<>();
+		net.mt1006.mocap.mocap.files.SceneData data = new net.mt1006.mocap.mocap.files.SceneData();
+		if (!data.load(info, sceneFile)) return false;
 
-					for (net.mt1006.mocap.api.v1.controller.playable.MocapSceneElement el : data.elements) {
-						String hash = el.getName() + "|" + el.getModifiers().getPlayerName();
-						if (seenHashes.add(hash)) {
-							uniqueElements.add(el);
-						} else {
-							modified = true;
-						}
-					}
-					
-					if (modified) {
-						data.elements.clear();
-						data.elements.addAll(uniqueElements);
-						boolean success = data.save(info, sceneFile, sceneFile.getName().substring(1), "success", "error");
-						if (success) fixedCount++;
-					}
-				} catch (Exception e) {
-					net.mt1006.mocap.MocapMod.LOGGER.error("Failed to fix scene: " + file.getName(), e);
+		java.io.File listFile = new java.io.File(net.mt1006.mocap.mocap.files.Files.randomizeDirectory, "list.txt");
+		if (!listFile.exists()) {
+			info.sendFailure("scenes.randomize.list_not_found");
+			return false;
+		}
+
+		java.util.List<String> randomizeNames = new java.util.ArrayList<>();
+		try {
+			for (String line : java.nio.file.Files.readAllLines(listFile.toPath())) {
+				for (String word : line.split("\\s+")) {
+					if (!word.isEmpty() && word.length() <= 16) randomizeNames.add(word);
 				}
 			}
-			
-			final int finalFixedCount = fixedCount;
-			info.getServer().execute(() -> info.sendSuccessLiteral("Finished legacy name fix. Modified " + finalFixedCount + " scenes."));
-		}).start();
-		return true;
+		} catch (java.io.IOException e) {
+			info.sendFailure("scenes.randomize.read_error");
+			return false;
+		}
+
+		if (randomizeNames.isEmpty()) {
+			info.sendFailure("scenes.randomize.no_names");
+			return false;
+		}
+
+		int totalNeeded = data.elements.size();
+		if (totalNeeded > randomizeNames.size()) {
+			info.sendSuccessLiteral("§eWarning: Your scene has " + totalNeeded + " actors, but list.txt only has " + randomizeNames.size() + " names! Names WILL be duplicated to fill the gap.§r");
+		}
+
+		java.util.Collections.shuffle(randomizeNames);
+		java.util.List<String> toFetch = new java.util.ArrayList<>();
+		for (int i = 0; i < totalNeeded; i++) {
+			if (i > 0 && i % randomizeNames.size() == 0) java.util.Collections.shuffle(randomizeNames);
+			toFetch.add(randomizeNames.get(i % randomizeNames.size()));
+		}
+
+		for (int i = 0; i < data.elements.size(); i++) {
+			net.mt1006.mocap.api.v1.controller.playable.MocapSceneElement el = data.elements.get(i);
+			String pName = toFetch.get(i);
+			MocapModifiers mod = el.getModifiers()
+					.withPlayerName(pName)
+					.withPlayerSkin(new net.mt1006.mocap.mocap.playing.modifiers.PlayerSkin(net.mt1006.mocap.api.v1.modifiers.MocapPlayerSkin.Source.FROM_PLAYER, pName));
+			data.elements.set(i, new net.mt1006.mocap.mocap.files.SceneData.Element(el.getName(), mod));
+		}
+
+		boolean success = data.save(info, sceneFile, sceneName.substring(1), "success", "error");
+		if (success) {
+			info.sendSuccessLiteral("Successfully re-randomized " + totalNeeded + " actors in " + sceneName + ".");
+		}
+		return success;
 	}
 
 	private static boolean replay(FullCommandInfo info)
