@@ -77,7 +77,7 @@ public class PlaybackCommand
 				then(Commands.argument("scene_name", StringArgumentType.string()).suggests(CommandSuggestions::scene).
 				then(Commands.argument("to_add", StringArgumentType.string()).suggests(CommandSuggestions::playable).
 					executes(CommandUtils.command(PlaybackCommand::modifiersAddTo))))));
-				commandBuilder.then(Commands.literal("list").executes(CommandUtils.command(PlaybackManager::list)));
+		commandBuilder.then(Commands.literal("list").executes(CommandUtils.command(PlaybackManager::list)));
 		commandBuilder.then(Commands.literal("re_randomize_scene").
 				then(Commands.argument("scene_name", StringArgumentType.string()).suggests(CommandSuggestions::scene).
 				executes(CommandUtils.command(PlaybackCommand::reRandomizeScene))));
