@@ -371,15 +371,20 @@ public class PlaybackCommand
 								continue;
 							}
 
-							// Completely custom in-memory randomized construction (Required for per-actor Y snapping!)
+														// Completely custom in-memory randomized construction (Required for per-actor Y snapping and name isolation!)
 							if (playable instanceof net.mt1006.mocap.mocap.playing.playable.SceneFile sceneFile) {
+								net.mt1006.mocap.mocap.files.SceneData customScene = new net.mt1006.mocap.mocap.files.SceneData();
+								appendPlayableToScene(info, sceneFile, customScene, iterModifiers, randomizeSkin, toFetch, sequenceIndex, offset, strictY);
+
 								net.mt1006.mocap.mocap.playing.PlaybackDataManager dataManager = new net.mt1006.mocap.mocap.playing.PlaybackDataManager();
-								dataManager.loadScene(info, sceneFile);
-								if (randomizeSkin) mutateDataManager(info, dataManager, sceneFile, toFetch, sequenceIndex);
-								if (offset != null) applyTerrainSnapping(info, dataManager, sceneFile, offset, strictY);
+								// Load only the flattened recordings into the new manager
+								for (net.mt1006.mocap.api.v1.controller.playable.MocapSceneElement el : customScene.elements) {
+									net.mt1006.mocap.mocap.playing.playable.RecordingFile recFile = net.mt1006.mocap.mocap.playing.playable.RecordingFile.get(info, el.getName());
+									if (recFile != null) dataManager.loadRecording(info, recFile);
+								}
 
 								net.mt1006.mocap.mocap.playing.playback.ScenePlayback playback = net.mt1006.mocap.mocap.playing.playback.ScenePlayback.start(
-									info, true, dataManager, dataManager.getScene(sceneFile), MocapPlaybackConfig.createFromSettings(), iterModifiers, null
+									info, true, dataManager, customScene, MocapPlaybackConfig.createFromSettings(), iterModifiers, null
 								);
 								if (playback != null) PlaybackManager.onStart(sceneFile, playback, false);
 							} else if (playable instanceof net.mt1006.mocap.mocap.playing.playable.RecordingFile recFile) {
