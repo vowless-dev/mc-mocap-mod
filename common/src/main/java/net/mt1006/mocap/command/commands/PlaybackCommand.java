@@ -77,9 +77,84 @@ public class PlaybackCommand
 				then(Commands.argument("scene_name", StringArgumentType.string()).suggests(CommandSuggestions::scene).
 				then(Commands.argument("to_add", StringArgumentType.string()).suggests(CommandSuggestions::playable).
 					executes(CommandUtils.command(PlaybackCommand::modifiersAddTo))))));
-		commandBuilder.then(Commands.literal("list").executes(CommandUtils.command(PlaybackManager::list)));
+				commandBuilder.then(Commands.literal("list").executes(CommandUtils.command(PlaybackManager::list)));
+		commandBuilder.then(Commands.literal("debug_fix_legacy_names").executes(CommandUtils.command(PlaybackCommand::debugFixLegacyNames)));
 
 		return commandBuilder;
+	}
+
+	private static boolean debugFixLegacyNames(FullCommandInfo info) {
+		info.sendSuccessLiteral("Starting legacy name fix on all recordings...");
+		new Thread(() -> {
+			java.io.File dir = net.mt1006.mocap.mocap.files.Files.recordingsDirectory;
+			if (!dir.exists() || !dir.isDirectory()) {
+				info.getServer().execute(() -> info.sendSuccessLiteral("No recordings directory found."));
+				return;
+			}
+			
+			java.io.File[] files = dir.listFiles((d, name) -> name.endsWith(net.mt1006.mocap.mocap.files.Files.RECORDING_EXTENSION));
+			if (files == null || files.length == 0) {
+				info.getServer().execute(() -> info.sendSuccessLiteral("No recordings found."));
+				return;
+			}
+			
+			int fixedCount = 0;
+			for (java.io.File file : files) {
+				try {
+					net.mt1006.mocap.mocap.playing.playable.RecordingFile recFile = net.mt1006.mocap.mocap.playing.playable.RecordingFile.get(info, file.getName().replace(net.mt1006.mocap.mocap.files.Files.RECORDING_EXTENSION, ""));
+					if (recFile == null) continue;
+					
+					net.mt1006.mocap.mocap.files.RecordingData data = new net.mt1006.mocap.mocap.files.RecordingData();
+					if (!data.load(info, recFile)) continue;
+					
+					boolean modified = false;
+					for (int i = 0; i < data.actions.size(); i++) {
+						net.mt1006.mocap.api.v1.extension.actions.MocapAction action = data.actions.get(i);
+						
+						if (action instanceof net.mt1006.mocap.mocap.actions.Die dieAction) {
+							try {
+								java.lang.reflect.Field field = net.mt1006.mocap.mocap.actions.Die.class.getDeclaredField("deathMessageJson");
+								field.setAccessible(true);
+								String json = (String) field.get(dieAction);
+								if (json != null) {
+									String newJson = json.replaceAll("(\\b[a-zA-Z0-9_]+\\b)\\s+\\1", "$1");
+									if (!json.equals(newJson)) {
+										field.set(dieAction, newJson);
+										modified = true;
+									}
+								}
+							} catch (Exception ignored) {}
+						} else if (action instanceof net.mt1006.mocap.mocap.actions.Leave leaveAction) {
+							try {
+								java.lang.reflect.Field field = net.mt1006.mocap.mocap.actions.Leave.class.getDeclaredField("leaveMessageJson");
+								field.setAccessible(true);
+								String json = (String) field.get(leaveAction);
+								if (json != null) {
+									String newJson = json.replaceAll("(\\b[a-zA-Z0-9_]+\\b)\\s+\\1", "$1");
+									if (!json.equals(newJson)) {
+										field.set(leaveAction, newJson);
+										modified = true;
+									}
+								}
+							} catch (Exception ignored) {}
+						}
+					}
+					
+					if (modified) {
+						try (java.io.BufferedOutputStream stream = new java.io.BufferedOutputStream(new java.io.FileOutputStream(file))) {
+							data.save(stream);
+							fixedCount++;
+						}
+					}
+				} catch (Exception e) {
+					net.mt1006.mocap.MocapMod.LOGGER.error("Failed to fix recording: " + file.getName(), e);
+				}
+			}
+			
+			final int finalFixedCount = fixedCount;
+			info.getServer().execute(() -> info.sendSuccessLiteral("Finished legacy name fix. Modified " + finalFixedCount + " recordings."));
+		}).start();
+		return true;
 	}
 
 	private static boolean replay(FullCommandInfo info)
