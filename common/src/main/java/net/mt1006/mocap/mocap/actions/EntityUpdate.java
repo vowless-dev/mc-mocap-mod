@@ -217,6 +217,19 @@ public class EntityUpdate implements MocapAction
 			Utils.exception(e, "Exception occurred when parsing entity NBT data!");
 			return Result.ERROR;
 		}
+
+		java.util.UUID uuid = ctx.getEntity().getUUID();
+		int[] uuidArray = net.minecraft.core.UUIDUtil.uuidToIntArray(uuid);
+		if (compoundTag.contains("Owner")) {
+			compoundTag.putIntArray("Owner", uuidArray);
+		}
+		if (compoundTag.contains("owner")) {
+			compoundTag.putIntArray("owner", uuidArray);
+		}
+		if (compoundTag.contains("Thrower")) {
+			compoundTag.putIntArray("Thrower", uuidArray);
+		}
+
 		ValueInput nbt = TagValueInput.create(ProblemReporter.DISCARDING, ctx.getEntity().registryAccess(), compoundTag);
 
 		Entity entity = EntityType.create(nbt, ctx.getLevel(), EntitySpawnReason.MOB_SUMMONED).orElse(null);
