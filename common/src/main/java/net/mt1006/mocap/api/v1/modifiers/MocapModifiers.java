@@ -44,6 +44,10 @@ public interface MocapModifiers
 
 	MocapModifiers withEntityFilter(@Nullable MocapEntityFilter filter);
 
+	boolean getHideNametag();
+
+	MocapModifiers withHideNametag(boolean hideNametag);
+
 	@ApiStatus.Internal
 	boolean areDefault();
 

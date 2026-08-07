@@ -120,6 +120,8 @@ public class CommandUtils
 			then(Commands.literal("enabled").
 				then(Commands.argument("entity_filter", StringArgumentType.greedyString()).
 					suggests(CommandSuggestions::entityFilter).executes(command))));
+		builder.then(Commands.literal("hide_nametag").
+			then(Commands.argument("hide_nametag", BoolArgumentType.bool()).executes(command)));
 
 		if (isScene)
 		{

@@ -48,7 +48,7 @@ public class ScenesCommand
 		commandBuilder.then(Commands.literal("remove_from").
 			then(CommandUtils.withTwoInputArguments(SceneFiles::removeElement, CommandSuggestions::scene, CommandSuggestions::sceneElement, "scene_name", "to_remove")));
 		commandBuilder.then(Commands.literal("modify").
-			then(Commands.argument("scene_name", StringArgumentType.string()).suggests(CommandSuggestions::scene).
+			then(CommandUtils.withModifiers(buildContext, Commands.argument("scene_name", StringArgumentType.string()).suggests(CommandSuggestions::scene), CommandUtils.command(ScenesCommand::modify), true).
 			then(CommandUtils.withModifiers(buildContext, Commands.argument("to_modify", StringArgumentType.string()).
 				suggests(CommandSuggestions::sceneElement), CommandUtils.command(ScenesCommand::modify), true))));
 		commandBuilder.then(Commands.literal("info").then(CommandUtils.withStringArgument(SceneFiles::info, "scene_name").suggests(CommandSuggestions::scene)).
@@ -284,8 +284,14 @@ public class ScenesCommand
 		try
 		{
 			String name = info.getString("scene_name");
-			Pair<Integer, String> posPair = CommandUtils.splitPosStr(info.getString("to_modify"));
-			return SceneFiles.modify(info, name, posPair.getFirst(), posPair.getSecond());
+			String toModify = info.getNullableString("to_modify");
+
+			if (toModify == null) {
+				return SceneFiles.modifyAll(info, name);
+			} else {
+				Pair<Integer, String> posPair = CommandUtils.splitPosStr(toModify);
+				return SceneFiles.modify(info, name, posPair.getFirst(), posPair.getSecond());
+			}
 		}
 		catch (IllegalArgumentException e)
 		{

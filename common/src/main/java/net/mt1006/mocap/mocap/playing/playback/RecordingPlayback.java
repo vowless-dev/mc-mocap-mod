@@ -57,7 +57,8 @@ public class RecordingPlayback extends Playback
 
 		ProfileUtils.Profile oldProfile = getGameProfile(info, config, modifiers.getPlayerName(),
 				recording.assignedProfile, modifiers.getPlayerSkin().getSource() == MocapPlayerSkin.Source.DEFAULT);
-		GameProfile newProfile = createNewProfile(info, dataManager, oldProfile.name, oldProfile.skin, modifiers.getPlayerSkin());
+		String fakePlayerName = modifiers.getHideNametag() ? "" : oldProfile.name;
+		GameProfile newProfile = createNewProfile(info, dataManager, fakePlayerName, oldProfile.skin, modifiers.getPlayerSkin());
 
 		ServerLevel level = getLevel(info, recording, config.getDimensionSource());
 		PlayerList packetTargets = info.getServer().getPlayerList();

@@ -14,7 +14,7 @@
 		"fields.AgeableModFields",
 		"fields.AvatarFields",
 		"fields.BoatFields",
-				"fields.EntityFields",
+		"fields.EntityFields",
 		"fields.EntityIdFields",
 		"fields.FireworkRocketEntityFields",
 		"fields.HorseFields",

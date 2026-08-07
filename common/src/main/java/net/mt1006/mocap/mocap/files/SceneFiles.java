@@ -77,6 +77,26 @@ public class SceneFiles
 		return sceneData.save(info, file, name, "scenes.modify.success", "scenes.modify.error");
 	}
 
+	public static boolean modifyAll(FullCommandInfo info, String name)
+	{
+		SceneFile file = SceneFile.get(info, name);
+		SceneData sceneData = loadSceneData(info, file);
+		if (sceneData == null) { return false; }
+
+		boolean anyChanged = false;
+		for (int i = 0; i < sceneData.elements.size(); i++) {
+			MocapSceneElement newElement = modifySubscene(info, sceneData.elements.get(i));
+			if (newElement != null) {
+				sceneData.elements.set(i, newElement);
+				anyChanged = true;
+			}
+		}
+
+		if (!anyChanged) { return info.sendFailure("scenes.modify.error"); }
+
+		return sceneData.save(info, file, name, "scenes.modify.success", "scenes.modify.error");
+	}
+
 	public static boolean addToExcludeList(CommandOutput out, String name)
 	{
 		try {

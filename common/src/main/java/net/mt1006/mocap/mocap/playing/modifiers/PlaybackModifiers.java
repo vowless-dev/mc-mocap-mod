@@ -18,16 +18,17 @@ import java.util.Locale;
 public class PlaybackModifiers implements MocapModifiers
 {
 	public static final PlaybackModifiers DEFAULT = new PlaybackModifiers(null, PlayerSkin.DEFAULT,
-			Transformations.EMPTY, PlayerAsEntity.DISABLED, TimeModifiers.DEFAULT, null);
+			Transformations.EMPTY, PlayerAsEntity.DISABLED, TimeModifiers.DEFAULT, null, false);
 	private final @Nullable String playerName;
 	private final MocapPlayerSkin playerSkin;
 	private final MocapTransformations transformations;
 	private final MocapPlayerAsEntity playerAsEntity;
 	private final MocapTimeModifiers timeModifiers;
 	private final @Nullable MocapEntityFilter entityFilter;
+	private final boolean hideNametag;
 
 	private PlaybackModifiers(@Nullable String playerName, MocapPlayerSkin playerSkin, MocapTransformations transformations,
-							  MocapPlayerAsEntity playerAsEntity, MocapTimeModifiers timeModifiers, @Nullable MocapEntityFilter entityFilter)
+							  MocapPlayerAsEntity playerAsEntity, MocapTimeModifiers timeModifiers, @Nullable MocapEntityFilter entityFilter, boolean hideNametag)
 	{
 		this.playerName = playerName;
 		this.playerSkin = playerSkin;
@@ -35,6 +36,7 @@ public class PlaybackModifiers implements MocapModifiers
 		this.playerAsEntity = playerAsEntity;
 		this.timeModifiers = timeModifiers;
 		this.entityFilter = entityFilter;
+		this.hideNametag = hideNametag;
 	}
 
 	public PlaybackModifiers(SceneFiles.Reader reader)
@@ -45,6 +47,7 @@ public class PlaybackModifiers implements MocapModifiers
 		this.playerAsEntity = PlayerAsEntity.fromObject(reader.readObject("player_as_entity"));
 		this.timeModifiers = TimeModifiers.fromObject(reader.readObject("time"));
 		this.entityFilter = EntityFilter.fromString(reader.readString("entity_filter"));
+		this.hideNametag = reader.readBoolean("hide_nametag", false);
 	}
 
 	@Override public @Nullable String getPlayerName()
@@ -54,7 +57,7 @@ public class PlaybackModifiers implements MocapModifiers
 
 	@Override public MocapModifiers withPlayerName(@Nullable String name)
 	{
-		return new PlaybackModifiers(name, playerSkin, transformations, playerAsEntity, timeModifiers, entityFilter);
+		return new PlaybackModifiers(name, playerSkin, transformations, playerAsEntity, timeModifiers, entityFilter, hideNametag);
 	}
 
 	@Override public MocapPlayerSkin getPlayerSkin()
@@ -64,7 +67,7 @@ public class PlaybackModifiers implements MocapModifiers
 
 	@Override public MocapModifiers withPlayerSkin(MocapPlayerSkin skin)
 	{
-		return new PlaybackModifiers(playerName, skin, transformations, playerAsEntity, timeModifiers, entityFilter);
+		return new PlaybackModifiers(playerName, skin, transformations, playerAsEntity, timeModifiers, entityFilter, hideNametag);
 	}
 
 	@Override public MocapTransformations getTransformations()
@@ -74,7 +77,7 @@ public class PlaybackModifiers implements MocapModifiers
 
 	@Override public MocapModifiers withTransformations(MocapTransformations transformations)
 	{
-		return new PlaybackModifiers(playerName, playerSkin, transformations, playerAsEntity, timeModifiers, entityFilter);
+		return new PlaybackModifiers(playerName, playerSkin, transformations, playerAsEntity, timeModifiers, entityFilter, hideNametag);
 	}
 
 	@Override public MocapPlayerAsEntity getPlayerAsEntity()
@@ -84,7 +87,7 @@ public class PlaybackModifiers implements MocapModifiers
 
 	@Override public MocapModifiers withPlayerAsEntity(MocapPlayerAsEntity playerAsEntity)
 	{
-		return new PlaybackModifiers(playerName, playerSkin, transformations, playerAsEntity, timeModifiers, entityFilter);
+		return new PlaybackModifiers(playerName, playerSkin, transformations, playerAsEntity, timeModifiers, entityFilter, hideNametag);
 	}
 
 	@Override public MocapTimeModifiers getTimeModifiers()
@@ -94,7 +97,7 @@ public class PlaybackModifiers implements MocapModifiers
 
 	@Override public MocapModifiers withTimeModifiers(MocapTimeModifiers timeModifiers)
 	{
-		return new PlaybackModifiers(playerName, playerSkin, transformations, playerAsEntity, timeModifiers, entityFilter);
+		return new PlaybackModifiers(playerName, playerSkin, transformations, playerAsEntity, timeModifiers, entityFilter, hideNametag);
 	}
 
 	@Override public @Nullable MocapEntityFilter getEntityFilter()
@@ -104,14 +107,24 @@ public class PlaybackModifiers implements MocapModifiers
 
 	@Override public MocapModifiers withEntityFilter(MocapEntityFilter filter)
 	{
-		return new PlaybackModifiers(playerName, playerSkin, transformations, playerAsEntity, timeModifiers, filter);
+		return new PlaybackModifiers(playerName, playerSkin, transformations, playerAsEntity, timeModifiers, filter, hideNametag);
+	}
+
+	@Override public boolean getHideNametag()
+	{
+		return hideNametag;
+	}
+
+	@Override public MocapModifiers withHideNametag(boolean hideNametag)
+	{
+		return new PlaybackModifiers(playerName, playerSkin, transformations, playerAsEntity, timeModifiers, entityFilter, hideNametag);
 	}
 
 	@Override public boolean areDefault()
 	{
 		return playerName == null && playerSkin.getSource() == MocapPlayerSkin.Source.DEFAULT
 				&& transformations.areDefault() && !playerAsEntity.isEnabled() && timeModifiers.areDefault()
-				&& entityFilter == null;
+				&& entityFilter == null && !hideNametag;
 	}
 
 	@Override public MocapModifiers mergeWithParent(MocapModifiers parent)
@@ -122,7 +135,8 @@ public class PlaybackModifiers implements MocapModifiers
 				transformations.mergeWithParent(parent.getTransformations()),
 				playerAsEntity.isEnabled() ? playerAsEntity : parent.getPlayerAsEntity(),
 				timeModifiers.mergeWithParent(parent.getTimeModifiers()),
-				entityFilter != null ? entityFilter : parent.getEntityFilter());
+				entityFilter != null ? entityFilter : parent.getEntityFilter(),
+				hideNametag || parent.getHideNametag());
 	}
 
 	@Override public void save(SceneFiles.Writer writer)
@@ -133,6 +147,7 @@ public class PlaybackModifiers implements MocapModifiers
 		writer.addObject("player_as_entity", playerAsEntity.save());
 		writer.addObject("time", timeModifiers.save());
 		writer.addString("entity_filter", entityFilter != null ? entityFilter.save() : null);
+		writer.addBoolean("hide_nametag", hideNametag, false);
 	}
 
 	@Override public void list(CommandOutput out)
@@ -170,12 +185,21 @@ public class PlaybackModifiers implements MocapModifiers
 
 		if (entityFilter == null) { out.sendSuccess("scenes.element_info.entity_filter.disabled"); }
 		else { out.sendSuccess("scenes.element_info.entity_filter.enabled", entityFilter.save()); }
+
+		if (hideNametag) { out.sendSuccess("scenes.element_info.hide_nametag.enabled"); }
+		else { out.sendSuccess("scenes.element_info.hide_nametag.disabled"); }
 	}
 
 	@Override public @Nullable MocapModifiers modify(FullCommandInfo info, String propertyName, int propertyNodePos) throws CommandSyntaxException
 	{
 		switch (propertyName)
 		{
+			case "hide_nametag":
+				try {
+					return withHideNametag(info.getBool("hide_nametag"));
+				} catch (Exception e) {
+					return null;
+				}
 			case "time":
 				MocapTimeModifiers newTimeModifiers = timeModifiers.modify(info, propertyNodePos + 1);
 				return newTimeModifiers != null ? withTimeModifiers(newTimeModifiers) : null;
