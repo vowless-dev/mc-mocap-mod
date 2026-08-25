@@ -13,8 +13,8 @@ public class MocapCommand
 {
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext buildContext)
 	{
-		LiteralArgumentBuilder<CommandSourceStack> commandBuilder = Commands.literal("mocap")
-				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS));
+				LiteralArgumentBuilder<CommandSourceStack> commandBuilder = Commands.literal("mocap")
+				.requires(source -> MocapMod.loaderInterface.hasPermission(source, "mocap.command", 2));
 
 		commandBuilder.then(RecordingCommand.getArgumentBuilder());
 		commandBuilder.then(PlaybackCommand.getArgumentBuilder(buildContext));

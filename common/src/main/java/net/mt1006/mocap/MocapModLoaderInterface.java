@@ -13,4 +13,5 @@ public interface MocapModLoaderInterface
 	void sendPacketToServer(MocapPacketC2S packet);
 	
 	java.io.File getConfigDirectory();
+	boolean hasPermission(net.minecraft.commands.CommandSourceStack source, String permission, int defaultRequireLevel);
 }

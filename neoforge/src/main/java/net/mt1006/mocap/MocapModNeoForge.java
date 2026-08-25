@@ -51,4 +51,9 @@ public class MocapModNeoForge implements MocapModLoaderInterface
 	{
 		return FMLPaths.CONFIGDIR.get().toFile();
 	}
+
+	@Override public boolean hasPermission(net.minecraft.commands.CommandSourceStack source, String permission, int defaultRequireLevel)
+	{
+		return source.hasPermission(defaultRequireLevel);
+	}
 }

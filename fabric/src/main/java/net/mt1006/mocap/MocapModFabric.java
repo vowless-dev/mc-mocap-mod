@@ -26,6 +26,8 @@ import net.mt1006.mocap.network.MocapPacketS2C;
 
 import java.util.Optional;
 
+import me.lucko.fabric.api.permissions.v0.Permissions;
+
 public class MocapModFabric implements ModInitializer, MocapModLoaderInterface
 {
 	private static final FabricLoader FABRIC_LOADER = FabricLoader.getInstance();
@@ -76,5 +78,10 @@ public class MocapModFabric implements ModInitializer, MocapModLoaderInterface
 	@Override public java.io.File getConfigDirectory()
 	{
 		return FABRIC_LOADER.getConfigDir().toFile();
+	}
+
+	@Override public boolean hasPermission(net.minecraft.commands.CommandSourceStack source, String permission, int defaultRequireLevel)
+	{
+		return Permissions.check(source, permission, defaultRequireLevel);
 	}
 }
