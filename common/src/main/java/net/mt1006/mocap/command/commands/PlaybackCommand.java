@@ -262,8 +262,8 @@ public class PlaybackCommand
 						net.mt1006.mocap.mocap.files.SceneData destScene = new net.mt1006.mocap.mocap.files.SceneData();
 						for (int i = 0; i < loops; i++) {
 							for (MocapPlayable playable : pList) {
-								MocapModifiers iterModifiers = finalModifiers;
-								iterModifiers = iterModifiers.withTimeModifiers(iterModifiers.getTimeModifiers().withStartDelay(MocapTime.fromTicks(i * intervalTicks)));
+																MocapModifiers iterModifiers = finalModifiers;
+								iterModifiers = iterModifiers.withTimeModifiers(iterModifiers.getTimeModifiers().withStartDelay(MocapTime.fromTicks(i * intervalTicks).add(iterModifiers.getTimeModifiers().getStartDelay())));
 																net.minecraft.world.phys.Vec3 offset = null;
 								if (finalRandomizeAreaRadius > 0 && offsetIndex[0] < areaOffsets.size()) {
 									offset = areaOffsets.get(offsetIndex[0]++);
@@ -356,8 +356,8 @@ public class PlaybackCommand
 
 					for (int i = 0; i < loops; i++) {
 						for (MocapPlayable playable : playableList) {
-							MocapModifiers iterModifiers = finalModifiers;
-							MocapTime delayTime = MocapTime.fromTicks(i * intervalTicks);
+														MocapModifiers iterModifiers = finalModifiers;
+							MocapTime delayTime = MocapTime.fromTicks(i * intervalTicks).add(iterModifiers.getTimeModifiers().getStartDelay());
 							iterModifiers = iterModifiers.withTimeModifiers(iterModifiers.getTimeModifiers().withStartDelay(delayTime));
 
 														net.minecraft.world.phys.Vec3 offset = null;
