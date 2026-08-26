@@ -66,7 +66,9 @@ public class PlaybackCommand
 							then(Commands.argument("randomize_area_radius", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0)).
 								executes(CommandUtils.command(PlaybackCommand::loop)).
 								then(Commands.argument("strict_y", com.mojang.brigadier.arguments.BoolArgumentType.bool()).
-									executes(CommandUtils.command(PlaybackCommand::loop)))))))));
+									executes(CommandUtils.command(PlaybackCommand::loop)).
+										then(Commands.argument("start_delay", com.mojang.brigadier.arguments.IntegerArgumentType.integer()).
+												executes(CommandUtils.command(PlaybackCommand::loop))))))))));
 		commandBuilder.then(Commands.literal("replay").executes(CommandUtils.command(PlaybackCommand::replay))
 			.then(Commands.literal("save").then(Commands.argument("scene_name", StringArgumentType.string()).executes(CommandUtils.command(PlaybackCommand::replaySave)))));
 		commandBuilder.then(Commands.literal("modifiers").
@@ -173,6 +175,8 @@ public class PlaybackCommand
 		try { randomizeAreaRadius = info.getInteger("randomize_area_radius"); } catch (IllegalArgumentException ignored) {}
 		boolean strictY = false;
 		try { strictY = info.getBool("strict_y"); } catch (IllegalArgumentException ignored) {}
+		int startDelay = 0;
+		try { startDelay = info.getInteger("start_delay"); } catch (IllegalArgumentException ignored) {}
 
 		try {
 			List<MocapPlayable> playableList = getPlayable(info, name);
@@ -231,18 +235,28 @@ public class PlaybackCommand
 			}
 
 			MocapModifiers simpleModifiers = info.getSimpleModifiers(info);
+
+			if (startDelay > 0) {
+				simpleModifiers = simpleModifiers.withTimeModifiers(simpleModifiers.getTimeModifiers().withStartDelay(MocapTime.fromTicks(startDelay)));
+			}
+
 			boolean finalStrictY = strictY;
 			boolean finalRandomizeSkin = randomizeSkin;
 			int finalRandomizeAreaRadius = randomizeAreaRadius;
+			int finalStartDelay = startDelay;
+			MocapModifiers finalSimpleModifiers = simpleModifiers;
 			lastPlaybackReplay = new ReplayAction() {
 				@Override public void execute(FullCommandInfo replayInfo) {
-					executeLoop(replayInfo, name, loops, intervalTicks, finalRandomizeSkin, finalRandomizeAreaRadius, finalStrictY, toFetch, areaOffsets, simpleModifiers, true);
+					executeLoop(replayInfo, name, loops, intervalTicks, finalRandomizeSkin, finalRandomizeAreaRadius, finalStrictY, toFetch, areaOffsets, finalSimpleModifiers, true);
 				}
 				@Override public boolean save(FullCommandInfo saveInfo, String sceneName) {
 					try {
 						List<MocapPlayable> pList = getPlayable(saveInfo, name);
 						if (pList.isEmpty()) return false;
-						MocapModifiers finalModifiers = CommandsContext.getFinalModifiers(saveInfo.getSourcePlayer(), simpleModifiers != null ? simpleModifiers : PlaybackModifiers.DEFAULT);
+						MocapModifiers finalModifiers = CommandsContext.getFinalModifiers(saveInfo.getSourcePlayer(), finalSimpleModifiers != null ? finalSimpleModifiers : PlaybackModifiers.DEFAULT);
+						if (finalStartDelay > 0) {
+							finalModifiers = finalModifiers.withTimeModifiers(finalModifiers.getTimeModifiers().withStartDelay(MocapTime.fromTicks(finalStartDelay)));
+						}
 						int[] sequenceIndex = new int[]{0};
 						int[] offsetIndex = new int[]{0};
 						net.mt1006.mocap.mocap.files.SceneData destScene = new net.mt1006.mocap.mocap.files.SceneData();
