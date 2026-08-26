@@ -44,8 +44,8 @@ public class PlaybackCommand
 		commandBuilder.then(Commands.literal("start").
 			then(Commands.argument("name", StringArgumentType.string()).
 				suggests(CommandSuggestions::playable).executes(CommandUtils.command(PlaybackCommand::start)).
-				then(Commands.argument("start_tick", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0)).
-					executes(CommandUtils.command(PlaybackCommand::start))).
+			then(Commands.argument("start_tick", com.mojang.brigadier.arguments.IntegerArgumentType.integer()).
+				executes(CommandUtils.command(PlaybackCommand::start))).
 			then(CommandUtils.playerArguments(buildContext, CommandUtils.command(PlaybackCommand::start)))));
 		commandBuilder.then(Commands.literal("pause").
 			then(Commands.argument("id", StringArgumentType.string()).
@@ -444,7 +444,7 @@ public class PlaybackCommand
 		return executeStart(info, name, startTick, simpleModifiers);
 	}
 
-	private static boolean executeStart(FullCommandInfo info, String name, int startTick, MocapModifiers simpleModifiers)
+		private static boolean executeStart(FullCommandInfo info, String name, int startTick, MocapModifiers simpleModifiers)
 	{
 		try
 		{
@@ -452,6 +452,10 @@ public class PlaybackCommand
 			if (playableList.isEmpty()) { return false; }
 
 			MocapModifiers finalModifiers = CommandsContext.getFinalModifiers(info.getSourcePlayer(), simpleModifiers);
+			
+			if (startTick < 0) {
+				finalModifiers = finalModifiers.withTimeModifiers(finalModifiers.getTimeModifiers().withStartDelay(MocapTime.fromTicks(-startTick)));
+			}
 
 			int successes = 0;
 			for (MocapPlayable playable : playableList)
