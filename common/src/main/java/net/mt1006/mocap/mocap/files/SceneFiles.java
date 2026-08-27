@@ -171,8 +171,9 @@ public class SceneFiles
 		}
 	}
 
-	public static boolean randomize(CommandOutput out, String name)
+	public static boolean randomize(FullCommandInfo info, String name, boolean randomizeKills)
 	{
+		CommandOutput out = info;
 		File listFile = new File(Files.randomizeDirectory, "list.txt");
 		File excludeFile = new File(Files.randomizeDirectory, "exclude.txt");
 
@@ -212,10 +213,10 @@ public class SceneFiles
 
 		// Track which names have been used if we want, but for now just pass the state to the recursive function.
 		int[] nameIdx = new int[]{0};
-		return randomizeRecursive(out, name, names, excludes, nameIdx);
+		return randomizeRecursive(out, name, names, excludes, nameIdx, randomizeKills, info.getServer().getScoreboard());
 	}
 
-	private static boolean randomizeRecursive(CommandOutput out, String name, List<String> names, Set<String> excludes, int[] nameIdx)
+	private static boolean randomizeRecursive(CommandOutput out, String name, List<String> names, Set<String> excludes, int[] nameIdx, boolean randomizeKills, net.minecraft.world.scores.Scoreboard scoreboard)
 	{
 		SceneFile file = SceneFile.get(out, name);
 		SceneData sceneData = loadSceneData(out, file);
@@ -226,7 +227,7 @@ public class SceneFiles
 
 			if (element.getName().startsWith(".")) {
 				// It's a subscene! Recursively randomize it.
-				randomizeRecursive(out, element.getName(), names, excludes, nameIdx);
+				randomizeRecursive(out, element.getName(), names, excludes, nameIdx, randomizeKills, scoreboard);
 				// We don't apply modifiers to the subscene element itself to avoid overwriting children's properties
 			} else {
 				RecordingFile recFile = RecordingFile.get(out, element.getName());
@@ -240,6 +241,15 @@ public class SceneFiles
 				}
 
 				String pickedName = names.get(nameIdx[0] % names.size()).trim();
+
+				if (randomizeKills) {
+					net.minecraft.world.scores.Objective killsObj = scoreboard.getObjective("kills");
+					if (killsObj == null) {
+						killsObj = scoreboard.addObjective("kills", net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY, net.minecraft.network.chat.Component.literal("Kills"), net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER, true, null);
+					}
+					int randomKills = 3 + new java.util.Random().nextInt(148);
+					scoreboard.getOrCreatePlayerScore(net.minecraft.world.scores.ScoreHolder.forNameOnly(pickedName), killsObj, true).set(randomKills);
+				}
 
 			MocapModifiers newModifiers = element.getModifiers().withPlayerName(pickedName).withPlayerSkin(new PlayerSkin(MocapPlayerSkin.Source.FROM_PLAYER, pickedName));
 

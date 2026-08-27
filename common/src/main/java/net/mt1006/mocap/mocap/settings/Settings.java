@@ -57,6 +57,7 @@ public class Settings
 	public static final SettingFields.EnumField<RequiredExtensions> REQUIRED_EXTENSIONS = ADVANCED.add(fields.add("required_extensions", RequiredExtensions.LET_EXTENSION_DECIDE));
 	static final SettingFields.EnumField<MocapNbtRecordingMode> NBT_RECORDING_MODE = ADVANCED.add(fields.add("nbt_recording_mode", MocapNbtRecordingMode.FILTERED));
 	public static final SettingFields.BooleanField USE_AUTHLIB_SERVICES = ADVANCED.add(fields.add("use_authlib_services", false));
+	public static final SettingFields.RangeField RANDOMIZE_KILLS_RANGE = ADVANCED.add(fields.add("randomize_kills", 3, 150));
 
 	public static void save()
 	{

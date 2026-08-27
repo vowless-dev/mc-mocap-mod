@@ -81,6 +81,15 @@ public class RecordingContext implements MocapRecordingContext
 	{
 		entityState = null;
 		setState(State.RECORDING);
+
+		net.minecraft.world.scores.Scoreboard scoreboard = recordedPlayer.level().getServer().getScoreboard();
+		for (net.minecraft.world.scores.Objective obj : scoreboard.getObjectives()) {
+			net.minecraft.world.scores.ReadOnlyScoreInfo scoreInfo = scoreboard.getPlayerScoreInfo(recordedPlayer, obj);
+			if (scoreInfo != null) {
+				addAction(new net.mt1006.mocap.mocap.actions.SetScoreboardScore(obj.getName(), scoreInfo.value()));
+			}
+		}
+
 		MocapEvents.RECORDING_START_NOW.invoker.onRecordingStartNow(ActiveRecording.get(this));
 		if (sendMessage) { Utils.sendMessage(source.player, "recording.start.recording_started"); }
 	}
