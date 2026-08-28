@@ -34,6 +34,10 @@ public class SetScoreboardScore implements MocapAction
 	{
 		Entity entity = ctx.getEntity();
 		if (entity == null) return Result.IGNORED;
+
+		if (this.objective.equals("kills") && ctx.getModifiers().getKillsScore() != null) {
+			return Result.IGNORED;
+		}
 		
 		Scoreboard scoreboard = entity.level().getServer().getScoreboard();
 		Objective obj = scoreboard.getObjective(this.objective);

@@ -44,9 +44,13 @@ public interface MocapModifiers
 
 	MocapModifiers withEntityFilter(@Nullable MocapEntityFilter filter);
 
-	boolean getHideNametag();
+		boolean getHideNametag();
 
 	MocapModifiers withHideNametag(boolean hideNametag);
+
+	@Nullable Integer getKillsScore();
+
+	MocapModifiers withKillsScore(@Nullable Integer killsScore);
 
 	@ApiStatus.Internal
 	boolean areDefault();

@@ -65,10 +65,12 @@ public class PlaybackCommand
 							executes(CommandUtils.command(PlaybackCommand::loop)).
 							then(Commands.argument("randomize_area_radius", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0)).
 								executes(CommandUtils.command(PlaybackCommand::loop)).
-								then(Commands.argument("strict_y", com.mojang.brigadier.arguments.BoolArgumentType.bool()).
+																then(Commands.argument("strict_y", com.mojang.brigadier.arguments.BoolArgumentType.bool()).
 									executes(CommandUtils.command(PlaybackCommand::loop)).
+									then(Commands.argument("randomize_kills", com.mojang.brigadier.arguments.BoolArgumentType.bool()).
+										executes(CommandUtils.command(PlaybackCommand::loop)).
 										then(Commands.argument("start_delay", com.mojang.brigadier.arguments.IntegerArgumentType.integer()).
-												executes(CommandUtils.command(PlaybackCommand::loop))))))))));
+												executes(CommandUtils.command(PlaybackCommand::loop)))))))))));
 		commandBuilder.then(Commands.literal("replay").executes(CommandUtils.command(PlaybackCommand::replay))
 			.then(Commands.literal("save").then(Commands.argument("scene_name", StringArgumentType.string()).executes(CommandUtils.command(PlaybackCommand::replaySave)))));
 		commandBuilder.then(Commands.literal("modifiers").
@@ -173,8 +175,10 @@ public class PlaybackCommand
 		try { randomizeSkin = info.getBool("randomize_skin"); } catch (IllegalArgumentException ignored) {}
 		int randomizeAreaRadius = 0;
 		try { randomizeAreaRadius = info.getInteger("randomize_area_radius"); } catch (IllegalArgumentException ignored) {}
-		boolean strictY = false;
+				boolean strictY = false;
 		try { strictY = info.getBool("strict_y"); } catch (IllegalArgumentException ignored) {}
+		boolean randomizeKills = false;
+		try { randomizeKills = info.getBool("randomize_kills"); } catch (IllegalArgumentException ignored) {}
 		int startDelay = 0;
 		try { startDelay = info.getInteger("start_delay"); } catch (IllegalArgumentException ignored) {}
 
@@ -240,14 +244,15 @@ public class PlaybackCommand
 				simpleModifiers = simpleModifiers.withTimeModifiers(simpleModifiers.getTimeModifiers().withStartDelay(MocapTime.fromTicks(startDelay)));
 			}
 
-			boolean finalStrictY = strictY;
+						boolean finalStrictY = strictY;
 			boolean finalRandomizeSkin = randomizeSkin;
 			int finalRandomizeAreaRadius = randomizeAreaRadius;
 			int finalStartDelay = startDelay;
 			MocapModifiers finalSimpleModifiers = simpleModifiers;
+			boolean finalRandomizeKills = randomizeKills;
 			lastPlaybackReplay = new ReplayAction() {
 				@Override public void execute(FullCommandInfo replayInfo) {
-					executeLoop(replayInfo, name, loops, intervalTicks, finalRandomizeSkin, finalRandomizeAreaRadius, finalStrictY, toFetch, areaOffsets, finalSimpleModifiers, true);
+					executeLoop(replayInfo, name, loops, intervalTicks, finalRandomizeSkin, finalRandomizeAreaRadius, finalStrictY, finalRandomizeKills, toFetch, areaOffsets, finalSimpleModifiers, true);
 				}
 				@Override public boolean save(FullCommandInfo saveInfo, String sceneName) {
 					try {
@@ -260,7 +265,7 @@ public class PlaybackCommand
 						int[] sequenceIndex = new int[]{0};
 						int[] offsetIndex = new int[]{0};
 						net.mt1006.mocap.mocap.files.SceneData destScene = new net.mt1006.mocap.mocap.files.SceneData();
-						for (int i = 0; i < loops; i++) {
+												for (int i = 0; i < loops; i++) {
 							for (MocapPlayable playable : pList) {
 																MocapModifiers iterModifiers = finalModifiers;
 								iterModifiers = iterModifiers.withTimeModifiers(iterModifiers.getTimeModifiers().withStartDelay(MocapTime.fromTicks(i * intervalTicks).add(iterModifiers.getTimeModifiers().getStartDelay())));
@@ -269,7 +274,7 @@ public class PlaybackCommand
 									offset = areaOffsets.get(offsetIndex[0]++);
 									if (offset == null) continue;
 								}
-								appendPlayableToScene(saveInfo, playable, destScene, iterModifiers, finalRandomizeSkin, toFetch, sequenceIndex, offset, finalStrictY);
+								appendPlayableToScene(saveInfo, playable, destScene, iterModifiers, finalRandomizeSkin, finalRandomizeKills, toFetch, sequenceIndex, offset, finalStrictY);
 							}
 						}
 						net.mt1006.mocap.mocap.playing.playable.SceneFile destFile = net.mt1006.mocap.mocap.playing.playable.SceneFile.get(saveInfo, sceneName);
@@ -282,8 +287,8 @@ public class PlaybackCommand
 						return success;
 					} catch (Exception e) { return saveInfo.sendException(e, "playback.start.error"); }
 				}
-			};
-			executeLoop(info, name, loops, intervalTicks, randomizeSkin, randomizeAreaRadius, strictY, toFetch, areaOffsets, simpleModifiers, false);
+						};
+			executeLoop(info, name, loops, intervalTicks, randomizeSkin, randomizeAreaRadius, strictY, randomizeKills, toFetch, areaOffsets, simpleModifiers, false);
 
 			return true;
 		} catch (Exception e) {
@@ -326,7 +331,7 @@ public class PlaybackCommand
 		return null;
 	}
 
-	private static void executeLoop(FullCommandInfo info, String name, int loops, int intervalTicks, boolean randomizeSkin, int randomizeAreaRadius, boolean strictY, java.util.List<String> toFetch, java.util.List<net.minecraft.world.phys.Vec3> areaOffsets, MocapModifiers simpleModifiers, boolean isReplay)
+		private static void executeLoop(FullCommandInfo info, String name, int loops, int intervalTicks, boolean randomizeSkin, int randomizeAreaRadius, boolean strictY, boolean randomizeKills, java.util.List<String> toFetch, java.util.List<net.minecraft.world.phys.Vec3> areaOffsets, MocapModifiers simpleModifiers, boolean isReplay)
 	{
 		if (!isReplay && randomizeSkin) {
 			java.util.List<String> uniqueToFetch = new java.util.ArrayList<>(new java.util.HashSet<>(toFetch));
@@ -337,14 +342,14 @@ public class PlaybackCommand
 					ProfileUtils.getProfile(info.getServer(), MocapPlayerNameHandling.IGNORE_CASING, pName, true);
 					try { Thread.sleep(150); } catch (InterruptedException ignored) {}
 				}
-				info.getServer().execute(() -> runLoopExecution(info, name, loops, intervalTicks, randomizeSkin, randomizeAreaRadius, strictY, toFetch, areaOffsets, simpleModifiers));
+				info.getServer().execute(() -> runLoopExecution(info, name, loops, intervalTicks, randomizeSkin, randomizeAreaRadius, strictY, randomizeKills, toFetch, areaOffsets, simpleModifiers));
 			}).start();
 		} else {
-			runLoopExecution(info, name, loops, intervalTicks, randomizeSkin, randomizeAreaRadius, strictY, toFetch, areaOffsets, simpleModifiers);
+			runLoopExecution(info, name, loops, intervalTicks, randomizeSkin, randomizeAreaRadius, strictY, randomizeKills, toFetch, areaOffsets, simpleModifiers);
 		}
 	}
 
-	private static void runLoopExecution(FullCommandInfo info, String name, int loops, int intervalTicks, boolean randomizeSkin, int randomizeAreaRadius, boolean strictY, java.util.List<String> toFetch, java.util.List<net.minecraft.world.phys.Vec3> areaOffsets, MocapModifiers simpleModifiers)
+	private static void runLoopExecution(FullCommandInfo info, String name, int loops, int intervalTicks, boolean randomizeSkin, int randomizeAreaRadius, boolean strictY, boolean randomizeKills, java.util.List<String> toFetch, java.util.List<net.minecraft.world.phys.Vec3> areaOffsets, MocapModifiers simpleModifiers)
 	{
 		try {
 			List<MocapPlayable> playableList = getPlayable(info, name);
@@ -366,8 +371,8 @@ public class PlaybackCommand
 								if (offset == null) continue;
 							}
 
-							// If neither skin randomization nor area randomization is requested, just play it.
-							if (!randomizeSkin && offset == null && randomizeAreaRadius <= 0) {
+														// If neither skin randomization nor area randomization is requested, just play it.
+							if (!randomizeSkin && offset == null && randomizeAreaRadius <= 0 && !randomizeKills) {
 								playable.startPlayback(info, iterModifiers, MocapPlaybackConfig.createFromSettings(), false);
 								continue;
 							}
@@ -375,7 +380,7 @@ public class PlaybackCommand
 														// Completely custom in-memory randomized construction (Required for per-actor Y snapping and name isolation!)
 							if (playable instanceof net.mt1006.mocap.mocap.playing.playable.SceneFile sceneFile) {
 								net.mt1006.mocap.mocap.files.SceneData customScene = new net.mt1006.mocap.mocap.files.SceneData();
-								appendPlayableToScene(info, sceneFile, customScene, iterModifiers, randomizeSkin, toFetch, sequenceIndex, offset, strictY);
+								appendPlayableToScene(info, sceneFile, customScene, iterModifiers, randomizeSkin, randomizeKills, toFetch, sequenceIndex, offset, strictY);
 
 								net.mt1006.mocap.mocap.playing.PlaybackDataManager dataManager = new net.mt1006.mocap.mocap.playing.PlaybackDataManager();
 								// Load only the flattened recordings into the new manager
@@ -573,7 +578,7 @@ public class PlaybackCommand
 		return mod;
 	}
 
-	private static void appendPlayableToScene(CommandInfo info, MocapPlayable playable, net.mt1006.mocap.mocap.files.SceneData destScene, MocapModifiers baseModifiers, boolean randomizeSkin, java.util.List<String> toFetch, int[] sequenceIndex, net.minecraft.world.phys.Vec3 rigidOffset, boolean strictY) {
+		private static void appendPlayableToScene(CommandInfo info, MocapPlayable playable, net.mt1006.mocap.mocap.files.SceneData destScene, MocapModifiers baseModifiers, boolean randomizeSkin, boolean randomizeKills, java.util.List<String> toFetch, int[] sequenceIndex, net.minecraft.world.phys.Vec3 rigidOffset, boolean strictY) {
 		if (playable instanceof net.mt1006.mocap.mocap.playing.playable.SceneFile sceneFile) {
 			net.mt1006.mocap.mocap.files.SceneData data = sceneFile.loadSceneData(info);
 			if (data != null) {
@@ -581,11 +586,23 @@ public class PlaybackCommand
 					MocapModifiers merged = el.getModifiers().mergeWithParent(baseModifiers);
 					if (el.getName().startsWith(".")) {
 						net.mt1006.mocap.mocap.playing.playable.SceneFile sub = net.mt1006.mocap.mocap.playing.playable.SceneFile.get(info, el.getName());
-						if (sub != null) appendPlayableToScene(info, sub, destScene, merged, randomizeSkin, toFetch, sequenceIndex, rigidOffset, strictY);
+						if (sub != null) appendPlayableToScene(info, sub, destScene, merged, randomizeSkin, randomizeKills, toFetch, sequenceIndex, rigidOffset, strictY);
 					} else {
 						if (randomizeSkin && sequenceIndex[0] < toFetch.size()) {
 							String pName = toFetch.get(sequenceIndex[0]++);
 							merged = merged.withPlayerName(pName).withPlayerSkin(new net.mt1006.mocap.mocap.playing.modifiers.PlayerSkin(net.mt1006.mocap.api.v1.modifiers.MocapPlayerSkin.Source.FROM_PLAYER, pName));
+							if (randomizeKills) {
+								net.minecraft.world.scores.Scoreboard scoreboard = info.getServer().getScoreboard();
+								net.minecraft.world.scores.Objective killsObj = scoreboard.getObjective("kills");
+								if (killsObj == null) {
+									killsObj = scoreboard.addObjective("kills", net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY, net.minecraft.network.chat.Component.literal("Kills"), net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER, true, null);
+								}
+								int min = net.mt1006.mocap.mocap.settings.Settings.RANDOMIZE_KILLS_RANGE.val.getFirst();
+								int max = net.mt1006.mocap.mocap.settings.Settings.RANDOMIZE_KILLS_RANGE.val.getSecond();
+								int randomKills = min + new java.util.Random().nextInt(max - min + 1);
+								scoreboard.getOrCreatePlayerScore(net.minecraft.world.scores.ScoreHolder.forNameOnly(pName), killsObj, true).set(randomKills);
+								merged = merged.withKillsScore(randomKills);
+							}
 						}
 												if (rigidOffset != null) {
 							merged = applyLocalTerrainSnapping(info, el.getName(), merged, rigidOffset, strictY);
@@ -596,11 +613,23 @@ public class PlaybackCommand
 					}
 				}
 			}
-		} else {
+				} else {
 			MocapModifiers merged = baseModifiers;
 			if (randomizeSkin && sequenceIndex[0] < toFetch.size()) {
 				String pName = toFetch.get(sequenceIndex[0]++);
 				merged = merged.withPlayerName(pName).withPlayerSkin(new net.mt1006.mocap.mocap.playing.modifiers.PlayerSkin(net.mt1006.mocap.api.v1.modifiers.MocapPlayerSkin.Source.FROM_PLAYER, pName));
+				if (randomizeKills) {
+					net.minecraft.world.scores.Scoreboard scoreboard = info.getServer().getScoreboard();
+					net.minecraft.world.scores.Objective killsObj = scoreboard.getObjective("kills");
+					if (killsObj == null) {
+						killsObj = scoreboard.addObjective("kills", net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY, net.minecraft.network.chat.Component.literal("Kills"), net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER, true, null);
+					}
+					int min = net.mt1006.mocap.mocap.settings.Settings.RANDOMIZE_KILLS_RANGE.val.getFirst();
+					int max = net.mt1006.mocap.mocap.settings.Settings.RANDOMIZE_KILLS_RANGE.val.getSecond();
+					int randomKills = min + new java.util.Random().nextInt(max - min + 1);
+					scoreboard.getOrCreatePlayerScore(net.minecraft.world.scores.ScoreHolder.forNameOnly(pName), killsObj, true).set(randomKills);
+					merged = merged.withKillsScore(randomKills);
+				}
 			}
 						if (rigidOffset != null) {
 				merged = applyLocalTerrainSnapping(info, playable.getName(), merged, rigidOffset, strictY);

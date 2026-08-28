@@ -242,16 +242,19 @@ public class SceneFiles
 
 				String pickedName = names.get(nameIdx[0] % names.size()).trim();
 
+											MocapModifiers newModifiers = element.getModifiers().withPlayerName(pickedName).withPlayerSkin(new PlayerSkin(MocapPlayerSkin.Source.FROM_PLAYER, pickedName));
+
 				if (randomizeKills) {
 					net.minecraft.world.scores.Objective killsObj = scoreboard.getObjective("kills");
 					if (killsObj == null) {
 						killsObj = scoreboard.addObjective("kills", net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY, net.minecraft.network.chat.Component.literal("Kills"), net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER, true, null);
 					}
-					int randomKills = 3 + new java.util.Random().nextInt(148);
+					int min = net.mt1006.mocap.mocap.settings.Settings.RANDOMIZE_KILLS_RANGE.val.getFirst();
+					int max = net.mt1006.mocap.mocap.settings.Settings.RANDOMIZE_KILLS_RANGE.val.getSecond();
+					int randomKills = min + new java.util.Random().nextInt(max - min + 1);
 					scoreboard.getOrCreatePlayerScore(net.minecraft.world.scores.ScoreHolder.forNameOnly(pickedName), killsObj, true).set(randomKills);
+					newModifiers = newModifiers.withKillsScore(randomKills);
 				}
-
-			MocapModifiers newModifiers = element.getModifiers().withPlayerName(pickedName).withPlayerSkin(new PlayerSkin(MocapPlayerSkin.Source.FROM_PLAYER, pickedName));
 
 				sceneData.elements.set(i, new SceneData.Element(element.getName(), newModifiers));
 				nameIdx[0]++;
