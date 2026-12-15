@@ -600,7 +600,7 @@ public class PlaybackCommand
 	 * A loop's grid step and per-mocap jitter (Fiforious 15-12): copy i of a loop is moved i x (x, y, z) - offset x 1 puts
 	 * 10 loops at x 0, 1, 2...; jitter moves each mocap a random amount within +-jitter blocks on x and z (never y: nobody
 	 * floats or sinks), so a crowd isn't on a perfect block grid. Applied after any terrain snapping, added to the offset
-	 * the mocap already has.
+	 * the mocap already has. A mocap that ends up off the block grid has its block changes rounded to the nearest block.
 	 */
 	private record LoopShift(double x, double y, double z, double jitter)
 	{
@@ -618,7 +618,12 @@ public class PlaybackCommand
 		double sx = step != null ? step.x : 0.0, sy = step != null ? step.y : 0.0, sz = step != null ? step.z : 0.0;
 		if (sx == 0.0 && sy == 0.0 && sz == 0.0 && jx == 0.0 && jz == 0.0) return mod;
 		net.mt1006.mocap.api.v1.modifiers.MocapOffset current = mod.getTransformations().getOffset();
-		return mod.withTransformations(mod.getTransformations().withOffset(new net.mt1006.mocap.api.v1.modifiers.MocapOffset(current.x + sx + jx, current.y + sy, current.z + sz + jz)));
+		net.mt1006.mocap.api.v1.modifiers.MocapOffset moved = new net.mt1006.mocap.api.v1.modifiers.MocapOffset(current.x + sx + jx, current.y + sy, current.z + sz + jz);
+		net.mt1006.mocap.api.v1.modifiers.MocapTransformations t = mod.getTransformations().withOffset(moved);
+		// Off the block grid the mod drops every block a mocap places or breaks (Transformations.applyToBlockPos) unless
+		// round_block_pos is on: then they go to the nearest block, at most half a block from the shifted mocap.
+		if (!moved.isInt) t = t.withConfig(t.getConfig().withRoundBlockPos(true));
+		return mod.withTransformations(t);
 	}
 
 	private static void appendPlayableToScene(CommandInfo info, MocapPlayable playable, net.mt1006.mocap.mocap.files.SceneData destScene, MocapModifiers baseModifiers, boolean randomizeSkin, boolean randomizeKills, java.util.List<String> toFetch, int[] sequenceIndex, net.minecraft.world.phys.Vec3 rigidOffset, boolean strictY) {
