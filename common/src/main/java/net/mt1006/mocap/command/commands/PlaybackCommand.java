@@ -70,7 +70,14 @@ public class PlaybackCommand
 									then(Commands.argument("randomize_kills", com.mojang.brigadier.arguments.BoolArgumentType.bool()).
 										executes(CommandUtils.command(PlaybackCommand::loop)).
 										then(Commands.argument("start_delay", com.mojang.brigadier.arguments.IntegerArgumentType.integer()).
-												executes(CommandUtils.command(PlaybackCommand::loop)))))))))));
+												executes(CommandUtils.command(PlaybackCommand::loop)).
+											// each loop copy i is moved i x (offset_x, offset_y, offset_z); jitter = random x/z shift per mocap, up to that many blocks
+											then(Commands.argument("offset_x", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg()).
+												then(Commands.argument("offset_y", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg()).
+													then(Commands.argument("offset_z", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg()).
+														executes(CommandUtils.command(PlaybackCommand::loop)).
+														then(Commands.argument("jitter", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0.0)).
+															executes(CommandUtils.command(PlaybackCommand::loop)))))))))))))));
 		commandBuilder.then(Commands.literal("replay").executes(CommandUtils.command(PlaybackCommand::replay))
 			.then(Commands.literal("save").then(Commands.argument("scene_name", StringArgumentType.string()).executes(CommandUtils.command(PlaybackCommand::replaySave)))));
 		commandBuilder.then(Commands.literal("modifiers").
@@ -181,6 +188,12 @@ public class PlaybackCommand
 		try { randomizeKills = info.getBool("randomize_kills"); } catch (IllegalArgumentException ignored) {}
 		int startDelay = 0;
 		try { startDelay = info.getInteger("start_delay"); } catch (IllegalArgumentException ignored) {}
+		LoopShift shift = LoopShift.NONE;
+		try {
+			double jitter = 0.0;
+			try { jitter = info.getDouble("jitter"); } catch (IllegalArgumentException ignored) {}
+			shift = new LoopShift(info.getDouble("offset_x"), info.getDouble("offset_y"), info.getDouble("offset_z"), jitter);
+		} catch (IllegalArgumentException ignored) {}
 
 		try {
 			List<MocapPlayable> playableList = getPlayable(info, name);
@@ -250,9 +263,10 @@ public class PlaybackCommand
 			int finalStartDelay = startDelay;
 			MocapModifiers finalSimpleModifiers = simpleModifiers;
 			boolean finalRandomizeKills = randomizeKills;
+			LoopShift finalShift = shift;
 			lastPlaybackReplay = new ReplayAction() {
 				@Override public void execute(FullCommandInfo replayInfo) {
-					executeLoop(replayInfo, name, loops, intervalTicks, finalRandomizeSkin, finalRandomizeAreaRadius, finalStrictY, finalRandomizeKills, toFetch, areaOffsets, finalSimpleModifiers, true);
+					executeLoop(replayInfo, name, loops, intervalTicks, finalRandomizeSkin, finalRandomizeAreaRadius, finalStrictY, finalRandomizeKills, toFetch, areaOffsets, finalSimpleModifiers, true, finalShift);
 				}
 				@Override public boolean save(FullCommandInfo saveInfo, String sceneName) {
 					try {
@@ -264,6 +278,7 @@ public class PlaybackCommand
 						}
 						int[] sequenceIndex = new int[]{0};
 						int[] offsetIndex = new int[]{0};
+						Random saveRandom = new Random();
 						net.mt1006.mocap.mocap.files.SceneData destScene = new net.mt1006.mocap.mocap.files.SceneData();
 												for (int i = 0; i < loops; i++) {
 							for (MocapPlayable playable : pList) {
@@ -274,7 +289,7 @@ public class PlaybackCommand
 									offset = areaOffsets.get(offsetIndex[0]++);
 									if (offset == null) continue;
 								}
-								appendPlayableToScene(saveInfo, playable, destScene, iterModifiers, finalRandomizeSkin, finalRandomizeKills, toFetch, sequenceIndex, offset, finalStrictY);
+								appendPlayableToScene(saveInfo, playable, destScene, iterModifiers, finalRandomizeSkin, finalRandomizeKills, toFetch, sequenceIndex, offset, finalStrictY, finalShift.step(i), finalShift.jitter(), saveRandom);
 							}
 						}
 						net.mt1006.mocap.mocap.playing.playable.SceneFile destFile = net.mt1006.mocap.mocap.playing.playable.SceneFile.get(saveInfo, sceneName);
@@ -288,7 +303,7 @@ public class PlaybackCommand
 					} catch (Exception e) { return saveInfo.sendException(e, "playback.start.error"); }
 				}
 						};
-			executeLoop(info, name, loops, intervalTicks, randomizeSkin, randomizeAreaRadius, strictY, randomizeKills, toFetch, areaOffsets, simpleModifiers, false);
+			executeLoop(info, name, loops, intervalTicks, randomizeSkin, randomizeAreaRadius, strictY, randomizeKills, toFetch, areaOffsets, simpleModifiers, false, shift);
 
 			return true;
 		} catch (Exception e) {
@@ -331,7 +346,7 @@ public class PlaybackCommand
 		return null;
 	}
 
-		private static void executeLoop(FullCommandInfo info, String name, int loops, int intervalTicks, boolean randomizeSkin, int randomizeAreaRadius, boolean strictY, boolean randomizeKills, java.util.List<String> toFetch, java.util.List<net.minecraft.world.phys.Vec3> areaOffsets, MocapModifiers simpleModifiers, boolean isReplay)
+		private static void executeLoop(FullCommandInfo info, String name, int loops, int intervalTicks, boolean randomizeSkin, int randomizeAreaRadius, boolean strictY, boolean randomizeKills, java.util.List<String> toFetch, java.util.List<net.minecraft.world.phys.Vec3> areaOffsets, MocapModifiers simpleModifiers, boolean isReplay, LoopShift shift)
 	{
 		if (!isReplay && randomizeSkin) {
 			java.util.List<String> uniqueToFetch = new java.util.ArrayList<>(new java.util.HashSet<>(toFetch));
@@ -342,14 +357,14 @@ public class PlaybackCommand
 					ProfileUtils.getProfile(info.getServer(), MocapPlayerNameHandling.IGNORE_CASING, pName, true);
 					try { Thread.sleep(150); } catch (InterruptedException ignored) {}
 				}
-				info.getServer().execute(() -> runLoopExecution(info, name, loops, intervalTicks, randomizeSkin, randomizeAreaRadius, strictY, randomizeKills, toFetch, areaOffsets, simpleModifiers));
+				info.getServer().execute(() -> runLoopExecution(info, name, loops, intervalTicks, randomizeSkin, randomizeAreaRadius, strictY, randomizeKills, toFetch, areaOffsets, simpleModifiers, shift));
 			}).start();
 		} else {
-			runLoopExecution(info, name, loops, intervalTicks, randomizeSkin, randomizeAreaRadius, strictY, randomizeKills, toFetch, areaOffsets, simpleModifiers);
+			runLoopExecution(info, name, loops, intervalTicks, randomizeSkin, randomizeAreaRadius, strictY, randomizeKills, toFetch, areaOffsets, simpleModifiers, shift);
 		}
 	}
 
-	private static void runLoopExecution(FullCommandInfo info, String name, int loops, int intervalTicks, boolean randomizeSkin, int randomizeAreaRadius, boolean strictY, boolean randomizeKills, java.util.List<String> toFetch, java.util.List<net.minecraft.world.phys.Vec3> areaOffsets, MocapModifiers simpleModifiers)
+	private static void runLoopExecution(FullCommandInfo info, String name, int loops, int intervalTicks, boolean randomizeSkin, int randomizeAreaRadius, boolean strictY, boolean randomizeKills, java.util.List<String> toFetch, java.util.List<net.minecraft.world.phys.Vec3> areaOffsets, MocapModifiers simpleModifiers, LoopShift shift)
 	{
 		try {
 			List<MocapPlayable> playableList = getPlayable(info, name);
@@ -358,8 +373,10 @@ public class PlaybackCommand
 					MocapModifiers finalModifiers = CommandsContext.getFinalModifiers(info.getSourcePlayer(), simpleModifiers != null ? simpleModifiers : PlaybackModifiers.DEFAULT);
 					int[] sequenceIndex = new int[]{0};
 					int[] offsetIndex = new int[]{0};
+					Random shiftRandom = new Random();
 
 					for (int i = 0; i < loops; i++) {
+						net.minecraft.world.phys.Vec3 step = shift.step(i);
 						for (MocapPlayable playable : playableList) {
 														MocapModifiers iterModifiers = finalModifiers;
 							MocapTime delayTime = MocapTime.fromTicks(i * intervalTicks).add(iterModifiers.getTimeModifiers().getStartDelay());
@@ -372,7 +389,7 @@ public class PlaybackCommand
 							}
 
 														// If neither skin randomization nor area randomization is requested, just play it.
-							if (!randomizeSkin && offset == null && randomizeAreaRadius <= 0 && !randomizeKills) {
+							if (!randomizeSkin && offset == null && randomizeAreaRadius <= 0 && !randomizeKills && !shift.active()) {
 								playable.startPlayback(info, iterModifiers, MocapPlaybackConfig.createFromSettings(), false);
 								continue;
 							}
@@ -380,7 +397,7 @@ public class PlaybackCommand
 														// Completely custom in-memory randomized construction (Required for per-actor Y snapping and name isolation!)
 							if (playable instanceof net.mt1006.mocap.mocap.playing.playable.SceneFile sceneFile) {
 								net.mt1006.mocap.mocap.files.SceneData customScene = new net.mt1006.mocap.mocap.files.SceneData();
-								appendPlayableToScene(info, sceneFile, customScene, iterModifiers, randomizeSkin, randomizeKills, toFetch, sequenceIndex, offset, strictY);
+								appendPlayableToScene(info, sceneFile, customScene, iterModifiers, randomizeSkin, randomizeKills, toFetch, sequenceIndex, offset, strictY, step, shift.jitter(), shiftRandom);
 
 								net.mt1006.mocap.mocap.playing.PlaybackDataManager dataManager = new net.mt1006.mocap.mocap.playing.PlaybackDataManager();
 								// Load only the flattened recordings into the new manager
@@ -408,6 +425,7 @@ public class PlaybackCommand
 										.withPlayerName(pName)
 										.withPlayerSkin(new net.mt1006.mocap.mocap.playing.modifiers.PlayerSkin(net.mt1006.mocap.api.v1.modifiers.MocapPlayerSkin.Source.FROM_PLAYER, pName));
 								}
+								mod = shifted(mod, step, shift.jitter(), shiftRandom);
 
 								net.mt1006.mocap.mocap.playing.playback.RecordingPlayback playback = net.mt1006.mocap.mocap.playing.playback.RecordingPlayback.start(
 									info, true, dataManager, dataManager.getRecording(recFile), MocapPlaybackConfig.createFromSettings(), mod, null
@@ -578,7 +596,36 @@ public class PlaybackCommand
 		return mod;
 	}
 
-		private static void appendPlayableToScene(CommandInfo info, MocapPlayable playable, net.mt1006.mocap.mocap.files.SceneData destScene, MocapModifiers baseModifiers, boolean randomizeSkin, boolean randomizeKills, java.util.List<String> toFetch, int[] sequenceIndex, net.minecraft.world.phys.Vec3 rigidOffset, boolean strictY) {
+	/**
+	 * A loop's grid step and per-mocap jitter (Fiforious 15-12): copy i of a loop is moved i x (x, y, z) - offset x 1 puts
+	 * 10 loops at x 0, 1, 2...; jitter moves each mocap a random amount within +-jitter blocks on x and z (never y: nobody
+	 * floats or sinks), so a crowd isn't on a perfect block grid. Applied after any terrain snapping, added to the offset
+	 * the mocap already has.
+	 */
+	private record LoopShift(double x, double y, double z, double jitter)
+	{
+		static final LoopShift NONE = new LoopShift(0.0, 0.0, 0.0, 0.0);
+
+		boolean active() { return x != 0.0 || y != 0.0 || z != 0.0 || jitter > 0.0; }
+
+		net.minecraft.world.phys.Vec3 step(int i) { return new net.minecraft.world.phys.Vec3(x * i, y * i, z * i); }
+	}
+
+	private static MocapModifiers shifted(MocapModifiers mod, net.minecraft.world.phys.@org.jetbrains.annotations.Nullable Vec3 step, double jitter, @org.jetbrains.annotations.Nullable Random random)
+	{
+		double jx = jitter > 0.0 && random != null ? (random.nextDouble() * 2.0 - 1.0) * jitter : 0.0;
+		double jz = jitter > 0.0 && random != null ? (random.nextDouble() * 2.0 - 1.0) * jitter : 0.0;
+		double sx = step != null ? step.x : 0.0, sy = step != null ? step.y : 0.0, sz = step != null ? step.z : 0.0;
+		if (sx == 0.0 && sy == 0.0 && sz == 0.0 && jx == 0.0 && jz == 0.0) return mod;
+		net.mt1006.mocap.api.v1.modifiers.MocapOffset current = mod.getTransformations().getOffset();
+		return mod.withTransformations(mod.getTransformations().withOffset(new net.mt1006.mocap.api.v1.modifiers.MocapOffset(current.x + sx + jx, current.y + sy, current.z + sz + jz)));
+	}
+
+	private static void appendPlayableToScene(CommandInfo info, MocapPlayable playable, net.mt1006.mocap.mocap.files.SceneData destScene, MocapModifiers baseModifiers, boolean randomizeSkin, boolean randomizeKills, java.util.List<String> toFetch, int[] sequenceIndex, net.minecraft.world.phys.Vec3 rigidOffset, boolean strictY) {
+		appendPlayableToScene(info, playable, destScene, baseModifiers, randomizeSkin, randomizeKills, toFetch, sequenceIndex, rigidOffset, strictY, null, 0.0, null);
+	}
+
+		private static void appendPlayableToScene(CommandInfo info, MocapPlayable playable, net.mt1006.mocap.mocap.files.SceneData destScene, MocapModifiers baseModifiers, boolean randomizeSkin, boolean randomizeKills, java.util.List<String> toFetch, int[] sequenceIndex, net.minecraft.world.phys.Vec3 rigidOffset, boolean strictY, net.minecraft.world.phys.@org.jetbrains.annotations.Nullable Vec3 step, double jitter, @org.jetbrains.annotations.Nullable Random random) {
 		if (playable instanceof net.mt1006.mocap.mocap.playing.playable.SceneFile sceneFile) {
 			net.mt1006.mocap.mocap.files.SceneData data = sceneFile.loadSceneData(info);
 			if (data != null) {
@@ -586,7 +633,7 @@ public class PlaybackCommand
 					MocapModifiers merged = el.getModifiers().mergeWithParent(baseModifiers);
 					if (el.getName().startsWith(".")) {
 						net.mt1006.mocap.mocap.playing.playable.SceneFile sub = net.mt1006.mocap.mocap.playing.playable.SceneFile.get(info, el.getName());
-						if (sub != null) appendPlayableToScene(info, sub, destScene, merged, randomizeSkin, randomizeKills, toFetch, sequenceIndex, rigidOffset, strictY);
+						if (sub != null) appendPlayableToScene(info, sub, destScene, merged, randomizeSkin, randomizeKills, toFetch, sequenceIndex, rigidOffset, strictY, step, jitter, random);
 					} else {
 						if (randomizeSkin && sequenceIndex[0] < toFetch.size()) {
 							String pName = toFetch.get(sequenceIndex[0]++);
@@ -607,6 +654,7 @@ public class PlaybackCommand
 												if (rigidOffset != null) {
 							merged = applyLocalTerrainSnapping(info, el.getName(), merged, rigidOffset, strictY);
 						}
+						if (merged != null) merged = shifted(merged, step, jitter, random);
 						if (merged != null) {
 							destScene.elements.add(new net.mt1006.mocap.mocap.files.SceneData.Element(el.getName(), merged));
 						}
@@ -634,6 +682,7 @@ public class PlaybackCommand
 						if (rigidOffset != null) {
 				merged = applyLocalTerrainSnapping(info, playable.getName(), merged, rigidOffset, strictY);
 			}
+			if (merged != null) merged = shifted(merged, step, jitter, random);
 			if (merged != null) {
 				destScene.elements.add(new net.mt1006.mocap.mocap.files.SceneData.Element(playable.getName(), merged));
 			}
