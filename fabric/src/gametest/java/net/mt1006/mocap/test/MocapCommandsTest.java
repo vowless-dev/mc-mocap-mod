@@ -58,8 +58,11 @@ public class MocapCommandsTest extends MocapTestBase
 		check(playbacks() == 1, "last playback should be started again");
 		command("mocap playback stop_all");
 		ctx.waitTicks(2);
+		CHAT.clear();
 		command("mocap play shrot");
+		ctx.waitTicks(5);
 		check(playbacks() == 0, "playing recording that doesn't exist shouldn't do anything");
+		check(chatMessages().contains("Did you mean \"short\"?"), "there should be a hint after misspelling a name: " + chatMessages());
 	}
 
 	private void testOptionalArguments()

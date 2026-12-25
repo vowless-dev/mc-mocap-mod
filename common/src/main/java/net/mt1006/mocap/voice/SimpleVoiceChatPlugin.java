@@ -1,5 +1,6 @@
 package net.mt1006.mocap.voice;
 
+import de.maxhenkel.voicechat.api.ForgeVoicechatPlugin;
 import de.maxhenkel.voicechat.api.Position;
 import de.maxhenkel.voicechat.api.VoicechatConnection;
 import de.maxhenkel.voicechat.api.VoicechatPlugin;
@@ -20,6 +21,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.UUID;
 
 /** Only loaded by Simple Voice Chat, it can't be used directly in other classes as this mod is optional. */
+@ForgeVoicechatPlugin // on Fabric it's found with an entrypoint
 public class SimpleVoiceChatPlugin implements VoicechatPlugin
 {
 	private static final String CATEGORY = "mocap_actors";
