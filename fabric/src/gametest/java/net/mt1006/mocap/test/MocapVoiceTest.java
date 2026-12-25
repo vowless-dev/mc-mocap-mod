@@ -41,12 +41,19 @@ public class MocapVoiceTest extends MocapTestBase
 		check(sounds.size() >= FRAMES * 0.9, "recorded voice should be heard, got only " + sounds.size() + " frames");
 		check(VoiceTestPlugin.longestGap(sounds) < 250, "voice should be smooth, longest gap: " + VoiceTestPlugin.longestGap(sounds) + " ms");
 		check(sounds.stream().filter((s) -> s.volume() > 1000.0).count() >= FRAMES * 0.8, "voice shouldn't be silent");
+		check(sounds.stream().noneMatch((s) -> s.entity().equals(VoiceTestPlugin.NO_ENTITY)), "voice should be assigned to an entity");
 		check(!sounds.getFirst().whispering() && sounds.getLast().whispering(), "whispering should be recorded");
 		check(sounds.getLast().distance() < sounds.getFirst().distance(), "whispering should have shorter range");
 
 		command("mocap recordings trim voice 1.0 end voice_trimmed");
 		int trimmed = countFrames("voice_trimmed");
 		check(trimmed > 5 && trimmed < recorded - 5, "only part of the voice should be left after trimming, got " + trimmed);
+
+		command("mocap settings playback show_voice_icon false");
+		List<VoiceTestPlugin.Sound> soundsWithoutIcon = play("voice", 90);
+		check(soundsWithoutIcon.size() >= FRAMES * 0.9, "voice should be heard when its icon is disabled, got " + soundsWithoutIcon.size() + " frames");
+		check(soundsWithoutIcon.stream().allMatch((s) -> s.entity().equals(VoiceTestPlugin.NO_ENTITY)), "voice shouldn't be assigned to an entity");
+		command("mocap settings playback show_voice_icon true");
 
 		command("mocap settings playback play_voice false");
 		check(play("voice", 60).isEmpty(), "voice shouldn't be heard when it's disabled");
@@ -75,7 +82,7 @@ public class MocapVoiceTest extends MocapTestBase
 		UUID actor = fakePlayers().get(0).getUUID();
 		ctx.waitTicks(ticks);
 		command("mocap playback stop_all");
-		check(VoiceTestPlugin.SOUNDS.stream().allMatch((s) -> s.entity().equals(actor)), "voice should come from the actor");
+		check(VoiceTestPlugin.SOUNDS.stream().allMatch((s) -> s.entity().equals(actor) || s.entity().equals(VoiceTestPlugin.NO_ENTITY)), "voice should come from the actor");
 		return List.copyOf(VoiceTestPlugin.SOUNDS);
 	}
 

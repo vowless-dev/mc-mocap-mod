@@ -49,7 +49,10 @@ public class Settings
 	public static final SettingFields.BooleanField STEP_SOUNDS = PLAYBACK.add(fields.add("step_sounds", true));
 	public static final SettingFields.BooleanField PLAY_VOICE = PLAYBACK.add(fields.add("play_voice", true));
 	public static final SettingFields.DoubleField VOICE_DISTANCE = PLAYBACK.add(fields.add("voice_distance", 0.0));
+	public static final SettingFields.BooleanField SHOW_VOICE_ICON = PLAYBACK.add(fields.add("show_voice_icon", true));
 	public static final SettingFields.BooleanField VOICE_VIBRATIONS = PLAYBACK.add(fields.add("voice_vibrations", true));
+	public static final SettingFields.DoubleField VOICE_VIBRATIONS_THRESHOLD = PLAYBACK.add(fields.add("voice_vibrations_threshold", -50.0));
+	public static final SettingFields.DoubleField VOICE_VIBRATIONS_COOLDOWN = PLAYBACK.add(fields.add("voice_vibrations_cooldown", 1.0));
 	public static final SettingFields.BooleanField DEDUPLICATE_ENTITIES = PLAYBACK.add(fields.add("deduplicate_entities", false));
 	public static final SettingFields.BooleanField HIDE_NAMETAGS = PLAYBACK.add(fields.add("hide_nametags", false));
 	public static final SettingFields.BooleanField HIDE_CAPES = PLAYBACK.add(fields.add("hide_capes", false));
