@@ -5,6 +5,7 @@
 	"compatibilityLevel": "JAVA_25",
 		"mixins":
 	[
+		"BlockEntityMixin",
 		"EntityMixin",
 		"FireworkRocketEntityMixin",
 		"LevelMixin",
@@ -14,11 +15,13 @@
 		"ServerPacketListenerMixin",
 		"ServerPlayerGameModeMixin",
 		"SlimeMixin",
+		"TrackedEntityMixin",
 		"fields.AbstractArrowFields",
 		"fields.AbstractHorseFields",
 		"fields.AgeableModFields",
 		"fields.AvatarFields",
 		"fields.BoatFields",
+		"fields.ChunkMapFields",
 		"fields.EntityFields",
 		"fields.FireworkRocketEntityFields",
 		"fields.HorseFields",
