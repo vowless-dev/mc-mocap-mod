@@ -14,7 +14,12 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.NbtTagArgument;
 import net.minecraft.commands.arguments.ResourceArgument;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.mt1006.mocap.utils.Utils;
 import net.mt1006.mocap.command.io.FullCommandInfo;
 import org.jetbrains.annotations.Nullable;
 
@@ -249,6 +254,17 @@ public class CommandUtils
 		if (pos < 0) { pos += size; }
 		if (pos >= size || pos < 0) { return null; }
 		return nodes.get(pos).getNode().getName();
+	}
+
+	/** NBT is often passed in quotes, in such case it's parsed as a string and has to be parsed once more. */
+	public static @Nullable CompoundTag getNbtArgument(CommandContext<CommandSourceStack> ctx, String name) throws CommandSyntaxException
+	{
+		Tag tag;
+		try { tag = NbtTagArgument.getNbtTag(ctx, name); }
+		catch (IllegalArgumentException e) { return null; }
+
+		if (tag instanceof StringTag stringTag) { return Utils.nbtFromString(stringTag.value()); }
+		return tag instanceof CompoundTag compoundTag ? compoundTag : null;
 	}
 
 	public static @Nullable String getRawArgument(CommandContext<?> ctx, String name)

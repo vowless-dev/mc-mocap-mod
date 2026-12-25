@@ -50,6 +50,10 @@ Press `M` (it can be changed in controls) to open the GUI. You need to have perm
 /mocap settings playback invulnerable_playback false - Allows actors to be hit
 /mocap settings playback knockback true - Allows actors to receive knockback when they are hit
 /mocap settings playback drop_items_on_death true - Makes killed actors drop their items
+/mocap settings playback actor_health 40 - Gives actors 20 hearts
+/mocap settings playback hit_range 1 - Allows actors to hit players and mobs
+/mocap settings playback deduplicate_entities true - Shows mobs recorded in multiple recordings of a scene only once
+/mocap settings recording track_entities * - Records all mobs and other entities
 ```
 
 ### Commands

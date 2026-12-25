@@ -1,0 +1,142 @@
+package net.mt1006.mocap.test;
+
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.mt1006.mocap.api.v1.extension.actions.MocapAction;
+import net.mt1006.mocap.api.v1.extension.actions.MocapTickAction;
+import net.mt1006.mocap.api.v1.io.CommandOutput;
+import net.mt1006.mocap.gui.MocapScreen;
+import net.mt1006.mocap.mocap.actions.Movement;
+import net.mt1006.mocap.mocap.files.Files;
+import net.mt1006.mocap.mocap.files.RecordingData;
+import net.mt1006.mocap.mocap.files.RecordingFiles;
+import net.mt1006.mocap.mocap.playing.PlaybackManager;
+import net.mt1006.mocap.mocap.files.SceneData;
+import net.mt1006.mocap.mocap.playing.playable.RecordingFile;
+import net.mt1006.mocap.mocap.playing.playable.SceneFile;
+import net.mt1006.mocap.mocap.settings.Settings;
+import net.mt1006.mocap.utils.FakePlayer;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/** Common part of tests, every test class gets its own world. */
+abstract class MocapTestBase implements FabricClientGameTest
+{
+	/** Only tests with names matching this regular expression are executed, useful when working on a specific feature. */
+	private static final String FILTER = System.getenv().getOrDefault("MOCAP_TEST", ".*");
+	protected ClientGameTestContext ctx;
+	protected TestSingleplayerContext world;
+	private final List<String> failures = new ArrayList<>();
+
+	protected abstract void runTests();
+
+	@Override public void runTest(ClientGameTestContext context)
+	{
+		ctx = context;
+		try (TestSingleplayerContext singleplayer = context.worldBuilder().adjustSettings((state) -> state.setAllowCommands(true)).create())
+		{
+			world = singleplayer;
+			singleplayer.getConnection().waitForChunksRender();
+			command("gamemode creative @a");
+			command("time set noon");
+			command("mocap settings recording start_instantly true");
+			command("mocap settings recording track_entities @vehicles;@projectiles;@items"); // settings are shared between worlds
+			runTests();
+			if (!failures.isEmpty()) { throw new AssertionError("Failed tests:\n" + String.join("\n", failures)); }
+		}
+	}
+
+	protected void test(String name, Runnable test)
+	{
+		if (!name.matches(FILTER)) { return; }
+		System.out.println("TEST: " + name);
+
+		try { test.run(); }
+		catch (AssertionError e)
+		{
+			System.out.println("TEST FAILED: " + name + " - " + e.getMessage());
+			failures.add(name + ": " + e.getMessage());
+		}
+		command("mocap playback stop_all");
+		ctx.waitTicks(2);
+	}
+
+	protected static FakePlayer actor(MinecraftServer server)
+	{
+		return (FakePlayer)player(server).level().players().stream().filter((p) -> p instanceof FakePlayer).findFirst().orElseThrow();
+	}
+
+	protected void command(String command)
+	{
+		run((server) -> server.getCommands().performPrefixedCommand(player(server).createCommandSourceStack()
+				.withPermission(net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS), command));
+		ctx.waitTick();
+	}
+
+	protected List<FakePlayer> fakePlayers()
+	{
+		return server((server) -> player(server).level().players().stream()
+				.filter((p) -> p instanceof FakePlayer).map((p) -> (FakePlayer)p).toList());
+	}
+
+	protected static ServerPlayer player(MinecraftServer server)
+	{
+		return server.getPlayerList().getPlayers().get(0);
+	}
+
+	protected interface ServerFunction<T> { T apply(MinecraftServer server); }
+	protected interface ServerAction { void accept(MinecraftServer server) throws IOException; }
+
+	protected <T> T server(ServerFunction<T> function, int ticksAfter)
+	{
+		T value = server(function);
+		ctx.waitTicks(ticksAfter);
+		return value;
+	}
+
+	protected <T> T server(ServerFunction<T> function)
+	{
+		return world.getServer().computeOnServer(function::apply);
+	}
+
+	protected void run(ServerAction action)
+	{
+		world.getServer().runOnServer((server) ->
+		{
+			try { action.accept(server); }
+			catch (IOException e) { throw new RuntimeException(e); }
+		});
+	}
+
+	protected static void check(boolean condition, String message)
+	{
+		if (!condition) { throw new AssertionError(message + " (active playbacks: " + PlaybackManager.playbacks.size() + ")"); }
+	}
+}

@@ -53,7 +53,8 @@ public enum ActionType
 	SET_NON_PLAYER_ENTITY_DATA(30, SetNonPlayerEntityData::new, SetNonPlayerEntityData::fromEntity),
 	DIE_WITH_MESSAGE(31, Die::new),
 	LEAVE(32, Leave::new),
-	SET_SCOREBOARD_SCORE(33, (MocapAction.FromReaderOnly)SetScoreboardScore::new);
+	SET_SCOREBOARD_SCORE(33, (MocapAction.FromReaderOnly)SetScoreboardScore::new),
+	EXPLOSION(34, (MocapAction.FromReaderOnly)Explosion::new);
 
 	public final byte id;
 

@@ -2,12 +2,16 @@ package net.mt1006.mocap.mocap.actions;
 
 import net.minecraft.network.protocol.game.ClientboundRotateHeadPacket;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PositionMoveRotation;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.mt1006.mocap.api.v1.extension.MocapRecordingData;
 import net.mt1006.mocap.api.v1.extension.actions.MocapAction;
 import net.mt1006.mocap.api.v1.extension.actions.MocapActionContext;
+import net.mt1006.mocap.mixin.fields.EntityFields;
 import net.mt1006.mocap.mocap.settings.Settings;
 import org.jetbrains.annotations.Nullable;
 
@@ -36,6 +40,7 @@ public class Movement implements MocapAction
 	0bx-------: not used
 	 */
 
+	private static final double MAX_STEP_DISTANCE = 4.0; // bigger ones are teleportations
 	private static final byte Y_DELTA0 =       0b00000000;
 	private static final byte Y_FLOAT =        0b00000001;
 	private static final byte Y_DOUBLE =       0b00000010;
@@ -284,6 +289,22 @@ public class Movement implements MocapAction
 		return new Vec3(x, y, z);
 	}
 
+	/** Played entities don't move on their own, so they don't make any step sounds by default. */
+	private static void playStepSound(Entity entity, double deltaX, double deltaZ)
+	{
+		double distance = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
+		boolean isWalking = entity.onGround() && !entity.isPassenger() && !entity.isDiscrete() && !entity.isSpectator() && !entity.isSwimming();
+		if (!(entity instanceof LivingEntity) || !isWalking || distance == 0.0 || distance > MAX_STEP_DISTANCE) { return; }
+
+		int previousSteps = (int)entity.moveDist;
+		entity.moveDist += (float)(distance * 0.6); // the same multiplier as in the vanilla code
+		if ((int)entity.moveDist == previousSteps) { return; }
+
+		BlockPos blockPos = entity.getOnPos();
+		BlockState blockState = entity.level().getBlockState(blockPos);
+		if (!blockState.isAir()) { ((EntityFields)entity).callPlayStepSound(blockPos, blockState); }
+	}
+
 	@Override public Result execute(MocapActionContext ctx)
 	{
 		Entity entity = ctx.getEntity();
@@ -308,6 +329,7 @@ public class Movement implements MocapAction
 		ctx.changePosition(new Vec3(x, y, z), rotY, rotX, updateRot);
 		if (updateRot) { entity.setYHeadRot(finHeadRot); }
 		entity.applyEffectsFromBlocks(oldPos, entity.position());
+		if (Settings.STEP_SOUNDS.val && !Settings.PLAYER_PHYSICS.val) { playStepSound(entity, x - oldPos.x, z - oldPos.z); }
 
 		boolean isLiving = entity instanceof net.minecraft.world.entity.LivingEntity;
 		boolean isElytra = isLiving && ((net.minecraft.world.entity.LivingEntity)entity).isFallFlying();

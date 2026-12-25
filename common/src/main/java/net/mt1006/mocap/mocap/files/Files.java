@@ -17,6 +17,7 @@ public class Files
 	private static final String SLIM_SKIN_DIR_NAME = "slim";
 	private static final String RANDOMIZE_DIR_NAME = "randomize";
 
+	private static final String PROFILE_CACHE_FILE_NAME = "profile_cache.json";
 	private static final String CONFIG_FILE_NAME = "settings.txt";
 	public static final String RECORDING_EXTENSION = ".mcmocap_rec";
 	public static final String SCENE_EXTENSION = ".mcmocap_scene";
@@ -128,6 +129,11 @@ public class Files
 	public static @Nullable File getSettingsFile()
 	{
 		return initialized ? new File(mocapDirectory, CONFIG_FILE_NAME) : null;
+	}
+
+	public static @Nullable File getProfileCacheFile()
+	{
+		return initialized ? new File(mocapDirectory, PROFILE_CACHE_FILE_NAME) : null;
 	}
 
 	public static @Nullable File getSkinFile(String name)

@@ -11,7 +11,23 @@
 -Added setting "drop_items_on_death" which makes killed actors drop their items (false by default).
 -Added setting "hide_capes" (false by default).
 -Added setting "show_timer" which displays duration of the current recording (false by default).
+-Added command to teleport to an actor - "/mocap playback teleport_to".
+-Added recording of explosions and blocks destroyed by them, with setting "track_explosions" to disable it (true by default).
+-Added setting "actor_health" to change health of actors (0 - default health).
+-Added setting "deduplicate_entities" which prevents entities from appearing multiple times in a scene (false by default).
+-Added setting "hide_nametags" which hides name tags of all actors (false by default).
+-Actors and other played entities now make step sounds, with setting "step_sounds" to disable it (true by default).
+-Actors can now deal damage with spears, if "hit_range" is enabled.
+-Player skins are now saved to a file, so they no longer have to be downloaded after every restart.
+-Starting scenes with a lot of player skins no longer freezes the server.
 -Item counts are now recorded.
+-Fixed changes made by using items on blocks (stripping logs, tilling, bone meal, buckets, etc.) not being recorded.
+-Fixed blocks changed by right-clicking (doors, levers, TNT, etc.) not being restored on playback start.
+-Fixed fishing bobbers being replaced with cows.
+-Fixed actors hitting wrong entities when there are multiple of them nearby.
+-Fixed a single failed action (e.g. using a furnace or hitting some entities) stopping the entire playback.
+-Fixed "block_actions_playback" setting not working.
+-Fixed "player_as_entity" NBT being ignored when passed in quotes.
 -Fixed only one half of doors, beds and tall plants being restored on playback start.
 -Fixed killed actors following their path during death animation.
 -Fixed "time" modifiers other than delays being ignored when set with "/mocap playback modifiers".

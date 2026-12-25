@@ -7,10 +7,8 @@ import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.arguments.NbtTagArgument;
 import net.minecraft.commands.arguments.ResourceArgument;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -216,10 +214,7 @@ public class FullCommandInfo implements CommandInfo
 		{
 			String playerAsEntityId = ResourceArgument.getSummonableEntityType(ctx, "entity").key().identifier().toString();
 
-			Tag tag;
-			try { tag = NbtTagArgument.getNbtTag(ctx, "nbt"); }
-			catch (Exception e) { tag = null; }
-			CompoundTag nbt = (tag instanceof CompoundTag) ? (CompoundTag)tag : null;
+			CompoundTag nbt = CommandUtils.getNbtArgument(ctx, "nbt");
 
 			playerAsEntity = new PlayerAsEntity(playerAsEntityId, nbt != null ? nbt.toString() : null);
 		}

@@ -35,3 +35,9 @@ fabricApi
 		eula = true
 	}
 }
+
+// allows to run only selected tests, e.g. MOCAP_TEST="gui|pov"
+tasks.matching { it.name == "runClientGameTest" }.configureEach
+{
+	environment "MOCAP_TEST", System.getenv("MOCAP_TEST") ?: ".*"
+}

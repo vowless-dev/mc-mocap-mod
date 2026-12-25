@@ -1,5 +1,6 @@
 package net.mt1006.mocap.mocap.playing;
 
+import net.minecraft.world.entity.Entity;
 import net.mt1006.mocap.api.v1.controller.playable.MocapRecordingFile;
 import net.mt1006.mocap.api.v1.controller.playable.MocapSceneElement;
 import net.mt1006.mocap.api.v1.controller.playable.MocapSceneFile;
@@ -22,6 +23,7 @@ import java.util.Stack;
 public class PlaybackDataManager
 {
 	public final Random random = new Random();
+	public final Map<String, Entity> sharedEntities = new HashMap<>();
 	private final Map<MocapRecordingFile, RecordingData> recordingMap = new HashMap<>();
 	private final Map<MocapSceneFile, SceneData> sceneMap = new HashMap<>();
 	private final Stack<Playable> resourceStack = new Stack<>();

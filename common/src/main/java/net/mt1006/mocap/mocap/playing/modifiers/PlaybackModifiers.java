@@ -1,11 +1,10 @@
 package net.mt1006.mocap.mocap.playing.modifiers;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.commands.arguments.NbtTagArgument;
 import net.minecraft.commands.arguments.ResourceArgument;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.mt1006.mocap.command.CommandUtils;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
 import net.mt1006.mocap.api.v1.modifiers.*;
 import net.mt1006.mocap.command.io.FullCommandInfo;
@@ -253,10 +252,7 @@ public class PlaybackModifiers implements MocapModifiers
 				{
 					String playerAsEntityId = ResourceArgument.getSummonableEntityType(info.ctx, "entity").key().identifier().toString();
 
-					Tag tag;
-					try { tag = NbtTagArgument.getNbtTag(info.ctx, "nbt"); }
-					catch (Exception e) { tag = null; }
-					CompoundTag nbt = (tag instanceof CompoundTag) ? (CompoundTag)tag : null;
+					CompoundTag nbt = CommandUtils.getNbtArgument(info.ctx, "nbt");
 
 					return withPlayerAsEntity(new PlayerAsEntity(playerAsEntityId, nbt != null ? nbt.toString() : null));
 				}

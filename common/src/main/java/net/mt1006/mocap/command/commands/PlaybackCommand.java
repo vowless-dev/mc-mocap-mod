@@ -7,6 +7,9 @@ import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.api.v1.controller.config.MocapDimensionSource;
@@ -16,6 +19,7 @@ import net.mt1006.mocap.api.v1.controller.playable.MocapPlayable;
 import net.mt1006.mocap.api.v1.io.CommandInfo;
 import net.mt1006.mocap.api.v1.modifiers.MocapModifiers;
 import net.mt1006.mocap.api.v1.modifiers.MocapOffset;
+import net.mt1006.mocap.api.v1.modifiers.MocapPlayerSkin;
 import net.mt1006.mocap.api.v1.modifiers.MocapTime;
 import net.mt1006.mocap.command.CommandSuggestions;
 import net.mt1006.mocap.command.CommandUtils;
@@ -32,7 +36,9 @@ import net.mt1006.mocap.utils.ProfileUtils;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Random;
+import java.util.Set;
 
 public class PlaybackCommand
 {
@@ -40,6 +46,7 @@ public class PlaybackCommand
 		void execute(FullCommandInfo info);
 		boolean save(FullCommandInfo info, String sceneName);
 	}
+	private static final int MIN_PROFILES_TO_PRELOAD = 4, MAX_SCENE_DEPTH = 32;
 	private static ReplayAction lastPlaybackReplay = null;
 
 	public static LiteralArgumentBuilder<CommandSourceStack> getArgumentBuilder(CommandBuildContext buildContext)
@@ -58,6 +65,11 @@ public class PlaybackCommand
 		commandBuilder.then(Commands.literal("preview").
 			then(Commands.argument("name", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::playable)).
 				executes(CommandUtils.command(PlaybackCommand::preview))));
+		commandBuilder.then(Commands.literal("teleport_to").
+			then(Commands.argument("id", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::playbackId)).
+				executes(CommandUtils.command(PlaybackCommand::teleportTo)).
+			then(Commands.argument("actor", net.minecraft.commands.arguments.IntegerArgument.integer(1)).
+				executes(CommandUtils.command(PlaybackCommand::teleportTo)))));
 		commandBuilder.then(Commands.literal("pov").
 			then(Commands.literal("start").
 				then(Commands.argument("id", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::playbackId)).
@@ -499,15 +511,56 @@ public class PlaybackCommand
 		return executeStart(info, name, startTick, simpleModifiers);
 	}
 
-		private static boolean executeStart(FullCommandInfo info, String name, int startTick, MocapModifiers simpleModifiers)
+	/** Downloading profiles blocks the server, so in case of bigger scenes they are downloaded before starting playback. */
+	private static void collectProfilesToDownload(CommandInfo info, MocapPlayable playable, Set<String> names, int depth)
+	{
+		if (!(playable instanceof net.mt1006.mocap.mocap.playing.playable.SceneFile sceneFile) || depth > MAX_SCENE_DEPTH) { return; }
+		net.mt1006.mocap.mocap.files.SceneData data = sceneFile.loadSceneData(net.mt1006.mocap.api.v1.io.CommandOutput.DUMMY);
+		if (data == null) { return; }
+
+		for (net.mt1006.mocap.api.v1.controller.playable.MocapSceneElement element : data.elements)
+		{
+			MocapPlayerSkin skin = element.getModifiers().getPlayerSkin();
+			String profileName = switch (skin.getSource())
+			{
+				case FROM_PLAYER -> skin.getPath();
+				case DEFAULT -> element.getModifiers().getPlayerName();
+				default -> null;
+			};
+			if (profileName != null && ProfileUtils.requiresDownload(profileName)) { names.add(profileName); }
+
+			if (element.getName().startsWith("."))
+			{
+				collectProfilesToDownload(info, net.mt1006.mocap.mocap.playing.playable.SceneFile.get(
+						net.mt1006.mocap.api.v1.io.CommandOutput.DUMMY, element.getName()), names, depth + 1);
+			}
+		}
+	}
+
+	private static boolean executeStart(FullCommandInfo info, String name, int startTick, MocapModifiers simpleModifiers)
+	{
+		return executeStart(info, name, startTick, simpleModifiers, true);
+	}
+
+	private static boolean executeStart(FullCommandInfo info, String name, int startTick, MocapModifiers simpleModifiers, boolean preloadProfiles)
 	{
 		try
 		{
 			List<MocapPlayable> playableList = getPlayable(info, name);
 			if (playableList.isEmpty()) { return false; }
 
+			Set<String> toDownload = new LinkedHashSet<>();
+			playableList.forEach((playable) -> collectProfilesToDownload(info, playable, toDownload, 0));
+			if (toDownload.size() >= MIN_PROFILES_TO_PRELOAD && preloadProfiles
+					&& MocapPlaybackConfig.createFromSettings().getPlayerNameHandling() != MocapPlayerNameHandling.DISABLE_LOADING_PROFILES)
+			{
+				info.sendSuccess("playback.start.loading_profiles", toDownload.size());
+				ProfileUtils.preload(info.getServer(), toDownload, () -> executeStart(info, name, startTick, simpleModifiers, false));
+				return true;
+			}
+
 			MocapModifiers finalModifiers = CommandsContext.getFinalModifiers(info.getSourcePlayer(), simpleModifiers);
-			
+
 			if (startTick < 0) {
 				finalModifiers = finalModifiers.withTimeModifiers(finalModifiers.getTimeModifiers().withStartDelay(MocapTime.fromTicks(-startTick)));
 			}
@@ -590,6 +643,30 @@ public class PlaybackCommand
 			return success && info.sendSuccess("playback.preview.success");
 		}
 		catch (Exception e) { return info.sendException(e, "playback.start.error"); }
+	}
+
+	private static boolean teleportTo(FullCommandInfo info)
+	{
+		try
+		{
+			int actor = 1;
+			try { actor = info.getInteger("actor"); } catch (IllegalArgumentException ignored) {}
+
+			ServerPlayer player = info.getSourcePlayer();
+			if (player == null) { return info.sendFailure("failure.resolve_player"); }
+
+			Pair<String, String> idPair = CommandUtils.splitIdStr(info.getString("id"));
+			net.mt1006.mocap.mocap.playing.playback.PlaybackRoot playback = PlaybackManager.findPlayback(info, idPair.getFirst(), idPair.getSecond());
+			if (playback == null) { return info.sendFailureWithTip("playback.stop.unable_to_find_playback"); }
+
+			List<Entity> actors = playback.getActors();
+			if (actor > actors.size()) { return info.sendFailure("playback.pov.wrong_actor", actors.size()); }
+
+			Entity entity = actors.get(actor - 1);
+			player.teleportTo((ServerLevel)entity.level(), entity.getX(), entity.getY(), entity.getZ(), Set.of(), entity.getYRot(), entity.getXRot(), true);
+			return info.sendSuccess("playback.teleport_to.success");
+		}
+		catch (IllegalArgumentException e) { return info.sendException(e, "error.unable_to_get_argument"); }
 	}
 
 	private static boolean startPov(FullCommandInfo info)

@@ -45,37 +45,24 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-public class MocapClientTest implements FabricClientGameTest
+public class MocapClientTest extends MocapTestBase
 {
-	private ClientGameTestContext ctx;
-	private TestSingleplayerContext world;
-
-	@Override public void runTest(ClientGameTestContext context)
+	@Override protected void runTests()
 	{
-		ctx = context;
-		try (TestSingleplayerContext singleplayer = context.worldBuilder().adjustSettings((state) -> state.setAllowCommands(true)).create())
-		{
-			world = singleplayer;
-			singleplayer.getConnection().waitForChunksRender();
-			command("gamemode creative @a");
-			command("time set noon");
-
-			testRecordingAndPlayback();
-			testDoubleBlocks();
-			testPlacingBed();
-			testTrimAndSpeed();
-			testStartAtAndPreview();
-			testKnockbackAndDrops();
-			testPov();
-			testSkinFromFile();
-			testSettingsFile();
-			testGui();
-		}
+		test("recordingAndPlayback", this::testRecordingAndPlayback);
+		test("doubleBlocks", this::testDoubleBlocks);
+		test("placingBed", this::testPlacingBed);
+		test("trimAndSpeed", this::testTrimAndSpeed);
+		test("startAtAndPreview", this::testStartAtAndPreview);
+		test("knockbackAndDrops", this::testKnockbackAndDrops);
+		test("pov", this::testPov);
+		test("skinFromFile", this::testSkinFromFile);
+		test("settingsFile", this::testSettingsFile);
+		test("gui", this::testGui);
 	}
 
 	private void testRecordingAndPlayback()
 	{
-		command("mocap settings recording start_instantly true");
 		command("mocap recording start");
 		ctx.getInput().holdKeyFor(options -> options.keyUp, 20);
 		ctx.getInput().pressKey(options -> options.keyAttack);
@@ -384,57 +371,5 @@ public class MocapClientTest implements FabricClientGameTest
 			if (action instanceof Movement movement) { pos = movement.getNewPosition(data.startPos, pos); }
 		}
 		return pos;
-	}
-
-	private static FakePlayer actor(MinecraftServer server)
-	{
-		return (FakePlayer)player(server).level().players().stream().filter((p) -> p instanceof FakePlayer).findFirst().orElseThrow();
-	}
-
-	private void command(String command)
-	{
-		run((server) -> server.getCommands().performPrefixedCommand(player(server).createCommandSourceStack()
-				.withPermission(net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS), command));
-		ctx.waitTick();
-	}
-
-	private List<FakePlayer> fakePlayers()
-	{
-		return server((server) -> player(server).level().players().stream()
-				.filter((p) -> p instanceof FakePlayer).map((p) -> (FakePlayer)p).toList());
-	}
-
-	private static ServerPlayer player(MinecraftServer server)
-	{
-		return server.getPlayerList().getPlayers().get(0);
-	}
-
-	private interface ServerFunction<T> { T apply(MinecraftServer server); }
-	private interface ServerAction { void accept(MinecraftServer server) throws IOException; }
-
-	private <T> T server(ServerFunction<T> function, int ticksAfter)
-	{
-		T value = server(function);
-		ctx.waitTicks(ticksAfter);
-		return value;
-	}
-
-	private <T> T server(ServerFunction<T> function)
-	{
-		return world.getServer().computeOnServer(function::apply);
-	}
-
-	private void run(ServerAction action)
-	{
-		world.getServer().runOnServer((server) ->
-		{
-			try { action.accept(server); }
-			catch (IOException e) { throw new RuntimeException(e); }
-		});
-	}
-
-	private static void check(boolean condition, String message)
-	{
-		if (!condition) { throw new AssertionError(message + " (active playbacks: " + PlaybackManager.playbacks.size() + ")"); }
 	}
 }

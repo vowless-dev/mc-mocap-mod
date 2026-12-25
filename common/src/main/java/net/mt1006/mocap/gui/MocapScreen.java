@@ -378,6 +378,8 @@ public class MocapScreen extends Screen
 		y += ROW + GAP;
 		selectionButtons.add(addButton("playing.watch", x, y, half, this::watchNextActor));
 		addButton("playing.stop_watching", x2, y, half, () -> command("playback pov stop"));
+		y += ROW;
+		selectionButtons.add(addButton("playing.teleport_to", x, y, w, () -> onSelected(selectedPlayback, (id) -> command("playback teleport_to %s", id))));
 	}
 
 	private void watchNextActor()

@@ -10,7 +10,15 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.KineticWeapon;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
@@ -30,6 +38,7 @@ import net.mt1006.mocap.mocap.files.RecordingData;
 import net.mt1006.mocap.mocap.playing.PlaybackDataManager;
 import net.mt1006.mocap.mocap.settings.Settings;
 import net.mt1006.mocap.network.MocapPacketS2C;
+import net.mt1006.mocap.utils.EntityData;
 import net.mt1006.mocap.utils.FakePlayer;
 import net.mt1006.mocap.utils.ProfileUtils;
 import net.mt1006.mocap.utils.Utils;
@@ -42,7 +51,9 @@ public class RecordingPlayback extends Playback
 {
 	private final RecordingData recording;
 	private final ActionContext ctx;
+	private static final byte FLAG_USING_ITEM = 0b01, FLAG_USING_OFF_HAND = 0b10;
 	private int pos = 0;
+	private int itemUseTicks = 0;
 
 	private RecordingPlayback(boolean isRoot, @Nullable ServerPlayer owner, MocapPlaybackConfig config,
 							  MocapModifiers modifiers, RecordingData recording, ActionContext ctx)
@@ -60,7 +71,7 @@ public class RecordingPlayback extends Playback
 
 		ProfileUtils.Profile oldProfile = getGameProfile(info, config, modifiers.getPlayerName(),
 				recording.assignedProfile, modifiers.getPlayerSkin().getSource() == MocapPlayerSkin.Source.DEFAULT);
-		String fakePlayerName = modifiers.getHideNametag() ? "" : oldProfile.name;
+		String fakePlayerName = modifiers.getHideNametag() || Settings.HIDE_NAMETAGS.val ? "" : oldProfile.name;
 		GameProfile newProfile = createNewProfile(info, dataManager, fakePlayerName, oldProfile.skin, modifiers.getPlayerSkin());
 
 		ServerLevel level = getLevel(info, recording, config.getDimensionSource());
@@ -128,9 +139,10 @@ public class RecordingPlayback extends Playback
 			}
 		}
 
-		ActionContext ctx = new ActionContext(recording, info.getSourcePlayer(), packetTargets, entity, config, modifiers, ghost, transformer);
+		ActionContext ctx = new ActionContext(recording, info.getSourcePlayer(), packetTargets, entity, config, modifiers, ghost, transformer, dataManager.sharedEntities);
 		RecordingPlayback playback = new RecordingPlayback(isRoot, info.getSourcePlayer(), config, modifiers, recording, ctx);
 
+		applyHealth(entity);
 		if (entity instanceof FakePlayer) { ((FakePlayer)entity).playback = playback; }
 		else if (ghost != null) { ghost.playback = playback; }
 
@@ -232,11 +244,48 @@ public class RecordingPlayback extends Playback
 			// killed actor shouldn't follow its path during death animation
 			if (!(ctx.getMainEntity() instanceof FakePlayer fakePlayer && fakePlayer.isDying()))
 			{
+				Vec3 previousPos = ctx.getMainEntity().position();
 				tickActions();
 				ctx.enforcePositions();
+				tickUsedItem(previousPos);
 			}
 			ctx.tickKnockback();
 		}
+	}
+
+	private static void applyHealth(Entity entity)
+	{
+		double health = Settings.ACTOR_HEALTH.val;
+		if (health <= 0.0 || !(entity instanceof LivingEntity livingEntity)) { return; }
+
+		AttributeInstance maxHealth = livingEntity.getAttribute(Attributes.MAX_HEALTH);
+		if (maxHealth != null) { maxHealth.setBaseValue(health); }
+		livingEntity.setHealth(livingEntity.getMaxHealth());
+	}
+
+	/** Weapons that deal damage while being held (spears), depending on speed of their user. */
+	private void tickUsedItem(Vec3 previousPos)
+	{
+		if (!(ctx.getMainEntity() instanceof FakePlayer player)) { return; }
+		player.setKnownMovement(player.position().subtract(previousPos));
+
+		byte flags = EntityData.LIVING_ENTITY_FLAGS.valOrDef(player, (byte)0);
+		if ((flags & FLAG_USING_ITEM) == 0)
+		{
+			itemUseTicks = 0;
+			return;
+		}
+
+		itemUseTicks++;
+		if (config.getHitRange() <= 0.0) { return; }
+
+		boolean offHand = (flags & FLAG_USING_OFF_HAND) != 0;
+		ItemStack itemStack = player.getItemInHand(offHand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
+		KineticWeapon weapon = itemStack.get(DataComponents.KINETIC_WEAPON);
+		if (weapon == null) { return; }
+
+		weapon.damageEntities(itemStack, itemStack.getUseDuration(player) - itemUseTicks, player,
+				offHand ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND);
 	}
 
 	@Override public void preview()

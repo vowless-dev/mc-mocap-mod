@@ -30,7 +30,7 @@ import net.mt1006.mocap.api.v1.extension.actions.MocapStateAction;
 import net.mt1006.mocap.api.v1.extension.actions.MocapTickAction;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
 import net.mt1006.mocap.mocap.actions.ActionType;
-import net.mt1006.mocap.mocap.actions.BlockStateData;
+import net.mt1006.mocap.mocap.actions.Explosion;
 import net.mt1006.mocap.mocap.playing.playable.RecordingFile;
 import net.mt1006.mocap.mocap.playing.playback.ActionContext;
 import net.mt1006.mocap.mocap.playing.playback.PreExecuteContext;
@@ -75,6 +75,8 @@ public class RecordingData implements MocapRecordingData
 	public final List<MocapAction> actions = new ArrayList<>();
 	public final List<MocapBlockAction> blockActions = new ArrayList<>();
 	public long tickCount = 0;
+	private @Nullable Boolean hasExplosions = null;
+	private final Set<Class<?>> loggedErrors = new HashSet<>();
 
 	public static RecordingData forWriting()
 	{
@@ -304,7 +306,7 @@ public class RecordingData implements MocapRecordingData
 		try
 		{
 			MocapAction nextAction = actions.get(pos);
-			if (!config.getBlockActionsPlayback() && nextAction instanceof BlockStateData) { return MocapAction.Result.OK; }
+			if (!config.getBlockActionsPlayback() && nextAction instanceof MocapBlockAction) { return MocapAction.Result.OK; }
 			if (initialAction)
 			{
 				if (nextAction instanceof MocapTickAction tickAction && tickAction.endsTick()) { return MocapAction.Result.NEXT_TICK; }
@@ -315,8 +317,9 @@ public class RecordingData implements MocapRecordingData
 		}
 		catch (Exception e)
 		{
-			Utils.exception(e, "Exception occurred while executing action!");
-			return MocapAction.Result.ERROR;
+			// it's better to skip a single action than to stop the entire playback
+			if (loggedErrors.add(actions.get(pos).getClass())) { Utils.exception(e, "Exception occurred while executing action, skipping it!"); }
+			return MocapAction.Result.IGNORED;
 		}
 	}
 
@@ -326,6 +329,13 @@ public class RecordingData implements MocapRecordingData
 		{
 			setSkinParts(entity);
 		}
+	}
+
+	/** Explosions are only recorded since subversion 4 and only if it's enabled in settings. */
+	public boolean hasExplosions()
+	{
+		if (hasExplosions == null) { hasExplosions = actions.stream().anyMatch((a) -> a instanceof Explosion); }
+		return hasExplosions;
 	}
 
 	public static void setSkinParts(Entity entity)
