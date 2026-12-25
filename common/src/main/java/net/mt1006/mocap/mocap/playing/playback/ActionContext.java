@@ -1,5 +1,6 @@
 package net.mt1006.mocap.mocap.playing.playback;
 
+import net.mt1006.mocap.mocap.playing.HiddenEntities;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
@@ -56,6 +57,7 @@ public class ActionContext implements MocapActionContext
 	private Entity entity;
 	private Vec3 position;
 	private int repeatCounter = 0;
+	public boolean skipNextHit = false;
 	public final VoicePlayer voicePlayer = new VoicePlayer();
 
 	public ActionContext(MocapRecordingData recordingData, ServerPlayer owner, PlayerList packetTargets, Entity entity,
@@ -252,6 +254,7 @@ public class ActionContext implements MocapActionContext
 
 	public void removeAdditionalEntities()
 	{
+		HiddenEntities.showAll(this);
 		entityDataMap.values().forEach((data) -> removeEntity(data.entity, level));
 		entityDataMap.clear();
 	}

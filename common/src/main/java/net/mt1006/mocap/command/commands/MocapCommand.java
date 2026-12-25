@@ -1,5 +1,7 @@
 package net.mt1006.mocap.command.commands;
 
+import net.mt1006.mocap.mocap.settings.Settings;
+import java.util.function.Predicate;
 import java.util.List;
 import net.mt1006.mocap.mocap.recording.RecordingManager;
 import net.mt1006.mocap.mocap.recording.RecordingContext;
@@ -18,10 +20,22 @@ import net.mt1006.mocap.command.CommandUtils;
 
 public class MocapCommand
 {
+	private static final Predicate<CommandSourceStack> OPERATOR = MocapMod.loaderInterface.requirePermission("command", 2);
+
+	public static boolean isOperator(CommandSourceStack source)
+	{
+		return OPERATOR.test(source);
+	}
+
+	public static boolean isAllowed(CommandSourceStack source)
+	{
+		return OPERATOR.test(source) || (Settings.ALLOW_EVERYONE.val && source.getPlayer() != null);
+	}
+
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext buildContext)
 	{
 		LiteralArgumentBuilder<CommandSourceStack> commandBuilder = Commands.literal("mocap")
-				.requires(MocapMod.loaderInterface.requirePermission("command", 2));
+				.requires(MocapCommand::isAllowed);
 
 		commandBuilder.then(RecordingCommand.getArgumentBuilder());
 		commandBuilder.then(PlaybackCommand.getArgumentBuilder(buildContext));

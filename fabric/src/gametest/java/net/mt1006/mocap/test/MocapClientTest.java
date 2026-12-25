@@ -355,6 +355,14 @@ public class MocapClientTest extends MocapTestBase
 		clickAt(0.2, 150);
 		ctx.waitTicks(5);
 		ctx.takeScreenshot("gui_scenes");
+		dragAt(0.2, 0.3, 150);
+		ctx.waitTicks(10);
+		double delay = sceneDelay();
+		check(delay > 1.6 && delay < 20.0, "dragging element on the timeline should change its delay, got " + delay);
+		ctx.takeScreenshot("gui_scenes_dragged");
+		ctx.clickScreenButton("mocap.gui.element.apply");
+		ctx.waitTicks(10);
+		check(sceneDelay() == delay, "apply button shouldn't undo the change, got " + sceneDelay());
 		command("mocap scenes modify .crowd 002-walk time speed 2.0");
 		ctx.clickScreenButton("mocap.gui.element.remove");
 		ctx.waitTicks(10);
@@ -376,7 +384,28 @@ public class MocapClientTest extends MocapTestBase
 	{
 		double[] pos = ctx.computeOnClient((minecraft) -> new double[] {x * minecraft.getWindow().getWidth(), y * minecraft.getWindow().getGuiScale()});
 		ctx.getInput().setCursorPos(pos[0], pos[1]);
-		ctx.getInput().pressMouse(1);
+		ctx.getInput().pressMouse(0);
+	}
+
+	private double sceneDelay()
+	{
+		return server((server) ->
+		{
+			SceneData data = new SceneData();
+			data.load(CommandOutput.LOGS, SceneFile.get(CommandOutput.LOGS, "crowd"));
+			return data.elements.get(1).getModifiers().getTimeModifiers().getWaitOnStart().seconds;
+		});
+	}
+
+	private void dragAt(double x1, double x2, double y)
+	{
+		int[] size = ctx.computeOnClient((minecraft) -> new int[] {minecraft.getWindow().getWidth(), (int)minecraft.getWindow().getGuiScale()});
+		ctx.getInput().setCursorPos(x1 * size[0], y * size[1]);
+		ctx.getInput().holdMouse(0);
+		ctx.waitTick();
+		ctx.getInput().setCursorPos(x2 * size[0], y * size[1]);
+		ctx.waitTick();
+		ctx.getInput().releaseMouse(0);
 	}
 
 	private long length(String name)
