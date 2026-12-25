@@ -3,7 +3,6 @@ package net.mt1006.mocap.utils;
 import com.google.common.collect.Iterables;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.GameProfileRepository;
-import com.mojang.authlib.HttpAuthenticationService;
 import com.mojang.authlib.exceptions.MinecraftClientException;
 import com.mojang.authlib.exceptions.MinecraftClientHttpException;
 import com.mojang.authlib.minecraft.MinecraftSessionService;
@@ -14,17 +13,23 @@ import com.mojang.authlib.yggdrasil.response.MinecraftProfilePropertiesResponse;
 import com.mojang.util.UndashedUuid;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.StringUtil;
+import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.api.v1.controller.config.MocapPlayerNameHandling;
 import net.mt1006.mocap.mocap.settings.Settings;
 import org.jetbrains.annotations.Nullable;
 
+import java.net.MalformedURLException;
 import java.net.Proxy;
+import java.net.URI;
+import java.net.URL;
+import java.util.Collection;
 import java.util.Locale;
 import java.util.UUID;
 
 public class ProfileUtils
 {
-	private static final MinecraftClient client = new MinecraftClient(null, Proxy.NO_PROXY);
+	private static final MinecraftClient client = MinecraftClient.unauthenticated(Proxy.NO_PROXY);
+	private static final ProfileDiskCache diskCache = new ProfileDiskCache();
 	private static final Cache<String, Profile> cache = new Cache<>("profiles - case sensitive", 4096);
 	private static final Cache<String, Profile> cacheInsensitive = new Cache<>("profiles - case insensitive", 4096);
 
@@ -36,11 +41,18 @@ public class ProfileUtils
 		if (cachedProfile != null) { return cachedProfile; }
 		if (!StringUtil.isValidPlayerName(name)) { return cacheAndReturn(Profile.withoutSkin(name)); }
 
+		ProfileDiskCache.Entry savedProfile = diskCache.get(name, false);
+		if (savedProfile != null && (mode != MocapPlayerNameHandling.MATCH_EXACT_NAME || name.equals(savedProfile.name())))
+		{
+			Profile profile = cacheAndReturn(Profile.withSkin(savedProfile.name(), savedProfile.toProperty()));
+			if (!withSkin) { profile = profile.withoutSkin(); }
+			return mode == MocapPlayerNameHandling.IGNORE_CASING ? profile.withName(name) : profile;
+		}
+
 		NameAndIdResult nameAndId = fetchNameAndId(server.getProfileRepository(), name);
 		if (nameAndId.val == null)
 		{
-			Profile	profile	= nameAndId.rateLimited ? Profile.rateLimited(name) : Profile.withoutSkin(name);
-			return cacheAndReturn(profile);
+			return nameAndId.rateLimited ? getOutdated(name) : cacheAndReturn(Profile.withoutSkin(name));
 		}
 
 		if (mode == MocapPlayerNameHandling.MATCH_EXACT_NAME && !name.equals(nameAndId.val.getName()))
@@ -55,7 +67,38 @@ public class ProfileUtils
 		Profile newProfile = cacheAndReturn(withSkin
 				? fetchFullProfile(server.getSessionService(), nameAndId.val)
 				: Profile.fromPartialFetch(nameAndId.val));
+		if (newProfile.rateLimited) { newProfile = getOutdated(newProfile.name); }
+		else if (newProfile.skin != null) { diskCache.put(newProfile.name, newProfile.skin); }
 		return mode == MocapPlayerNameHandling.IGNORE_CASING ? newProfile.withName(name) : newProfile;
+	}
+
+	private static Profile getOutdated(String name)
+	{
+		ProfileDiskCache.Entry savedProfile = diskCache.get(name, true);
+		return savedProfile != null ? Profile.withSkin(name, savedProfile.toProperty()) : Profile.rateLimited(name);
+	}
+
+	/** Returns true if getting this profile requires downloading it, which blocks the thread. */
+	public static boolean requiresDownload(String name)
+	{
+		return StringUtil.isValidPlayerName(name) && getFromCache(MocapPlayerNameHandling.IGNORE_CASING, name, true) == null
+				&& diskCache.get(name, false) == null;
+	}
+
+	/** Downloads profiles without blocking the server and then executes the task on the server thread. */
+	public static void preload(MinecraftServer server, Collection<String> names, Runnable then)
+	{
+		Thread thread = new Thread(() ->
+		{
+			for (String name : names)
+			{
+				try { getProfile(server, MocapPlayerNameHandling.IGNORE_CASING, name, true); }
+				catch (Exception e) { MocapMod.LOGGER.warn("Failed to load profile \"{}\": {}", name, e.toString()); }
+			}
+			server.execute(then);
+		}, "Mocap profile loader");
+		thread.setDaemon(true);
+		thread.start();
 	}
 
 	public static GameProfile createGameProfile(String name, @Nullable Property skin, @Nullable Property customSkin)
@@ -70,6 +113,13 @@ public class ProfileUtils
 	{
 		cache.clear();
 		cacheInsensitive.clear();
+		diskCache.clear();
+	}
+
+	private static URL constantURL(String url)
+	{
+		try { return URI.create(url).toURL(); }
+		catch (MalformedURLException e) { throw new IllegalArgumentException("Invalid URL: " + url, e); }
 	}
 
 	private static NameAndIdResult fetchNameAndId(GameProfileRepository profileRepository, String playerName)
@@ -82,7 +132,7 @@ public class ProfileUtils
 		try
 		{
 			return new NameAndIdResult(client.get(
-					HttpAuthenticationService.constantURL("https://api.mojang.com/users/profiles/minecraft/" + playerName.toLowerCase(Locale.ROOT)),
+					constantURL("https://api.mojang.com/users/profiles/minecraft/" + playerName.toLowerCase(Locale.ROOT)),
 					GameProfile.class));
 		}
 		catch (MinecraftClientException e)
@@ -106,7 +156,7 @@ public class ProfileUtils
 		try
 		{
 			MinecraftProfilePropertiesResponse response = client.get(
-					HttpAuthenticationService.constantURL("https://sessionserver.mojang.com/session/minecraft/profile/"
+					constantURL("https://sessionserver.mojang.com/session/minecraft/profile/"
 							+ UndashedUuid.toString(nameAndId.getId()) + "?unsigned=false"),
 					MinecraftProfilePropertiesResponse.class);
 

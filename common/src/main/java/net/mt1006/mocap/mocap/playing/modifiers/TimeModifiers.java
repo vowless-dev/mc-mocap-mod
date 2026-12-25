@@ -10,20 +10,22 @@ import org.jetbrains.annotations.Nullable;
 public class TimeModifiers implements MocapTimeModifiers
 {
 	public static final TimeModifiers DEFAULT =
-			new TimeModifiers(MocapTime.ZERO, MocapTime.ZERO, MocapTime.ZERO, true, false);
+			new TimeModifiers(MocapTime.ZERO, MocapTime.ZERO, MocapTime.ZERO, true, false, 1.0);
 	private final MocapTime startDelay;
 	private final MocapTime waitOnStart;
 	private final MocapTime waitOnEnd;
 	private final boolean waitForParentEnd;
 	private final boolean loop;
+	private final double speed;
 
-	private TimeModifiers(MocapTime startDelay, MocapTime waitOnStart, MocapTime waitOnEnd, boolean waitForParentEnd, boolean loop)
+	private TimeModifiers(MocapTime startDelay, MocapTime waitOnStart, MocapTime waitOnEnd, boolean waitForParentEnd, boolean loop, double speed)
 	{
 		this.startDelay = startDelay;
 		this.waitOnStart = waitOnStart;
 		this.waitOnEnd = waitOnEnd;
 		this.waitForParentEnd = waitForParentEnd;
 		this.loop = loop;
+		this.speed = speed;
 	}
 
 	private TimeModifiers(SceneFiles.Reader reader)
@@ -33,6 +35,7 @@ public class TimeModifiers implements MocapTimeModifiers
 		this.waitOnEnd = MocapTime.fromSeconds(reader.readDouble("wait_on_end", 0.0));
 		this.waitForParentEnd = reader.readBoolean("wait_for_parent_end", true);
 		this.loop = reader.readBoolean("loop", false);
+		this.speed = reader.readDouble("speed", 1.0);
 	}
 
 	public static TimeModifiers fromObject(@Nullable SceneFiles.Reader reader)
@@ -52,7 +55,7 @@ public class TimeModifiers implements MocapTimeModifiers
 
 	@Override public MocapTimeModifiers withStartDelay(MocapTime val)
 	{
-		return new TimeModifiers(val, waitOnStart, waitOnEnd, waitForParentEnd, loop);
+		return new TimeModifiers(val, waitOnStart, waitOnEnd, waitForParentEnd, loop, speed);
 	}
 
 	@Override public MocapTime getWaitOnStart()
@@ -62,7 +65,7 @@ public class TimeModifiers implements MocapTimeModifiers
 
 	@Override public MocapTimeModifiers withWaitOnStart(MocapTime val)
 	{
-		return new TimeModifiers(startDelay, val, waitOnEnd, waitForParentEnd, loop);
+		return new TimeModifiers(startDelay, val, waitOnEnd, waitForParentEnd, loop, speed);
 	}
 
 	@Override public MocapTime getWaitOnEnd()
@@ -72,7 +75,7 @@ public class TimeModifiers implements MocapTimeModifiers
 
 	@Override public MocapTimeModifiers withWaitOnEnd(MocapTime val)
 	{
-		return new TimeModifiers(startDelay, waitOnStart, val, waitForParentEnd, loop);
+		return new TimeModifiers(startDelay, waitOnStart, val, waitForParentEnd, loop, speed);
 	}
 
 	@Override public boolean getWaitForParentEnd()
@@ -82,7 +85,7 @@ public class TimeModifiers implements MocapTimeModifiers
 
 	@Override public MocapTimeModifiers withWaitForParentEnd(boolean val)
 	{
-		return new TimeModifiers(startDelay, waitOnStart, waitOnEnd, val, loop);
+		return new TimeModifiers(startDelay, waitOnStart, waitOnEnd, val, loop, speed);
 	}
 
 	@Override public boolean getLoop()
@@ -92,7 +95,17 @@ public class TimeModifiers implements MocapTimeModifiers
 
 	@Override public MocapTimeModifiers withLoop(boolean val)
 	{
-		return new TimeModifiers(startDelay, waitOnStart, waitOnEnd, waitForParentEnd, val);
+		return new TimeModifiers(startDelay, waitOnStart, waitOnEnd, waitForParentEnd, val, speed);
+	}
+
+	@Override public double getSpeed()
+	{
+		return speed;
+	}
+
+	@Override public MocapTimeModifiers withSpeed(double val)
+	{
+		return new TimeModifiers(startDelay, waitOnStart, waitOnEnd, waitForParentEnd, loop, val);
 	}
 
 	@Override public int getWaitTicksSum()
@@ -103,7 +116,7 @@ public class TimeModifiers implements MocapTimeModifiers
 	@Override public boolean areDefault()
 	{
 		return startDelay.ticks == 0 && waitOnStart.ticks == 0
-				&& waitOnEnd.ticks == 0 && waitForParentEnd && !loop;
+				&& waitOnEnd.ticks == 0 && waitForParentEnd && !loop && speed == 1.0;
 	}
 
 	@Override public MocapTimeModifiers mergeWithParent(MocapTimeModifiers parent)
@@ -112,7 +125,8 @@ public class TimeModifiers implements MocapTimeModifiers
 				waitOnStart.add(parent.getWaitOnStart()),
 				waitOnEnd,
 				waitForParentEnd,
-				loop);
+				loop,
+				speed);
 	}
 
 	@Override public @Nullable SceneFiles.Writer save()
@@ -125,6 +139,7 @@ public class TimeModifiers implements MocapTimeModifiers
 		writer.addDouble("wait_on_end", waitOnEnd.seconds, 0.0);
 		writer.addBoolean("wait_for_parent_end", waitForParentEnd, true);
 		writer.addBoolean("loop", loop, false);
+		writer.addDouble("speed", speed, 1.0);
 
 		return writer;
 	}
@@ -136,6 +151,7 @@ public class TimeModifiers implements MocapTimeModifiers
 		out.sendSuccess("scenes.element_info.time.wait_on_end", waitOnEnd.seconds, waitOnEnd.ticks);
 		out.sendSuccess("scenes.element_info.time.wait_for_parent_end." + waitForParentEnd);
 		out.sendSuccess("scenes.element_info.time.loop." + loop);
+		out.sendSuccess("scenes.element_info.time.speed", speed);
 	}
 
 	@Override public @Nullable MocapTimeModifiers modify(FullCommandInfo info, int propertyNodePos)
@@ -156,6 +172,9 @@ public class TimeModifiers implements MocapTimeModifiers
 
 			case "loop":
 				return withLoop(info.getBool("loop"));
+
+			case "speed":
+				return withSpeed(info.getDouble("speed"));
 
 			case null, default:
 				return null;

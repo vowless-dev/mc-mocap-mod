@@ -1,5 +1,11 @@
 package net.mt1006.mocap.mocap.actions;
 
+import net.mt1006.mocap.mocap.settings.Settings;
+import net.mt1006.mocap.mocap.playing.playback.ActionContext;
+import net.minecraft.world.entity.projectile.FishingHook;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -13,8 +19,6 @@ import net.mt1006.mocap.api.v1.extension.MocapRecordingData;
 import net.mt1006.mocap.api.v1.extension.actions.MocapAction;
 import net.mt1006.mocap.api.v1.extension.actions.MocapActionContext;
 import net.mt1006.mocap.api.v1.modifiers.MocapEntityFilter;
-import net.mt1006.mocap.command.converter.AlphaConverter;
-import net.mt1006.mocap.mixin.fields.EntityIdFields;
 import net.mt1006.mocap.mocap.playing.PlaybackManager;
 import net.mt1006.mocap.utils.Utils;
 import org.jetbrains.annotations.Nullable;
@@ -25,6 +29,7 @@ public class EntityUpdate implements MocapAction
 	private final int id;
 	private final @Nullable String nbtString;
 	private final @Nullable Vec3 position;
+	private static final String SOURCE_UUID_TAG = "MocapSourceUUID";
 
 	public static EntityUpdate addEntity(int id, Entity entity, MocapRecordingConfig config)
 	{
@@ -65,49 +70,61 @@ public class EntityUpdate implements MocapAction
 		this.position = position;
 	}
 
-	//TODO: [CONVERTER] remove
 	public EntityUpdate(Reader reader)
-	{
-		this(reader, null, 0);
-	}
-
-	//TODO: [CONVERTER] remove two last args
-	public EntityUpdate(Reader reader, @Nullable AlphaConverter converter, int dummy)
 	{
 		type = UpdateType.fromId(reader.readByte());
 		id = reader.readInt();
+		nbtString = type == UpdateType.ADD ? reader.readString() : null;
+		position = type == UpdateType.ADD ? reader.readVec3() : null;
+	}
 
-		if (type == UpdateType.ADD)
-		{
-			nbtString = reader.readString();
-			position = reader.readVec3();
+	public int getId()
+	{
+		return id;
+	}
 
-			//TODO: [CONVERTER] remove
-			if (converter != null)
-			{
-				converter.posByEntity.put(id, new double[]{position.x, position.y, position.z});
-			}
-		}
-		else
-		{
-			nbtString = null;
-			position = null;
-		}
+	public boolean isHurt()
+	{
+		return type == UpdateType.HURT;
+	}
+
+	public boolean isRemoval()
+	{
+		return type == UpdateType.REMOVE || type == UpdateType.KILL;
+	}
+
+	public boolean isMount()
+	{
+		return type == UpdateType.PLAYER_MOUNT;
+	}
+
+	public boolean isDismount()
+	{
+		return type == UpdateType.PLAYER_DISMOUNT;
 	}
 
 	public static CompoundTag serializeEntityNBT(Entity entity, MocapRecordingConfig config)
 	{
 		CompoundTag nbt = new CompoundTag();
 
-		String id = ((EntityIdFields)entity).callGetEncodeId();
-		nbt.putString("id", id != null ? id : "minecraft:cow");
+		// getEncodeId() can't be used, as it returns null for entities which normally aren't saved (e.g. fishing hooks)
+		nbt.putString("id", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
 
-		entity.saveWithoutId(nbt);
+		if (config.getNbtRecordingMode() != MocapNbtRecordingMode.DISABLED) { entity.saveWithoutId(nbt); }
 		nbt.remove("UUID");
 		nbt.remove("Pos");
 		nbt.remove("Motion");
 
-		if (config.getNbtRecordingMode() == MocapNbtRecordingMode.FILTERED) { filterEntityNBT(nbt, entity); }
+				if (config.getNbtRecordingMode() == MocapNbtRecordingMode.FILTERED) { filterEntityNBT(nbt, entity); }
+
+		nbt.putString(SOURCE_UUID_TAG, entity.getStringUUID());
+
+		if (entity instanceof net.minecraft.world.entity.projectile.FireworkRocketEntity) {
+			if (((net.mt1006.mocap.mixin.fields.FireworkRocketEntityFields) entity).callIsAttachedToEntity()) {
+				nbt.putBoolean("MocapAttachedFirework", true);
+			}
+		}
+
 		return nbt;
 	}
 
@@ -187,7 +204,14 @@ public class EntityUpdate implements MocapAction
 		}
 
 		MocapActionContext.EntityData entityData = ctx.getEntityData(id);
-		if (entityData == null) { return Result.IGNORED; }
+		if (entityData == null)
+		{
+			Entity sharedEntity = ctx instanceof ActionContext actionContext ? actionContext.getSharedEntity(id) : null;
+			if (type != UpdateType.PLAYER_MOUNT || sharedEntity == null || sharedEntity.isRemoved()) { return Result.IGNORED; }
+
+			ctx.getEntity().startRiding(sharedEntity, true);
+			return Result.OK;
+		}
 		Entity entity = entityData.entity;
 
 		switch (type)
@@ -197,8 +221,7 @@ public class EntityUpdate implements MocapAction
 				return Result.OK;
 
 			case KILL:
-				//TODO: fix slime splitting into dummy slimes
-				entity.invulnerableTime = 0; // for sound effect
+				Utils.resetDamageCooldown(entity); // for sound effect
 				entity.kill(ctx.getLevel());
 				return Result.OK;
 
@@ -215,7 +238,7 @@ public class EntityUpdate implements MocapAction
 
 	private Result executeAdd(MocapActionContext ctx)
 	{
-		MocapEntityFilter filter = ctx.getModifiers().getEntityFilter();
+		MocapEntityFilter filter = ctx.getEntityFilter();
 		if (nbtString == null || position == null || ctx.hasEntity(id) || filter.isEmpty()) { return Result.IGNORED; }
 
 		CompoundTag nbt;
@@ -229,9 +252,38 @@ public class EntityUpdate implements MocapAction
 			return Result.ERROR;
 		}
 
+		String sourceUuid = nbt.getStringOr(SOURCE_UUID_TAG, "");
+		if (ctx instanceof ActionContext actionContext && !sourceUuid.isEmpty() && Settings.DEDUPLICATE_ENTITIES.val
+				&& actionContext.useSharedEntity(id, sourceUuid, position))
+		{
+			return Result.IGNORED;
+		}
+
+		java.util.UUID uuid = ctx.getEntity().getUUID();
+		int[] uuidArray = net.minecraft.core.UUIDUtil.uuidToIntArray(uuid);
+		if (nbt.contains("Owner")) {
+			nbt.putIntArray("Owner", uuidArray);
+		}
+		if (nbt.contains("owner")) {
+			nbt.putIntArray("owner", uuidArray);
+		}
+		if (nbt.contains("Thrower")) {
+			nbt.putIntArray("Thrower", uuidArray);
+		}
+
 		EntityType<?> entityType = EntityType.by(nbt).orElse(null);
 		Entity entity = entityType.create(ctx.getLevel(), EntitySpawnReason.MOB_SUMMONED);
 		if (entity == null || !filter.isAllowed(entity)) { return Result.IGNORED; }
+
+				if (nbt.getBooleanOr("MocapAttachedFirework", false) || 
+			(entity instanceof net.minecraft.world.entity.projectile.FireworkRocketEntity && ctx.getMainEntity() != null && ctx.getMainEntity() instanceof LivingEntity && ((LivingEntity)ctx.getMainEntity()).isFallFlying())) {
+			
+			// If it's a firework attached to a player, we must empty out its item data on the server.
+			// This tells the vanilla client renderer not to draw the rocket model, while keeping the particle trail!
+			if (entity instanceof net.minecraft.world.entity.projectile.FireworkRocketEntity) {
+				entity.getEntityData().set(net.mt1006.mocap.mixin.fields.FireworkRocketEntityFields.getDATA_ID_FIREWORKS_ITEM(), net.minecraft.world.item.ItemStack.EMPTY);
+			}
+		}
 
 		entity.setPos(ctx.getTransformer().transformPos(position));
 		entity.setDeltaMovement(0.0, 0.0, 0.0);
@@ -239,10 +291,13 @@ public class EntityUpdate implements MocapAction
 		entity.setInvulnerable(ctx.getConfig().getInvulnerablePlayback());
 		entity.addTag(PlaybackManager.MOCAP_ENTITY_TAG);
 		if (entity instanceof Mob) { ((Mob)entity).setNoAi(true); }
+		if (entity instanceof FishingHook hook && ctx.getMainEntity() instanceof Player) { hook.setOwner(ctx.getMainEntity()); }
+		if (entity instanceof PrimedTnt tnt) { tnt.setFuse(tnt.getFuse() + 10000); } // explosion is recorded, so it can't really explode
 		ctx.getModifiers().getTransformations().applyScaleToEntity(entity);
 
 		ctx.getLevel().addFreshEntity(entity);
 		ctx.addEntity(id, entity, position);
+		if (ctx instanceof ActionContext actionContext && !sourceUuid.isEmpty()) { actionContext.shareEntity(entity, sourceUuid, position); }
 		return Result.OK;
 	}
 

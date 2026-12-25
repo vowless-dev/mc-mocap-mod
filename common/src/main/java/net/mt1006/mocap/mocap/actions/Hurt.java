@@ -7,6 +7,7 @@ import net.mt1006.mocap.api.v1.controller.config.MocapPlaybackConfig;
 import net.mt1006.mocap.api.v1.extension.MocapRecordingData;
 import net.mt1006.mocap.api.v1.extension.actions.MocapAction;
 import net.mt1006.mocap.api.v1.extension.actions.MocapActionContext;
+import net.mt1006.mocap.utils.Utils;
 
 public class Hurt implements MocapAction
 {
@@ -26,7 +27,7 @@ public class Hurt implements MocapAction
 		entity.setInvulnerable(false);
 		if (livingEntity != null) { livingEntity.setHealth(livingEntity.getMaxHealth()); }
 
-		entity.invulnerableTime = 0;
+		Utils.resetDamageCooldown(entity);
 		entity.hurt(new DamageSource(entity.level().damageSources().fellOutOfWorld().typeHolder()), 1.0f);
 
 		if (livingEntity != null) { livingEntity.setHealth(livingEntity.getMaxHealth()); }

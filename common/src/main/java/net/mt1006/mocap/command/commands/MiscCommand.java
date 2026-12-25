@@ -5,12 +5,12 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.mt1006.mocap.api.impl.extenstion.Extensions;
 import net.mt1006.mocap.api.impl.extenstion.MocapExtensionImpl;
+import net.mt1006.mocap.api.v1.events.MocapEvents;
 import net.mt1006.mocap.api.v1.io.CommandInfo;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
 import net.mt1006.mocap.command.CommandSuggestions;
 import net.mt1006.mocap.command.CommandUtils;
 import net.mt1006.mocap.command.CommandsContext;
-import net.mt1006.mocap.command.converter.AlphaConverter;
 import net.mt1006.mocap.mocap.playing.skins.CustomServerSkinManager;
 import net.mt1006.mocap.mocap.playing.skins.MineSkinSkins;
 import net.mt1006.mocap.utils.ProfileUtils;
@@ -29,9 +29,6 @@ public class MiscCommand
 		commandBuilder.then(Commands.literal("clear_cache").executes(CommandUtils.command(MiscCommand::clearCache)));
 		commandBuilder.then(Commands.literal("refresh_suggestions").executes(CommandUtils.command(MiscCommand::refreshSuggestions)));
 		commandBuilder.then(Commands.literal("extensions").executes(CommandUtils.command(MiscCommand::extensions)));
-
-		//TODO: [CONVERTER] remove
-		commandBuilder.then(Commands.literal("convert").then(CommandUtils.withInputArgument(AlphaConverter::command, CommandSuggestions::recording, "name")));
 
 		return commandBuilder;
 	}
@@ -58,6 +55,7 @@ public class MiscCommand
 		CustomServerSkinManager.clearCache();
 		ProfileUtils.clearCache();
 		MineSkinSkins.clearCache();
+		MocapEvents.CLEAR_CACHE.invoker.onClearCache();
 
 		return out.sendSuccess("misc.clear_cache.success");
 	}
@@ -65,6 +63,7 @@ public class MiscCommand
 	private static boolean refreshSuggestions(CommandOutput out)
 	{
 		CommandSuggestions.refresh();
+		MocapEvents.REFRESH_SUGGESTIONS.invoker.onRefreshSuggestions();
 		return out.sendSuccess("misc.refresh_suggestions.success");
 	}
 

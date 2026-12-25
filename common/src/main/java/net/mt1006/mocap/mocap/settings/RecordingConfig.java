@@ -1,10 +1,12 @@
 package net.mt1006.mocap.mocap.settings;
 
 import net.mt1006.mocap.api.v1.controller.config.*;
+import net.mt1006.mocap.api.v1.modifiers.MocapEntityFilter;
 import org.jetbrains.annotations.Nullable;
 
 public class RecordingConfig implements MocapRecordingConfig
 {
+	private @Nullable MocapEntityFilter trackEntities;
 	private @Nullable Boolean preventTrackingPlayedEntities;
 	private @Nullable Double entityTrackingDistance;
 	private @Nullable MocapOnDeath onDeath;
@@ -13,9 +15,11 @@ public class RecordingConfig implements MocapRecordingConfig
 	private @Nullable MocapAssignProfile assignProfile;
 	private @Nullable Boolean chatRecording;
 	private @Nullable MocapNbtRecordingMode nbtRecordingMode;
+	private @Nullable Boolean recordVoice;
 
 	public RecordingConfig(boolean setDefault)
 	{
+		trackEntities = setDefault ? Settings.TRACK_ENTITIES.defVal : null;
 		preventTrackingPlayedEntities = setDefault ? Settings.PREVENT_TRACKING_PLAYED_ENTITIES.defVal : null;
 		entityTrackingDistance = setDefault ? Settings.ENTITY_TRACKING_DISTANCE.defVal : null;
 		onDeath = setDefault ? Settings.ON_DEATH.defVal : null;
@@ -24,10 +28,12 @@ public class RecordingConfig implements MocapRecordingConfig
 		assignProfile = setDefault ? Settings.ASSIGN_PROFILE.defVal : null;
 		chatRecording = setDefault ? Settings.CHAT_RECORDING.defVal : null;
 		nbtRecordingMode = setDefault ? Settings.NBT_RECORDING_MODE.defVal : null;
+		recordVoice = setDefault ? Settings.RECORD_VOICE.defVal : null;
 	}
 
 	private RecordingConfig(RecordingConfig toCopy)
 	{
+		trackEntities = toCopy.trackEntities;
 		preventTrackingPlayedEntities = toCopy.preventTrackingPlayedEntities;
 		entityTrackingDistance = toCopy.entityTrackingDistance;
 		onDeath = toCopy.onDeath;
@@ -36,11 +42,22 @@ public class RecordingConfig implements MocapRecordingConfig
 		assignProfile = toCopy.assignProfile;
 		chatRecording = toCopy.chatRecording;
 		nbtRecordingMode = toCopy.nbtRecordingMode;
+		recordVoice = toCopy.recordVoice;
 	}
 
 	@Override public MocapRecordingConfig copy()
 	{
 		return new RecordingConfig(this);
+	}
+
+	@Override public MocapEntityFilter getTrackEntities()
+	{
+		return trackEntities != null ? trackEntities : Settings.TRACK_ENTITIES.val;
+	}
+
+	@Override public void setTrackEntities(@Nullable MocapEntityFilter val)
+	{
+		trackEntities = val;
 	}
 
 	@Override public boolean getPreventTrackingPlayedEntities()
@@ -121,5 +138,15 @@ public class RecordingConfig implements MocapRecordingConfig
 	@Override public void setNbtRecordingMode(@Nullable MocapNbtRecordingMode val)
 	{
 		nbtRecordingMode = val;
+	}
+
+	@Override public boolean getRecordVoice()
+	{
+		return recordVoice != null ? recordVoice : Settings.RECORD_VOICE.val;
+	}
+
+	@Override public void setRecordVoice(@Nullable Boolean val)
+	{
+		recordVoice = val;
 	}
 }

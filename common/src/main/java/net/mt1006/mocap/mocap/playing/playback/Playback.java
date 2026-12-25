@@ -1,6 +1,7 @@
 package net.mt1006.mocap.mocap.playing.playback;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.mt1006.mocap.api.v1.controller.config.MocapPlaybackConfig;
 import net.mt1006.mocap.api.v1.modifiers.MocapModifiers;
 import net.mt1006.mocap.api.v1.modifiers.MocapTimeModifiers;
@@ -8,6 +9,8 @@ import net.mt1006.mocap.command.CommandsContext;
 import net.mt1006.mocap.mocap.recording.RecordingContext;
 import net.mt1006.mocap.mocap.recording.RecordingManager;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 public abstract class Playback
 {
@@ -20,6 +23,7 @@ public abstract class Playback
 	protected final MocapModifiers modifiers;
 	protected int tickCounter = 0; //TODO: StartContext?
 	protected int waitOnEnd = 0;
+	private double speedProgress = 0.0;
 
 	protected Playback(boolean isRoot, @Nullable ServerPlayer owner, MocapPlaybackConfig config, MocapModifiers modifiers)
 	{
@@ -29,11 +33,58 @@ public abstract class Playback
 		this.modifiers = modifiers;
 	}
 
-	public abstract void tick();
+	public final void tick()
+	{
+		double speed = modifiers.getTimeModifiers().getSpeed();
+		if (speed == 1.0)
+		{
+			tickOnce();
+			return;
+		}
+
+		speedProgress += speed + 1.0e-9; // prevents skipping ticks because of rounding (e.g. for 10 * 0.1)
+		while (speedProgress >= 1.0 && !stopped)
+		{
+			speedProgress -= 1.0;
+			tickOnce();
+		}
+	}
+
+	private void tickOnce()
+	{
+		if (finished) { return; }
+
+		if (shouldExecuteTick())
+		{
+			if (waitOnEnd != 0)
+			{
+				if (waitOnEnd == 1) { finished = true; }
+				waitOnEnd--;
+			}
+			else
+			{
+				executeTick();
+			}
+			tickCounter++;
+		}
+
+		if (finished && modifiers.getTimeModifiers().getLoop()) { loop(); }
+		else if (shouldSelfStop()) { stop(); }
+	}
+
+	protected abstract void executeTick();
+
+	/** Puts all actors on their start positions, without playing anything. */
+	public abstract void preview();
+
+	/** Adds main entities of all played recordings to the list. */
+	public abstract void collectActors(List<Entity> actors);
 
 	public abstract void stop();
 
 	protected abstract void loop();
+
+	protected abstract boolean shouldSelfStop();
 
 	protected boolean isActive()
 	{
@@ -53,14 +104,9 @@ public abstract class Playback
 
 		for (RecordingContext ctx : RecordingManager.bySourcePlayer(owner))
 		{
-			if (ctx.state == RecordingContext.State.RECORDING) { return true; }
+			if (ctx.getState() == RecordingContext.State.RECORDING) { return true; }
 		}
 		return false;
-	}
-
-	protected boolean shouldSelfStop()
-	{
-		return (isRoot || !modifiers.getTimeModifiers().getWaitForParentEnd()) && finished;
 	}
 
 	protected void finishOrWaitOnEnd()
