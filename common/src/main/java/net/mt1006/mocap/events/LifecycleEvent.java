@@ -11,6 +11,7 @@ import net.mt1006.mocap.mocap.playing.PovManager;
 import net.mt1006.mocap.mocap.playing.skins.CustomClientSkinManager;
 import net.mt1006.mocap.mocap.recording.RecordingManager;
 import net.mt1006.mocap.mocap.settings.Settings;
+import net.mt1006.mocap.voice.VoiceRecorder;
 
 public class LifecycleEvent
 {
@@ -29,6 +30,7 @@ public class LifecycleEvent
 		Settings.unload();
 		Files.deinit();
 		RecordingManager.onServerStop();
+		VoiceRecorder.deactivateAll();
 		MocapMod.server = null;
 	}
 

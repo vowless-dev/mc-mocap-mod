@@ -4,6 +4,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.mt1006.mocap.api.v1.controller.MocapPlaybackRoot;
 import net.mt1006.mocap.api.v1.controller.config.MocapPlaybackConfig;
+import net.mt1006.mocap.voice.VoicePlayer;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -103,8 +104,12 @@ public class PlaybackRoot implements MocapPlaybackRoot
 	}
 
 	public void fastForwardTo(int targetTick) {
-		for (int i = 0; i < targetTick; i++) {
-			tick();
+		VoicePlayer.skipping = true;
+		try {
+			for (int i = 0; i < targetTick; i++) {
+				tick();
+			}
 		}
+		finally { VoicePlayer.skipping = false; }
 	}
 }

@@ -26,6 +26,7 @@ public class Settings
 	static final SettingFields.EnumField<MocapAssignProfile> ASSIGN_PROFILE = RECORDING.add(fields.add("assign_profile", MocapAssignProfile.NO));
 	static final SettingFields.BooleanField CHAT_RECORDING = RECORDING.add(fields.add("chat_recording", false));
 	public static final SettingFields.BooleanField TRACK_EXPLOSIONS = RECORDING.add(fields.add("track_explosions", true));
+	public static final SettingFields.BooleanField RECORD_VOICE = RECORDING.add(fields.add("record_voice", true));
 	public static final SettingFields.BooleanField SHOW_TIMER = RECORDING.add(fields.add("show_timer", false));
 
 	public static final SettingFields.DoubleField PLAYBACK_SPEED = PLAYBACK.add(fields.add("playback_speed", 1.0));
@@ -46,6 +47,7 @@ public class Settings
 	public static final SettingFields.BooleanField DROP_ITEMS_ON_DEATH = PLAYBACK.add(fields.add("drop_items_on_death", false));
 	public static final SettingFields.DoubleField ACTOR_HEALTH = PLAYBACK.add(fields.add("actor_health", 0.0));
 	public static final SettingFields.BooleanField STEP_SOUNDS = PLAYBACK.add(fields.add("step_sounds", true));
+	public static final SettingFields.BooleanField PLAY_VOICE = PLAYBACK.add(fields.add("play_voice", true));
 	public static final SettingFields.BooleanField DEDUPLICATE_ENTITIES = PLAYBACK.add(fields.add("deduplicate_entities", false));
 	public static final SettingFields.BooleanField HIDE_NAMETAGS = PLAYBACK.add(fields.add("hide_nametags", false));
 	public static final SettingFields.BooleanField HIDE_CAPES = PLAYBACK.add(fields.add("hide_capes", false));
@@ -66,7 +68,6 @@ public class Settings
 	public static final SettingFields.EnumField<RequiredExtensions> REQUIRED_EXTENSIONS = ADVANCED.add(fields.add("required_extensions", RequiredExtensions.LET_EXTENSION_DECIDE));
 	static final SettingFields.EnumField<MocapNbtRecordingMode> NBT_RECORDING_MODE = ADVANCED.add(fields.add("nbt_recording_mode", MocapNbtRecordingMode.FILTERED));
 	public static final SettingFields.BooleanField USE_AUTHLIB_SERVICES = ADVANCED.add(fields.add("use_authlib_services", false));
-	public static final SettingFields.RangeField RANDOMIZE_KILLS_RANGE = ADVANCED.add(fields.add("randomize_kills", 3, 150));
 
 	public static void save()
 	{

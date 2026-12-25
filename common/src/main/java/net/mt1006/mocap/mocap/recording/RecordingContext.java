@@ -27,6 +27,7 @@ import net.mt1006.mocap.mocap.playing.playable.ActiveRecording;
 import net.mt1006.mocap.mocap.settings.Settings;
 import net.mt1006.mocap.utils.ProfileUtils;
 import net.mt1006.mocap.utils.Utils;
+import net.mt1006.mocap.voice.VoiceRecorder;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
@@ -50,6 +51,7 @@ public class RecordingContext implements MocapRecordingContext
 	private ResourceKey<Level> lastDimension;
 	public boolean requiresSafeDiscard = false;
 	private final int maxDurationTicks;
+	private final VoiceRecorder voiceRecorder;
 
 	public RecordingContext(RecordingId id, ServerPlayer recordedPlayer, RecordingSource source,
 							MocapRecordingConfig config, @Nullable String instantSave, int maxDurationTicks)
@@ -57,6 +59,7 @@ public class RecordingContext implements MocapRecordingContext
 		this.id = id;
 		this.maxDurationTicks = maxDurationTicks;
 		this.recordedPlayer = recordedPlayer;
+		this.voiceRecorder = new VoiceRecorder(recordedPlayer.getUUID());
 		this.source = source;
 		this.config = config;
 		this.positionTracker = new PositionTracker(recordedPlayer, false, recordedPlayer.position());
@@ -263,6 +266,7 @@ public class RecordingContext implements MocapRecordingContext
 		died = false;
 		recordedPlayer = newPlayer;
 		positionTracker.setEntity(newPlayer);
+		voiceRecorder.clear();
 		addAction(Respawn.INSTANCE);
 	}
 
@@ -355,6 +359,8 @@ public class RecordingContext implements MocapRecordingContext
 
 	public void addTickAction()
 	{
+		voiceRecorder.collect((frame) -> addAction(new Voice(frame)));
+
 		int lastElementPos = data.actions.size() - 1;
 		if (lastElementPos < 0)
 		{
@@ -382,6 +388,7 @@ public class RecordingContext implements MocapRecordingContext
 	{
 		State prevState = this.state;
 		this.state = state;
+		voiceRecorder.setActive(state == State.RECORDING);
 		MocapEvents.RECORDING_CHANGE_STATE.invoker.onRecordingChangeState(ActiveRecording.get(this), prevState);
 	}
 }

@@ -54,7 +54,8 @@ public enum ActionType
 	DIE_WITH_MESSAGE(31, Die::new),
 	LEAVE(32, Leave::new),
 	SET_SCOREBOARD_SCORE(33, (MocapAction.FromReaderOnly)SetScoreboardScore::new),
-	EXPLOSION(34, (MocapAction.FromReaderOnly)Explosion::new);
+	EXPLOSION(34, (MocapAction.FromReaderOnly)Explosion::new),
+	VOICE(35, (MocapAction.FromReaderOnly)Voice::new);
 
 	public final byte id;
 

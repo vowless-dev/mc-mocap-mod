@@ -270,6 +270,8 @@
   "mocap.settings.info.about.chat_recording": "Enables player chat messages recording",
   "mocap.settings.info.about.show_timer": "Displays duration of the current recording above the hotbar",
   "mocap.settings.info.about.track_explosions": "Records explosions (within entity tracking distance) and blocks destroyed by them",
+  "mocap.settings.info.about.record_voice": "Records voice of recorded players (requires Simple Voice Chat)",
+  "mocap.settings.info.about.play_voice": "Plays recorded voices, only when playback speed is 1 (requires Simple Voice Chat)",
 
   "mocap.settings.info.about.playback_speed": "Allows you to change speed of played recording or scene",
   "mocap.settings.info.about.can_push_entities": "Makes fake players push other entities",

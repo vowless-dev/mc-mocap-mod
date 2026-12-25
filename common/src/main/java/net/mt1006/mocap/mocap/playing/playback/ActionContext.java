@@ -25,6 +25,7 @@ import net.mt1006.mocap.mocap.settings.Settings;
 import net.mt1006.mocap.network.MocapPacketS2C;
 import net.mt1006.mocap.utils.FakePlayer;
 import net.mt1006.mocap.utils.Utils;
+import net.mt1006.mocap.voice.VoicePlayer;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
@@ -55,6 +56,7 @@ public class ActionContext implements MocapActionContext
 	private Entity entity;
 	private Vec3 position;
 	private int repeatCounter = 0;
+	public final VoicePlayer voicePlayer = new VoicePlayer();
 
 	public ActionContext(MocapRecordingData recordingData, ServerPlayer owner, PlayerList packetTargets, Entity entity,
 						 MocapPlaybackConfig config, MocapModifiers modifiers, @Nullable FakePlayer ghostPlayer, PositionTransformer transformer,
