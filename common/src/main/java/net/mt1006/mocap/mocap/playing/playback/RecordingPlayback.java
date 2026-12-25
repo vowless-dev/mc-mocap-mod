@@ -1,5 +1,6 @@
 package net.mt1006.mocap.mocap.playing.playback;
 
+import com.google.common.collect.Iterables;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import net.minecraft.core.registries.Registries;
@@ -9,6 +10,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
@@ -23,15 +27,18 @@ import net.mt1006.mocap.api.v1.modifiers.MocapModifiers;
 import net.mt1006.mocap.api.v1.modifiers.MocapPlayerSkin;
 import net.mt1006.mocap.events.PlayerConnectionEvent;
 import net.mt1006.mocap.mocap.actions.Die;
+import net.mt1006.mocap.mocap.files.Files;
 import net.mt1006.mocap.mocap.files.RecordingData;
 import net.mt1006.mocap.mocap.playing.PlaybackDataManager;
 import net.mt1006.mocap.mocap.settings.Settings;
 import net.mt1006.mocap.network.MocapPacketS2C;
-import net.mt1006.mocap.utils.EntityData;
 import net.mt1006.mocap.utils.FakePlayer;
 import net.mt1006.mocap.utils.ProfileUtils;
 import net.mt1006.mocap.utils.Utils;
 import org.jetbrains.annotations.Nullable;
+
+import java.io.File;
+import java.util.List;
 
 public class RecordingPlayback extends Playback
 {
@@ -55,7 +62,8 @@ public class RecordingPlayback extends Playback
 
 		ProfileUtils.Profile oldProfile = getGameProfile(info, config, modifiers.getPlayerName(),
 				recording.assignedProfile, modifiers.getPlayerSkin().getSource() == MocapPlayerSkin.Source.DEFAULT);
-		GameProfile newProfile = createNewProfile(info, dataManager, oldProfile.name, oldProfile.skin, modifiers.getPlayerSkin());
+		String fakePlayerName = modifiers.getHideNametag() || Settings.HIDE_NAMETAGS.val ? "" : oldProfile.name;
+		GameProfile newProfile = createNewProfile(info, dataManager, fakePlayerName, oldProfile.skin, modifiers.getPlayerSkin());
 
 		ServerLevel level = getLevel(info, recording, config.getDimensionSource());
 		PlayerList packetTargets = info.getServer().getPlayerList();
@@ -69,6 +77,8 @@ public class RecordingPlayback extends Playback
 		if (!modifiers.getPlayerAsEntity().isEnabled())
 		{
 			FakePlayer fakePlayer = new FakePlayer(level, newProfile, config.getInvulnerablePlayback());
+			fakePlayer.originalName = recording.assignedProfile.name();
+			fakePlayer.dataManager = dataManager;
 			entity = fakePlayer;
 
 			fakePlayer.gameMode.changeGameModeForPlayer(Settings.USE_CREATIVE_GAME_MODE.val ? GameType.CREATIVE : GameType.SURVIVAL);
@@ -79,7 +89,7 @@ public class RecordingPlayback extends Playback
 			level.addNewPlayer(fakePlayer);
 
 			recording.preExecute(new PreExecuteContext(recording, entity, level, config, modifiers, transformer));
-			EntityData.PLAYER_SKIN_PARTS.set(fakePlayer, (byte)0b01111111);
+			RecordingData.setSkinParts(fakePlayer);
 
 			if (!config.getCanPushEntities())
 			{
@@ -112,15 +122,18 @@ public class RecordingPlayback extends Playback
 			if (Settings.ALLOW_GHOSTS.val)
 			{
 				ghost = new FakePlayer(level, newProfile, config.getInvulnerablePlayback());
+				ghost.originalName = recording.assignedProfile.name();
+				ghost.dataManager = dataManager;
 				ghost.gameMode.changeGameModeForPlayer(Settings.USE_CREATIVE_GAME_MODE.val ? GameType.CREATIVE : GameType.SURVIVAL);
 				recording.initEntityPosition(ghost, transformer, delayedStart);
 				level.addNewPlayer(ghost);
 			}
 		}
 
-		ActionContext ctx = new ActionContext(recording, info.getSourcePlayer(), packetTargets, entity, config, modifiers, ghost, transformer);
+		ActionContext ctx = new ActionContext(recording, info.getSourcePlayer(), packetTargets, entity, config, modifiers, ghost, transformer, dataManager.sharedEntities);
 		RecordingPlayback playback = new RecordingPlayback(isRoot, info.getSourcePlayer(), config, modifiers, recording, ctx);
 
+		applyHealth(entity);
 		if (entity instanceof FakePlayer) { ((FakePlayer)entity).playback = playback; }
 		else if (ghost != null) { ghost.playback = playback; }
 
@@ -158,16 +171,29 @@ public class RecordingPlayback extends Playback
 		if (profileName == null)
 		{
 			boolean startAsRecorded = config.getStartAsRecorded();
-			if (startAsRecorded && recordedProfile.name() != null && recordedProfile.skinValue() != null && recordedProfile.skinSignature() != null)
+			if (startAsRecorded && recordedProfile.name() != null && recordedProfile.skinValue() != null)
 			{
 				return ProfileUtils.Profile.withSkin(recordedProfile.name(),
 						new Property("textures", recordedProfile.skinValue(), recordedProfile.skinSignature()));
 			}
 
-			if (startAsRecorded && recordedProfile.name() != null) { profileName = recordedProfile.name(); }
-			else if (entity instanceof ServerPlayer) { profileName = ((ServerPlayer)entity).getGameProfile().getName(); }
-			else if (!playerList.getPlayers().isEmpty()) { profileName = playerList.getPlayers().get(0).getGameProfile().getName(); }
-			else { profileName = "Player"; }
+			if (startAsRecorded && recordedProfile.name() != null) {
+				profileName = recordedProfile.name();
+			}
+			else
+			{
+				ServerPlayer sourcePlayer = null;
+				if (entity instanceof ServerPlayer) { sourcePlayer = (ServerPlayer)entity; }
+
+				if (sourcePlayer != null) {
+					profileName = sourcePlayer.getGameProfile().getName();
+					ProfileUtils.Profile fetched = ProfileUtils.getProfile(info.getServer(), MocapPlayerNameHandling.IGNORE_AND_REPLACE_CASING, profileName, true);
+					Property skinProp = fetched.skin != null ? fetched.skin : Iterables.getFirst(sourcePlayer.getGameProfile().getProperties().get("textures"), null);
+					return fetchSkin ? ProfileUtils.Profile.withSkin(profileName, skinProp) : ProfileUtils.Profile.withoutSkin(profileName);
+				}
+				else if (!playerList.getPlayers().isEmpty()) { profileName = playerList.getPlayers().get(0).getGameProfile().getName(); }
+				else { profileName = "Player"; }
+			}
 		}
 
 		return (fetchSkin || config.getPlayerNameHandling() == MocapPlayerNameHandling.IGNORE_AND_REPLACE_CASING)
@@ -182,40 +208,60 @@ public class RecordingPlayback extends Playback
 
 		Property skinProperty = playerSkin.getSkinProperty(info, oldSkinProperty);
 		Property customSkinProperty = playerSkin.getCustomSkinProperty();
+
+		if (playerSkin.getSource() == MocapPlayerSkin.Source.FROM_FILE && playerSkin.getPath() != null)
+		{
+			File skinFile = Files.getSkinFile(playerSkin.getPath());
+			if (skinFile == null || !skinFile.isFile()) { info.sendFailure("playback.start.warning.skin.file_not_found", playerSkin.getPath()); }
+		}
 		return ProfileUtils.createGameProfile(name, skinProperty, customSkinProperty);
 	}
 
-	@Override public void tick()
+	@Override public void executeTick()
 	{
-		if (finished) { return; }
+		int startDelay = modifiers.getTimeModifiers().getStartDelay().ticks;
+		int waitOnStart = modifiers.getTimeModifiers().getWaitOnStart().ticks;
 
-		if (shouldExecuteTick())
+		if (startDelay == tickCounter)
 		{
-			if (waitOnEnd != 0)
-			{
-				if (waitOnEnd == 1) { finished = true; }
-				waitOnEnd--;
-			}
-			else
-			{
-				int startDelay = modifiers.getTimeModifiers().getStartDelay().ticks;
-				int waitOnStart = modifiers.getTimeModifiers().getWaitOnStart().ticks;
+			boolean delayedStart = (modifiers.getTimeModifiers().getStartDelay().ticks != 0);
+			if (delayedStart) { recording.initEntityPosition(ctx.getEntity(), ctx.getTransformer(), false); }
 
-				if (startDelay == tickCounter)
-				{
-					boolean delayedStart = (modifiers.getTimeModifiers().getStartDelay().ticks != 0);
-					if (delayedStart) { recording.initEntityPosition(ctx.getEntity(), ctx.getTransformer(), false); }
-
-					recording.firstExecute(ctx.getEntity());
-					tickInitialActions();
-				}
-				if (startDelay + waitOnStart <= tickCounter) { tickActions(); }
-			}
-			tickCounter++;
+			recording.firstExecute(ctx.getEntity());
+			tickInitialActions();
 		}
+		if (startDelay + waitOnStart <= tickCounter)
+		{
+			// killed actor shouldn't follow its path during death animation
+			if (!(ctx.getMainEntity() instanceof FakePlayer fakePlayer && fakePlayer.isDying()))
+			{
+				tickActions();
+				ctx.enforcePositions();
+			}
+			ctx.tickKnockback();
+		}
+	}
 
-		if (finished && modifiers.getTimeModifiers().getLoop()) { loop(); }
-		else if (shouldSelfStop()) { stop(); }
+	private static void applyHealth(Entity entity)
+	{
+		double health = Settings.ACTOR_HEALTH.val;
+		if (health <= 0.0 || !(entity instanceof LivingEntity livingEntity)) { return; }
+
+		AttributeInstance maxHealth = livingEntity.getAttribute(Attributes.MAX_HEALTH);
+		if (maxHealth != null) { maxHealth.setBaseValue(health); }
+		livingEntity.setHealth(livingEntity.getMaxHealth());
+	}
+
+	@Override public void preview()
+	{
+		recording.initEntityPosition(ctx.getEntity(), ctx.getTransformer(), false);
+		recording.firstExecute(ctx.getEntity());
+		tickInitialActions();
+	}
+
+	@Override public void collectActors(List<Entity> actors)
+	{
+		if (!stopped) { actors.add(ctx.getMainEntity()); }
 	}
 
 	private void tickInitialActions()
@@ -282,6 +328,7 @@ public class RecordingPlayback extends Playback
 	{
 		if (!stopped)
 		{
+			ctx.voicePlayer.close();
 			ctx.removeMainEntity();
 			ctx.removeAdditionalEntities();
 			finished = true;
@@ -295,8 +342,15 @@ public class RecordingPlayback extends Playback
 		recording.initEntityPosition(ctx.getEntity(), ctx.getTransformer(), delayedStart);
 
 		ctx.removeAdditionalEntities();
+		ctx.resetKnockback();
+		ctx.voicePlayer.clear();
 		pos = 0;
 		tickCounter = 0;
 		finished = false;
+	}
+
+	@Override protected boolean shouldSelfStop()
+	{
+		return finished && (isRoot || !modifiers.getTimeModifiers().getWaitForParentEnd() || !ctx.getEntity().isAlive());
 	}
 }

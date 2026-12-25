@@ -6,7 +6,10 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.TntBlock;
+import net.mt1006.mocap.mocap.files.RecordingData;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -89,6 +92,13 @@ public class RightClickBlock implements MocapBlockAction
 		{
 			BlockState blockState = ctx.getLevel().getBlockState(blockPos);
 			if (blockState.getBlock() instanceof BedBlock) { continue; }
+
+			// lit TNT and its explosion are recorded, so lighting it once more would result in a second (real) explosion
+			if (blockState.getBlock() instanceof TntBlock && ctx.getRecordingData() instanceof RecordingData data && data.hasExplosions())
+			{
+				if (itemStack.is(Items.FLINT_AND_STEEL) || itemStack.is(Items.FIRE_CHARGE)) { ctx.getLevel().removeBlock(blockPos, false); }
+				continue;
+			}
 
 			InteractionResult result = blockState.useItemOn(itemStack, ctx.getLevel(), player, interactionHand, blockHitResult);
 			if (result == InteractionResult.TRY_WITH_EMPTY_HAND)

@@ -5,8 +5,7 @@ import net.mt1006.mocap.api.v1.extension.MocapExtension;
 import net.mt1006.mocap.api.v1.extension.MocapRecordingData;
 import net.mt1006.mocap.api.v1.extension.actions.MocapAction;
 import net.mt1006.mocap.api.v1.extension.actions.MocapStateAction;
-import net.mt1006.mocap.command.converter.AlphaConverter;
-import net.mt1006.mocap.command.converter.AlphaMovement;
+import net.mt1006.mocap.mocap.actions.deprecated.ForkAction;
 import net.mt1006.mocap.mocap.actions.deprecated.HeadRotation;
 import net.mt1006.mocap.mocap.actions.deprecated.MovementLegacy;
 import net.mt1006.mocap.mocap.actions.deprecated.SetEffectColor;
@@ -52,7 +51,10 @@ public enum ActionType
 	DUMMY(27, (reader) -> DummyAction.INSTANCE),
 	CLOSE_CONTAINER(28, (reader) -> CloseContainer.INSTANCE),
 	SET_EFFECT_PARTICLES(29, SetEffectParticles::new, SetEffectParticles::fromEntity),
-	SET_NON_PLAYER_ENTITY_DATA(30, SetNonPlayerEntityData::new, SetNonPlayerEntityData::fromEntity);
+	SET_NON_PLAYER_ENTITY_DATA(30, SetNonPlayerEntityData::new, SetNonPlayerEntityData::fromEntity),
+	DIE_WITH_MESSAGE(31, (MocapAction.FromReaderOnly)ForkAction.DieWithMessage::new), // deprecated
+	LEAVE_WITH_MESSAGE(32, (MocapAction.FromReaderOnly)ForkAction.LeaveWithMessage::new), // deprecated
+	SET_SCOREBOARD_SCORE(33, (MocapAction.FromReaderOnly)ForkAction.ScoreboardScore::new); // deprecated
 
 	public final byte id;
 
@@ -126,38 +128,11 @@ public enum ActionType
 		}
 	}
 
-	//TODO: [CONVERTER] remove two last args
-	public static @Nullable MocapAction readAction(MocapAction.Reader reader, MocapRecordingData data,
-												   @Nullable AlphaConverter converter, @Nullable Integer converterEntityId)
+	public static @Nullable MocapAction readAction(MocapAction.Reader reader, MocapRecordingData data)
 	{
 		Registry registry = Registry.MAIN;
 
 		byte id = reader.readByte();
-
-		//TODO: [CONVERTER] remove
-		// =========
-		if (converter != null)
-		{
-			if (id == MOVEMENT.id)
-			{
-				AlphaMovement alphaMovement = new AlphaMovement(reader);
-				double[] posArray = converter.getPosArray(converterEntityId);
-				return posArray != null ? alphaMovement.convert(data.getStartPos(), posArray) : null;
-			}
-			else if (id == CHAT_MESSAGE.id)
-			{
-				return new ChatMessage(reader.readString());
-			}
-			else if (id == ENTITY_ACTION.id)
-			{
-				return new EntityAction(reader, data, converter);
-			}
-			else if (id == ENTITY_UPDATE.id)
-			{
-				return new EntityUpdate(reader, converter, 0);
-			}
-		}
-		// =========
 
 		if (id == Registry.CUSTOM_ACTION_ID)
 		{
@@ -202,6 +177,10 @@ public enum ActionType
 			if (fromEntity == null && instance instanceof MocapStateAction)
 			{
 				throw new RuntimeException("Tried to register MocapStateAction without \"fromEntity\" constructor!");
+			}
+			else if (fromEntity != null && !(instance instanceof MocapStateAction))
+			{
+				throw new RuntimeException("Tried to add \"fromEntity\" constructor for action which isn't state action!");
 			}
 
 			if (id > 254) { throw new RuntimeException("Tried to register an Action with ID higher than 254!"); }

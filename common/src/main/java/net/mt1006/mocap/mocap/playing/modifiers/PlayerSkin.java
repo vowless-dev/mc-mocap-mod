@@ -1,10 +1,13 @@
 package net.mt1006.mocap.mocap.playing.modifiers;
 
+import com.google.common.collect.Iterables;
+import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
+import net.minecraft.server.level.ServerPlayer;
 import net.mt1006.mocap.api.v1.controller.config.MocapPlayerNameHandling;
 import net.mt1006.mocap.api.v1.io.CommandInfo;
-import net.mt1006.mocap.api.v1.io.CommandOutput;
 import net.mt1006.mocap.api.v1.modifiers.MocapPlayerSkin;
+import net.mt1006.mocap.command.io.FullCommandInfo;
 import net.mt1006.mocap.mocap.files.Files;
 import net.mt1006.mocap.mocap.files.SceneFiles;
 import net.mt1006.mocap.mocap.files.SkinList;
@@ -36,13 +39,23 @@ public class PlayerSkin implements MocapPlayerSkin
 				: DEFAULT;
 	}
 
-	public static @Nullable PlayerSkin createVerified(CommandOutput out, Source source, @Nullable String skinPath)
+	public static @Nullable PlayerSkin createVerified(FullCommandInfo info, Source source, @Nullable String skinPath)
 	{
 		if (source == Source.FROM_MINESKIN && skinPath != null && !MineSkinSkins.verifyUrl(skinPath))
 		{
-			out.sendFailure("failure.improper_mineskin_link");
+			info.sendFailure("failure.improper_mineskin_link");
 			return null;
 		}
+
+		if (source == Source.FROM_PLAYER && skinPath != null)
+		{
+			ServerPlayer resolvedPlayer = info.resolvePlayerByName(skinPath);
+			if (resolvedPlayer != null)
+			{
+				return new PlayerSkin(source, resolvedPlayer.getGameProfile().getName());
+			}
+		}
+
 		return new PlayerSkin(source, skinPath);
 	}
 
@@ -74,6 +87,15 @@ public class PlayerSkin implements MocapPlayerSkin
 		switch (source)
 		{
 			case FROM_PLAYER:
+				for (ServerPlayer p : info.getServer().getPlayerList().getPlayers()) {
+					if (p.getGameProfile().getName().equalsIgnoreCase(path)) {
+						GameProfile gp = p.getGameProfile();
+						Property skinProp = Iterables.getFirst(gp.getProperties().get("textures"), null);
+						if (skinProp != null) return skinProp;
+						break;
+					}
+				}
+
 				ProfileUtils.Profile profile = ProfileUtils.getProfile(info.getServer(),
 						MocapPlayerNameHandling.IGNORE_AND_REPLACE_CASING, path, true);
 

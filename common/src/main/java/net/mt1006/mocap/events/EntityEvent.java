@@ -1,5 +1,6 @@
 package net.mt1006.mocap.events;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -31,5 +32,12 @@ public class EntityEvent
 
 		RecordingManager.waitingForRespawn.byKey.get(oldPlayer).forEach((ctx) -> ctx.onRespawn(newPlayer));
 		RecordingManager.waitingForRespawn.byKey.removeAll(oldPlayer);
+	}
+
+	public static void onPlayerDeath(ServerPlayer player, Component deathMessage)
+	{
+		if (RecordingManager.isActive()) {
+			RecordingManager.byRecordedPlayer(player).forEach((ctx) -> ctx.recordDeath(deathMessage));
+		}
 	}
 }

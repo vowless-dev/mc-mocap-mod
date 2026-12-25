@@ -9,6 +9,9 @@ public interface MocapModLoaderInterface
 	String getLoaderName();
 	String getModVersion();
 
-	void sendPacketToClient(ServerPlayer player, MocapPacketS2C packet);
+		void sendPacketToClient(ServerPlayer player, MocapPacketS2C packet);
 	void sendPacketToServer(MocapPacketC2S packet);
+	
+	/** Creates command requirement; it has to be a predicate type known by the game or the loader, custom lambdas aren't allowed since 26.4. */
+	java.util.function.Predicate<net.minecraft.commands.CommandSourceStack> requirePermission(String permission, int defaultLevel);
 }
