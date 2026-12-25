@@ -1,11 +1,22 @@
 plugins
 {
-	id 'net.fabricmc.fabric-loom' version "${fabric_loom_version}"
+	id "net.fabricmc.fabric-loom" version "${fabric_loom_version}"
 }
 
 repositories
 {
 	maven { url = "https://maven.terraformersmc.com/releases/" }
+	maven { url = "https://oss.sonatype.org/content/repositories/snapshots" }
+	maven
+	{
+		url = "https://maven.maxhenkel.de/repository/public"
+		content { includeGroup "de.maxhenkel.voicechat" }
+	}
+	maven
+	{
+		url = "https://api.modrinth.com/maven"
+		content { includeGroup "maven.modrinth" }
+	}
 }
 
 dependencies
@@ -14,9 +25,42 @@ dependencies
 
 	implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+	compileOnly "de.maxhenkel.voicechat:voicechat-api:${voicechat_api_version}"
 }
 
 loom
 {
 	mixin.useLegacyMixinAp = false
+}
+
+// Real client tests, run with "gradlew :fabric:runClientGameTest" (uses its own run directory)
+fabricApi
+{
+	configureTests
+	{
+		createSourceSet = true
+		modId = "mocap-test"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}
+
+// voice chat is optional, set MOCAP_NO_VOICE=1 to test without it
+dependencies
+{
+	gametestCompileOnly "maven.modrinth:simple-voice-chat:fabric-${voicechat_version}"
+	if (System.getenv("MOCAP_NO_VOICE") == null) { gametestRuntimeOnly "maven.modrinth:simple-voice-chat:fabric-${voicechat_version}" }
+}
+
+// separate directories allow running multiple groups of tests at the same time
+if (System.getenv("MOCAP_TEST_DIR") != null)
+{
+	loom.runs.named("clientGameTest") { runDir = "build/run/" + System.getenv("MOCAP_TEST_DIR") }
+}
+
+// allows to run only selected tests, e.g. MOCAP_TEST="gui|pov"
+tasks.matching { it.name == "runClientGameTest" }.configureEach
+{
+	environment "MOCAP_TEST", System.getenv("MOCAP_TEST") ?: ".*"
 }

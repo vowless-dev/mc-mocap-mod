@@ -1,5 +1,7 @@
 package net.mt1006.mocap.mocap.playing;
 
+import net.mt1006.mocap.command.ChatButtons;
+import net.minecraft.network.chat.Component;
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
 import net.minecraft.server.level.ServerPlayer;
@@ -41,14 +43,15 @@ public class PlaybackManager
 		return playbackRoot;
 	}
 
-	public static boolean stop(CommandOutput out, String id, @Nullable String expectedName)
+	/** Finds playbacks to use when id isn't specified - the ones started by the player or by anyone if there are none. */
+	public static List<PlaybackRoot> findOwnOrOnly(@Nullable ServerPlayer player)
 	{
-		PlaybackRoot playback = findPlayback(out, id, expectedName);
-		if (playback == null) { return out.sendFailureWithTip("playback.stop.unable_to_find_playback"); }
-
-		playback.stop();
-		out.sendSuccess("playback.stop.success");
-		return true;
+		if (player != null)
+		{
+			Collection<PlaybackRoot> own = playbacksByOwner.get(player.getName().getString());
+			if (!own.isEmpty()) { return List.copyOf(own); }
+		}
+		return List.copyOf(playbacks);
 	}
 
 	public static @Nullable PlaybackRoot findPlayback(CommandOutput out, String id, @Nullable String expectedName)
@@ -169,13 +172,18 @@ public class PlaybackManager
 		else
 		{
 			out.sendSuccess("playback.list");
-			playbacks.forEach((p) -> out.sendSuccessLiteral("[%s] %s", p.getId(), p.getRootName()));
+			for (PlaybackRoot playback : playbacks)
+			{
+				out.sendSuccessComponent(Component.literal(String.format("[%s] %s ", playback.getId(), playback.getRootName()))
+						.append(ChatButtons.run("playback.list.stop", "/mocap playback stop " + playback.getId())));
+			}
 		}
 		return true;
 	}
 
 	public static void onTick()
 	{
+		PovManager.onTick();
 		if (playbacks.isEmpty())
 		{
 			tickCounter++;
@@ -197,7 +205,7 @@ public class PlaybackManager
 			for (PlaybackRoot playback : playbacks)
 			{
 				if (playback.isFinished()) { toRemove.add(playback); }
-				else { playback.tick(); }
+				else if (!playback.isPaused()) { playback.tick(); }
 			}
 
 			removePlaybacks(toRemove);

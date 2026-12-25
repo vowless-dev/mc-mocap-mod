@@ -2,6 +2,7 @@ package net.mt1006.mocap.mocap.playing.playable;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
+import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.api.v1.controller.MocapPlaybackRoot;
 import net.mt1006.mocap.api.v1.controller.config.MocapPlaybackConfig;
 import net.mt1006.mocap.api.v1.controller.playable.MocapRecordingFile;
@@ -74,7 +75,7 @@ public class RecordingFile extends PlayableFile<MocapRecordingFile> implements M
 		public static @Nullable Info load(CommandOutput out, @Nullable RecordingFile file)
 		{
 			RecordingData recording = new RecordingData();
-			if (!recording.load(out, file) && recording.version <= RecordingFiles.VERSION)
+			if (!recording.load(out, file) && recording.version <= MocapMod.RECORDING_FORMAT_MAX_READABLE_VERSION)
 			{
 				out.sendFailure("recordings.info.failed");
 				return null;

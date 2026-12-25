@@ -10,16 +10,17 @@ import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.api.v1.controller.playable.MocapSceneElement;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
 import net.mt1006.mocap.api.v1.modifiers.MocapModifiers;
+import net.mt1006.mocap.api.v1.modifiers.MocapPlayerSkin;
 import net.mt1006.mocap.command.CommandSuggestions;
 import net.mt1006.mocap.command.CommandUtils;
 import net.mt1006.mocap.command.io.FullCommandInfo;
+import net.mt1006.mocap.mocap.playing.modifiers.PlayerSkin;
+import net.mt1006.mocap.mocap.playing.playable.RecordingFile;
 import net.mt1006.mocap.mocap.playing.playable.SceneFile;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Locale;
+import java.io.File;
+import java.util.*;
 
 public class SceneFiles
 {
@@ -44,7 +45,9 @@ public class SceneFiles
 	public static boolean addElement(CommandOutput out, String name, MocapSceneElement element)
 	{
 		SceneFile file = SceneFile.get(out, name);
-		return file != null && file.add(out, element);
+		if (file == null) { return false; }
+		if (!file.exists() && !add(out, name)) { return false; }
+		return file.add(out, element);
 	}
 
 	public static boolean removeElement(CommandOutput out, String name, String posStr)
@@ -73,6 +76,26 @@ public class SceneFiles
 		if (newElement == null) { return info.sendFailure("scenes.modify.error"); }
 
 		sceneData.elements.set(pos - 1, newElement);
+		return sceneData.save(info, file, name, "scenes.modify.success", "scenes.modify.error");
+	}
+
+	public static boolean modifyAll(FullCommandInfo info, String name)
+	{
+		SceneFile file = SceneFile.get(info, name);
+		SceneData sceneData = loadSceneData(info, file);
+		if (sceneData == null) { return false; }
+
+		boolean anyChanged = false;
+		for (int i = 0; i < sceneData.elements.size(); i++) {
+			MocapSceneElement newElement = modifySubscene(info, sceneData.elements.get(i));
+			if (newElement != null) {
+				sceneData.elements.set(i, newElement);
+				anyChanged = true;
+			}
+		}
+
+		if (!anyChanged) { return info.sendFailure("scenes.modify.error"); }
+
 		return sceneData.save(info, file, name, "scenes.modify.success", "scenes.modify.error");
 	}
 

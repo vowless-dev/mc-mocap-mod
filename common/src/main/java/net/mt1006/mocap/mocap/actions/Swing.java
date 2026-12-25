@@ -110,26 +110,33 @@ public class Swing implements MocapStateAction
 	{
 		Entity closestEntity = null;
 		double closestDistSqr = rangeSqr;
+		Vec3 viewVector = endPos.subtract(startPos);
 
-		for (Entity entity : hittingEntity.level().getEntities(null, searchBoundingBox))
+		for (Entity entity : hittingEntity.level().getEntities(hittingEntity, searchBoundingBox))
 		{
-			if (entity == hittingEntity) { continue; }
+			if (!entity.isPickable() || entity.isSpectator() || entity.isPassengerOfSameVehicle(hittingEntity)) { continue; }
+
 			AABB hitBox = entity.getBoundingBox().inflate(entity.getPickRadius() + Math.max(rangeMultiplier - 1.0, 0.0));
-			Optional<Vec3> clippingPoint = hitBox.clip(startPos, endPos);
+			double distSqr;
 
 			if (hitBox.contains(startPos))
 			{
-				closestEntity = entity;
-				closestDistSqr = 0.0;
+				// hitboxes may overlap, in such case ignore entities standing behind and prefer the closest one
+				Vec3 entityVector = hitBox.getCenter().subtract(startPos);
+				if (entityVector.dot(viewVector) < 0.0) { continue; }
+				distSqr = 0.0001 * entityVector.lengthSqr();
 			}
-			else if (clippingPoint.isPresent())
+			else
 			{
-				double distToClippingPointSqr = startPos.distanceToSqr(clippingPoint.get());
-				if (distToClippingPointSqr < closestDistSqr || closestDistSqr == 0.0)
-				{
-					closestEntity = entity;
-					closestDistSqr = distToClippingPointSqr;
-				}
+				Optional<Vec3> clippingPoint = hitBox.clip(startPos, endPos);
+				if (clippingPoint.isEmpty()) { continue; }
+				distSqr = startPos.distanceToSqr(clippingPoint.get());
+			}
+
+			if (distSqr < closestDistSqr)
+			{
+				closestEntity = entity;
+				closestDistSqr = distSqr;
 			}
 		}
 		return closestEntity;

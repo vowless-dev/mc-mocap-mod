@@ -4,11 +4,14 @@ import net.minecraft.server.MinecraftServer;
 import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.api.v1.events.MocapEvents;
 import net.mt1006.mocap.command.CommandSuggestions;
+import net.mt1006.mocap.gui.GuiClientData;
 import net.mt1006.mocap.mocap.files.Files;
 import net.mt1006.mocap.mocap.playing.PlaybackManager;
+import net.mt1006.mocap.mocap.playing.PovManager;
 import net.mt1006.mocap.mocap.playing.skins.CustomClientSkinManager;
 import net.mt1006.mocap.mocap.recording.RecordingManager;
 import net.mt1006.mocap.mocap.settings.Settings;
+import net.mt1006.mocap.voice.VoiceRecorder;
 
 public class LifecycleEvent
 {
@@ -26,12 +29,13 @@ public class LifecycleEvent
 	public static void onServerStop(MinecraftServer server)
 	{
 		MocapEvents.SERVER_STOP_PRE.invoker.onServerStopPre(server);
+		PovManager.restoreAll();
 		PlaybackManager.onServerStop();
 		Settings.unload();
 		Files.deinit();
 		RecordingManager.onServerStop();
+		VoiceRecorder.deactivateAll();
 		MocapEvents.SERVER_STOP_POST.invoker.onServerStopPost(server);
-
 		MocapMod.server = null;
 	}
 
@@ -42,5 +46,6 @@ public class LifecycleEvent
 		PlayerConnectionEvent.nocolPlayers.clear();
 
 		CustomClientSkinManager.clearCache();
+		GuiClientData.clear();
 	}
 }

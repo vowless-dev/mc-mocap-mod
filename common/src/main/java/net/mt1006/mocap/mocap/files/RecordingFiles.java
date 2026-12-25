@@ -66,7 +66,7 @@ public class RecordingFiles
 
 		out.sendSuccess("recordings.info.info");
 		out.sendSuccess("file.info.name", file.getName());
-		if (!Files.printVersionInfo(out, VERSION, info.version(), info.experimental(), info.experimentalSubversion())) { return true; }
+		if (!Files.printVersionInfo(out, info.version() > VERSION ? MocapMod.RECORDING_FORMAT_MAX_READABLE_VERSION : VERSION, info.version(), info.experimental(), info.experimentalSubversion())) { return true; }
 
 		out.sendSuccess("recordings.info.length", String.format(Locale.ROOT, "%.2f", info.lengthInTicks() / 20.0), info.lengthInTicks());
 		out.sendSuccess("recordings.info.size", String.format(Locale.ROOT, "%.2f", info.sizeInBytes() / 1024.0), info.sizeInActionCount());
@@ -148,6 +148,21 @@ public class RecordingFiles
 
 		Collections.sort(recordings);
 		return recordings;
+	}
+
+	/** Returns given name with the first number that isn't used yet, characters that can't be used in a filename are removed. */
+	public static String getFreeName(String prefix)
+	{
+		StringBuilder builder = new StringBuilder();
+		for (char ch : prefix.toLowerCase(Locale.ROOT).toCharArray())
+		{
+			if (Files.isAllowedInInputName(ch) && (!builder.isEmpty() || (ch != '.' && ch != '-'))) { builder.append(ch); }
+		}
+		if (builder.isEmpty()) { builder.append("recording"); }
+
+		int number = 1;
+		while (new File(Files.recordingsDirectory, builder.toString() + number + Files.RECORDING_EXTENSION).exists()) { number++; }
+		return builder.toString() + number;
 	}
 
 	public static @Nullable String findAlternativeName(String name)

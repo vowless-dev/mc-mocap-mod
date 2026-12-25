@@ -64,7 +64,7 @@ public class MocapControllerImpl implements MocapController
 
 	@Override public @Nullable MocapActiveRecording startRecording(ServerPlayer player, MocapRecordingConfig config, boolean startInstantly)
 	{
-		return ActiveRecording.get(RecordingManager.start(player, recordingSource, config, null, startInstantly, false));
+		return ActiveRecording.get(RecordingManager.start(player, recordingSource, config, null, startInstantly, false, 0));
 	}
 
 	@Override public @Nullable String getSetting(String name)

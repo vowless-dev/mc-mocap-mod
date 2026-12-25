@@ -15,6 +15,7 @@ public class RecordingConfig implements MocapRecordingConfig
 	private @Nullable MocapAssignProfile assignProfile;
 	private @Nullable Boolean chatRecording;
 	private @Nullable MocapNbtRecordingMode nbtRecordingMode;
+	private @Nullable Boolean recordVoice;
 
 	public RecordingConfig(boolean setDefault)
 	{
@@ -27,6 +28,7 @@ public class RecordingConfig implements MocapRecordingConfig
 		assignProfile = setDefault ? Settings.ASSIGN_PROFILE.defVal : null;
 		chatRecording = setDefault ? Settings.CHAT_RECORDING.defVal : null;
 		nbtRecordingMode = setDefault ? Settings.NBT_RECORDING_MODE.defVal : null;
+		recordVoice = setDefault ? Settings.RECORD_VOICE.defVal : null;
 	}
 
 	private RecordingConfig(RecordingConfig toCopy)
@@ -40,6 +42,7 @@ public class RecordingConfig implements MocapRecordingConfig
 		assignProfile = toCopy.assignProfile;
 		chatRecording = toCopy.chatRecording;
 		nbtRecordingMode = toCopy.nbtRecordingMode;
+		recordVoice = toCopy.recordVoice;
 	}
 
 	@Override public MocapRecordingConfig copy()
@@ -135,5 +138,15 @@ public class RecordingConfig implements MocapRecordingConfig
 	@Override public void setNbtRecordingMode(@Nullable MocapNbtRecordingMode val)
 	{
 		nbtRecordingMode = val;
+	}
+
+	@Override public boolean getRecordVoice()
+	{
+		return recordVoice != null ? recordVoice : Settings.RECORD_VOICE.val;
+	}
+
+	@Override public void setRecordVoice(@Nullable Boolean val)
+	{
+		recordVoice = val;
 	}
 }

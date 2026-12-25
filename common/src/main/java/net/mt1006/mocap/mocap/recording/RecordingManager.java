@@ -1,5 +1,8 @@
 package net.mt1006.mocap.mocap.recording;
 
+import net.mt1006.mocap.utils.Utils;
+import net.mt1006.mocap.command.ChatButtons;
+import net.minecraft.network.chat.Component;
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,7 +16,10 @@ import net.mt1006.mocap.api.v1.io.CommandOutput;
 import net.mt1006.mocap.command.CommandSuggestions;
 import net.mt1006.mocap.command.CommandsContext;
 import net.mt1006.mocap.mocap.files.RecordingFiles;
+import net.mt1006.mocap.mocap.files.SceneData;
+import net.mt1006.mocap.mocap.files.SceneFiles;
 import net.mt1006.mocap.mocap.playing.PlaybackManager;
+import net.mt1006.mocap.mocap.playing.modifiers.PlaybackModifiers;
 import net.mt1006.mocap.mocap.playing.playable.ActiveRecording;
 import net.mt1006.mocap.mocap.playing.playable.RecordingFile;
 import net.mt1006.mocap.mocap.settings.Settings;
@@ -31,13 +37,13 @@ public class RecordingManager
 	public static final BiMultimap<ServerPlayer, RecordingContext> waitingForRespawn = new BiMultimap<>();
 
 	public static @Nullable RecordingContext startOrWait(CommandInfo info, ServerPlayer player, RecordingSource source,
-														 @Nullable String instantSave, boolean multiplePlayers)
+														 @Nullable String instantSave, boolean multiplePlayers, int maxDurationTicks)
 	{
 		if (!checkDoubleStart(info, player)) { return null; }
 		boolean startInstantly = Settings.START_INSTANTLY.val || multiplePlayers;
 
 		RecordingContext ctx = start(player, source,
-				MocapRecordingConfig.createFromSettings(), instantSave, startInstantly, !multiplePlayers);
+				MocapRecordingConfig.createFromSettings(), instantSave, startInstantly, !multiplePlayers, maxDurationTicks);
 		if (ctx != null && !startInstantly)
 		{
 			info.sendSuccess(player.equals(info.getSourcePlayer())
@@ -51,13 +57,46 @@ public class RecordingManager
 		return ctx;
 	}
 
+	/** Starts recording source player without waiting for an action. */
+	public static @Nullable RecordingContext startNow(CommandInfo info)
+	{
+		ServerPlayer player = info.getSourcePlayer();
+		if (player == null)
+		{
+			info.sendFailure("failure.resolve_player");
+			return null;
+		}
+		if (!checkDoubleStart(info, player)) { return null; }
+
+		RecordingContext ctx = start(player, RecordingSource.forCommand(info), MocapRecordingConfig.createFromSettings(), null, true, true, 0);
+		if (ctx == null) { info.sendFailure("recording.start.error"); }
+		return ctx;
+	}
+
+	/** Starts recording or stops the current one, intended to be used with a single key. */
+	public static boolean toggle(CommandInfo info)
+	{
+		ServerPlayer player = info.getSourcePlayer();
+		if (player == null) { return info.sendFailure("failure.resolve_player"); }
+
+		Collection<RecordingContext> playerContexts = bySourcePlayer(player);
+		if (playerContexts.isEmpty()) { return startNow(info) != null; }
+
+		// stopping it once more would discard it, what shouldn't be done by accident
+		if (playerContexts.stream().allMatch((ctx) -> ctx.getState() == RecordingContext.State.WAITING_FOR_DECISION))
+		{
+			return info.sendFailure("recording.toggle.waiting_for_decision");
+		}
+		return stop(info, null);
+	}
+
 	public static @Nullable RecordingContext start(ServerPlayer player, RecordingSource source, MocapRecordingConfig config,
-												   @Nullable String instantSave, boolean startNow, boolean sendMessage)
+												   @Nullable String instantSave, boolean startNow, boolean sendMessage, int maxDurationTicks)
 	{
 		RecordingId id = new RecordingId(contexts, player, source.name);
 		if (!id.isProper()) { return null; }
 
-		RecordingContext ctx = new RecordingContext(id, player, source, config, instantSave);
+		RecordingContext ctx = new RecordingContext(id, player, source, config, instantSave, maxDurationTicks);
 		contextsBySource.put(source.name, ctx);
 		CommandSuggestions.inputSet.add(id.str);
 
@@ -168,7 +207,17 @@ public class RecordingManager
 					? "recording.stop.stopped.stop_tip"
 					: "recording.stop.stopped.discard_tip");
 		}
+		if (sourcePlayer != null) { sendStopButtons(ctx, sourcePlayer); }
 		return true;
+	}
+
+	private static void sendStopButtons(RecordingContext ctx, ServerPlayer player)
+	{
+		String name = RecordingFiles.getFreeName(ctx.recordedPlayer.getName().getString());
+		Utils.sendComponent(player, Component.empty()
+				.append(ChatButtons.run("recording.stop.stopped.button.save", String.format("/mocap recording save %s %s", name, ctx.id.str), name)).append(" ")
+				.append(ChatButtons.suggest("recording.stop.stopped.button.save_as", "/mocap recording save ")).append(" ")
+				.append(ChatButtons.run("recording.stop.stopped.button.discard", "/mocap recording discard " + ctx.id.str)));
 	}
 
 	public static boolean shouldSuggestQuickDiscard(RecordingContext ctx, @Nullable ServerPlayer source)
@@ -219,7 +268,7 @@ public class RecordingManager
 		return true;
 	}
 
-	public static @Nullable RecordingContext resolveSingle(CommandInfo info, String id)
+	public static @Nullable RecordingContext resolveSingle(CommandInfo info, @Nullable String id)
 	{
 		ResolvedContexts resolvedContexts = ResolvedContexts.resolve(info, id, false);
 		return (resolvedContexts != null && resolvedContexts.isSingle) ? resolvedContexts.list.iterator().next() : null;
@@ -409,6 +458,7 @@ public class RecordingManager
 		}
 
 		boolean somethingFailed = false;
+		java.util.List<String> successfullySavedNames = new ArrayList<>();
 		for (int i = 0; i < stopped.size(); i++)
 		{
 			RecordingContext ctx = stopped.get(i);
@@ -416,11 +466,21 @@ public class RecordingManager
 
 			switch (ctx.getState())
 			{
-				case SAVED -> out.sendSuccess("recording.save.multiple.saved", ctx.id.str, filenames.get(i));
+				case SAVED -> {
+					out.sendSuccess("recording.save.multiple.saved", ctx.id.str, filenames.get(i));
+					successfullySavedNames.add(filenames.get(i));
+				}
 				case WAITING_FOR_DECISION -> out.sendFailure("recording.save.multiple.failed", ctx.id.str, filenames.get(i));
 				default -> out.sendFailure("recording.save.multiple.unknown_state", ctx.id.str, filenames.get(i), ctx.getState().name());
 			}
 			if (ctx.getState() != RecordingContext.State.SAVED) { somethingFailed = true; }
+		}
+
+		if (!successfullySavedNames.isEmpty() && !somethingFailed) {
+			SceneFiles.add(out, namePrefix);
+			for (String savedName : successfullySavedNames) {
+				SceneFiles.addElement(out, namePrefix, new SceneData.Element(savedName, PlaybackModifiers.DEFAULT));
+			}
 		}
 
 		if (somethingFailed) { out.sendFailure("recording.save.multiple.error"); }

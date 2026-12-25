@@ -24,4 +24,13 @@ public class EntityNeoForgeEvent
 	{
 		if (EntityEvent.onEntityDrop(event.getEntity())) { event.setCanceled(true); }
 	}
+
+	@SubscribeEvent
+	public static void onLivingDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event)
+	{
+		if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)
+		{
+			EntityEvent.onPlayerDeath(player, player.getCombatTracker().getDeathMessage());
+		}
+	}
 }
