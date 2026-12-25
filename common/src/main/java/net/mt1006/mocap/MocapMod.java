@@ -51,12 +51,12 @@ public class MocapMod
 
 	public static String getName()
 	{
-		return String.format(Locale.ROOT, "Mocap v%s", MocapAPI.Info.version());
+		return String.format(Locale.ROOT, "Mocap Plus v%s", MocapAPI.Info.version());
 	}
 
 	public static String getFullName()
 	{
-		return String.format(Locale.ROOT, "Mocap v%s for Minecraft %s [%s]",
+		return String.format(Locale.ROOT, "Mocap Plus v%s for Minecraft %s [%s]",
 				MocapAPI.Info.version(), MocapAPI.Info.forVersion(), MocapAPI.Info.forLoader());
 	}
 }
