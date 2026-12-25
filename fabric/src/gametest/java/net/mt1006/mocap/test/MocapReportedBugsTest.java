@@ -126,7 +126,8 @@ public class MocapReportedBugsTest extends MocapTestBase
 		command("mocap recording start");
 		ctx.waitTicks(10);
 		useOnBlock(new ItemStack(Items.FLINT_AND_STEEL), tnt);
-		ctx.waitTicks(95);
+		waitFor((server) -> player(server).level().getBlockState(stone).isAir());
+		ctx.waitTicks(3);
 		save("explosion");
 		check(blockIs(stone, Blocks.AIR), "dirt should be destroyed while recording");
 
@@ -139,7 +140,8 @@ public class MocapReportedBugsTest extends MocapTestBase
 
 		// placed during playback, so only a real explosion could destroy it
 		run((server) -> player(server).level().setBlockAndUpdate(bystander, Blocks.GLASS.defaultBlockState()));
-		ctx.waitTicks(85);
+		waitFor((server) -> player(server).level().getBlockState(stone).isAir());
+		ctx.waitTicks(3);
 		check(blockIs(stone, Blocks.AIR), "dirt should be destroyed in playback");
 		check(countEntities("tnt") == 0, "tnt should disappear");
 		setAir(bystander);

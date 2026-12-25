@@ -136,6 +136,12 @@ abstract class MocapTestBase implements FabricClientGameTest
 		});
 	}
 
+	/** Server may be slower than the client, especially when multiple groups of tests are running at the same time. */
+	protected void waitFor(ServerFunction<Boolean> condition)
+	{
+		for (int i = 0; i < 400 && !server(condition); i++) { ctx.waitTick(); }
+	}
+
 	protected static void check(boolean condition, String message)
 	{
 		if (!condition) { throw new AssertionError(message + " (active playbacks: " + PlaybackManager.playbacks.size() + ")"); }
