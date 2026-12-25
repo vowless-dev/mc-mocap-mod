@@ -26,6 +26,7 @@ public class Settings
 	static final SettingFields.EnumField<MocapAssignProfile> ASSIGN_PROFILE = RECORDING.add(fields.add("assign_profile", MocapAssignProfile.NO));
 	static final SettingFields.BooleanField CHAT_RECORDING = RECORDING.add(fields.add("chat_recording", false));
 	public static final SettingFields.BooleanField TRACK_EXPLOSIONS = RECORDING.add(fields.add("track_explosions", true));
+	public static final SettingFields.BooleanField RECORD_BLOCK_DATA = RECORDING.add(fields.add("record_block_data", true));
 	public static final SettingFields.BooleanField RECORD_VOICE = RECORDING.add(fields.add("record_voice", true));
 	public static final SettingFields.BooleanField SHOW_TIMER = RECORDING.add(fields.add("show_timer", false));
 
@@ -35,6 +36,7 @@ public class Settings
 	static final SettingFields.EnumField<MocapEntitiesAfterPlayback> ENTITIES_AFTER_PLAYBACK = PLAYBACK.add(fields.add("entities_after_playback", MocapEntitiesAfterPlayback.REMOVE));
 	static final SettingFields.BooleanField BLOCK_ACTIONS_PLAYBACK = PLAYBACK.add(fields.add("block_actions_playback", true));
 	static final SettingFields.BooleanField BLOCK_INITIALIZATION = PLAYBACK.add(fields.add("block_initialization", true));
+	public static final SettingFields.BooleanField PLAY_BLOCK_DATA = PLAYBACK.add(fields.add("play_block_data", true));
 	static final SettingFields.BooleanField BLOCK_ALLOW_SCALED = PLAYBACK.add(fields.add("block_allow_scaled", false));
 	static final SettingFields.BooleanField DROP_FROM_BLOCKS = PLAYBACK.add(fields.add("drop_from_blocks", false));
 	static final SettingFields.BooleanField START_AS_RECORDED = PLAYBACK.add(fields.add("start_as_recorded", false));
@@ -47,9 +49,13 @@ public class Settings
 	public static final SettingFields.BooleanField DROP_ITEMS_ON_DEATH = PLAYBACK.add(fields.add("drop_items_on_death", false));
 	public static final SettingFields.DoubleField ACTOR_HEALTH = PLAYBACK.add(fields.add("actor_health", 0.0));
 	public static final SettingFields.BooleanField STEP_SOUNDS = PLAYBACK.add(fields.add("step_sounds", true));
+	public static final SettingFields.BooleanField PICKUP_ANIMATION = PLAYBACK.add(fields.add("pickup_animation", true));
 	public static final SettingFields.BooleanField PLAY_VOICE = PLAYBACK.add(fields.add("play_voice", true));
 	public static final SettingFields.DoubleField VOICE_DISTANCE = PLAYBACK.add(fields.add("voice_distance", 0.0));
+	public static final SettingFields.BooleanField SHOW_VOICE_ICON = PLAYBACK.add(fields.add("show_voice_icon", true));
 	public static final SettingFields.BooleanField VOICE_VIBRATIONS = PLAYBACK.add(fields.add("voice_vibrations", true));
+	public static final SettingFields.DoubleField VOICE_VIBRATIONS_THRESHOLD = PLAYBACK.add(fields.add("voice_vibrations_threshold", -50.0));
+	public static final SettingFields.DoubleField VOICE_VIBRATIONS_COOLDOWN = PLAYBACK.add(fields.add("voice_vibrations_cooldown", 1.0));
 	public static final SettingFields.BooleanField DEDUPLICATE_ENTITIES = PLAYBACK.add(fields.add("deduplicate_entities", false));
 	public static final SettingFields.BooleanField HIDE_NAMETAGS = PLAYBACK.add(fields.add("hide_nametags", false));
 	public static final SettingFields.BooleanField HIDE_CAPES = PLAYBACK.add(fields.add("hide_capes", false));

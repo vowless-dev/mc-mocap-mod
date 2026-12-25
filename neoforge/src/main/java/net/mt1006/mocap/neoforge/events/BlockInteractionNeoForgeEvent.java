@@ -17,6 +17,7 @@ public class BlockInteractionNeoForgeEvent
 	@SubscribeEvent
 	public static void onBlockBreak(BreakBlockEvent event)
 	{
+		if (event.getLevel().isClientSide()) { return; } // it's called on both sides
 		BlockInteractionEvent.onBlockBreak(event.getPlayer(), event.getPos(), event.getState());
 	}
 

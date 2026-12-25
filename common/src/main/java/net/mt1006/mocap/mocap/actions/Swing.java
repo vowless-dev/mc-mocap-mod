@@ -16,6 +16,7 @@ import net.mt1006.mocap.api.v1.extension.actions.MocapActionContext;
 import net.mt1006.mocap.api.v1.extension.actions.MocapStateAction;
 import net.mt1006.mocap.mixin.fields.LivingEntityFields;
 import net.mt1006.mocap.mixin.fields.SwingStateFields;
+import net.mt1006.mocap.mocap.playing.playback.ActionContext;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
@@ -68,6 +69,11 @@ public class Swing implements MocapStateAction
 		if (!(ctx.getEntity() instanceof LivingEntity entity)) { return Result.IGNORED; }
 
 		double hitRange = Math.min(ctx.getConfig().getHitRange(), 4.0);
+		if (ctx instanceof ActionContext actionContext && actionContext.skipNextHit)
+		{
+			actionContext.skipNextHit = false;
+			hitRange = 0.0;
+		}
 		if (hitRange > 0.0)
 		{
 			Entity entityToHit = getEntityToHit(entity, hitRange);

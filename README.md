@@ -51,7 +51,7 @@ Other useful commands:
 /mocap help
 ```
 
-Recordings from the original mod work here, and the other way around (without voice and explosions).
+Recordings from the original mod work here. Recordings made here also work in its 1.4 alphas, just without voice and explosions.
 
 # Example
 

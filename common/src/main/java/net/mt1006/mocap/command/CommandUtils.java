@@ -267,7 +267,9 @@ public class CommandUtils
 	{
 		String withoutDot = name.startsWith(".") ? name.substring(1) : name;
 		String bestName = null;
-		int bestDistance = Math.max(withoutDot.length() / 3, 1) + 1;
+		// swapping two letters counts as two changes
+		int maxDistance = withoutDot.length() < 4 ? 1 : Math.max(withoutDot.length() / 3, 2);
+		int bestDistance = maxDistance + 1;
 
 		for (String input : CommandSuggestions.inputSet)
 		{

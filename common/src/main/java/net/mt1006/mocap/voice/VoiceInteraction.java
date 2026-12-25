@@ -14,8 +14,6 @@ import java.util.WeakHashMap;
 public class VoiceInteraction
 {
 	public static final double SILENCE = -127.0;
-	private static final double THRESHOLD = -50.0; // same as default values used by Voice Chat Interaction
-	private static final long COOLDOWN = 20;
 	private static final Identifier EVENT_ID = Identifier.fromNamespaceAndPath("vcinteraction", "voice");
 	private static final Map<Entity, Long> LAST_EVENT = new WeakHashMap<>();
 
@@ -28,7 +26,7 @@ public class VoiceInteraction
 
 		long time = entity.level().getGameTime();
 		Long lastEvent = LAST_EVENT.get(entity);
-		if ((lastEvent != null && time - lastEvent < COOLDOWN) || channel.getLoudness(frame) < THRESHOLD) { return; }
+		if ((lastEvent != null && time - lastEvent < Settings.VOICE_VIBRATIONS_COOLDOWN.val * 20.0) || channel.getLoudness(frame) < Settings.VOICE_VIBRATIONS_THRESHOLD.val) { return; }
 
 		LAST_EVENT.put(entity, time);
 		entity.gameEvent(event);

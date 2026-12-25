@@ -37,9 +37,12 @@ public class RecordingContext implements MocapRecordingContext
 	private @Nullable RecordedEntityState entityState = null;
 	private final PositionTracker positionTracker;
 	private final EntityTracker entityTracker = new EntityTracker(this);
+	public final BlockDataTracker blockDataTracker = new BlockDataTracker(this);
 	public final @Nullable String instantSave;
 	private int tick = 0, diedOnTick = 0;
 	private boolean died = false;
+	private int lastHandUse = Integer.MIN_VALUE / 2;
+	private boolean isMining = false;
 	private ResourceKey<Level> lastDimension;
 	public boolean requiresSafeDiscard = false;
 	private final int maxDurationTicks;
@@ -178,9 +181,12 @@ public class RecordingContext implements MocapRecordingContext
 			return;
 		}
 
+		int actionCount = data.actions.size();
 		RecordedEntityState newEntityState = new RecordedEntityState(recordedPlayer);
 		newEntityState.saveDifference(data.actions, entityState);
+		markSwing(actionCount);
 		entityState = newEntityState;
+		blockDataTracker.onTick(recordedPlayer);
 
 		if (recordedPlayer.level().dimension() == lastDimension || config.getOnChangeDimension() == MocapOnChangeDimension.NOTHING)
 		{
@@ -206,6 +212,27 @@ public class RecordingContext implements MocapRecordingContext
 	private Component getTimerComponent()
 	{
 		return Component.literal(String.format(Locale.ROOT, "● %d:%05.2f (%d)", tick / 1200, (tick % 1200) / 20.0, tick)).withStyle(ChatFormatting.RED);
+	}
+
+	/** Swings also happen after e.g. placing a block, in such case actor shouldn't hit anything. */
+	private void markSwing(int firstAction)
+	{
+		if (!isMining && tick - lastHandUse > 2) { return; }
+		for (int i = firstAction; i < data.actions.size(); i++)
+		{
+			if (data.actions.get(i) instanceof Swing)
+			{
+				data.actions.add(i, SwingWithoutHit.INSTANCE);
+				return;
+			}
+		}
+	}
+
+	/** Called when player uses, places, drops or starts mining something. */
+	public void onHandUsed(boolean startedMining)
+	{
+		lastHandUse = tick;
+		isMining = startedMining;
 	}
 
 	private void onDimensionChange()
