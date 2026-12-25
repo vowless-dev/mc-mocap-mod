@@ -43,7 +43,7 @@ public class SimpleVoiceChatPlugin implements VoicechatPlugin
 	{
 		VoicechatServerApi api = event.getVoicechat();
 		api.registerVolumeCategory(api.volumeCategoryBuilder().setId(CATEGORY).setName("Actors")
-				.setDescription("Volume of voices played by the Motion Capture mod").build());
+				.setDescription("Volume of voices played by Mocap Plus").build());
 		VoiceChat.setBackend((entity) -> createChannel(api, entity));
 	}
 

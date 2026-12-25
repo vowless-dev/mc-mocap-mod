@@ -195,7 +195,7 @@
   "mocap.settings.info.about.prevent_saving_entities": "防止遊戲在例如離開遊戲時儲存播放的實體",
   "mocap.settings.info.about.use_creative_game_mode": "將假玩家的遊戲模式設定為創造模式 (怪物會忽略它們)",
   "mocap.settings.info.about.allow_ghosts": "允許在使用「player_as_entity」修改器時使用幽靈 (不可見、僅限伺服器端的玩家)。它們的建立是為了執行非玩家實體無法執行的動作。",
-  "mocap.settings.info.about.experimental_release_warning": "當伺服器使用 Motion Capture 模組的實驗性 (alpha 或 beta) 版本時警告玩家",
+  "mocap.settings.info.about.experimental_release_warning": "當伺服器使用 Mocap Plus 模組的實驗性 (alpha 或 beta) 版本時警告玩家",
   "mocap.settings.info.about.pretty_scene_files": "使場景 JSON 檔案看起來更美觀，但會略微增加檔案大小 (場景檔案非常小，所以這應該不是問題，除非你使用打孔卡來儲存它們)",
   
   "mocap.settings.info.current_value": "§l目前值：§r %s",
@@ -244,7 +244,7 @@
 
   "mocap.warning.custom_skin_cache_limit": "§l警告：§r 自訂外觀快取大小已達上限！",
   "mocap.warning.custom_skin_cache_limit.tip": "重新加入世界以清除它",
-  "mocap.warning.experimental": "§l警告！§r\n你正在使用 Motion Capture 模組的實驗版本！\n你需要知道：\n -它可能有很多問題\n -許多新功能尚未完成，可能會有所變動\n -它不應該用於公開的模組包\n -未來版本可能與此版本的錄製和場景不相容！\n如果你計劃執行較長的專案，或者如果你期望此模組的穩定性，",
+  "mocap.warning.experimental": "§l警告！§r\n你正在使用 Mocap Plus 模組的實驗版本！\n你需要知道：\n -它可能有很多問題\n -許多新功能尚未完成，可能會有所變動\n -它不應該用於公開的模組包\n -未來版本可能與此版本的錄製和場景不相容！\n如果你計劃執行較長的專案，或者如果你期望此模組的穩定性，",
   "mocap.warning.experimental.stable_download": "§n下載穩定版本§r！\n",
   "mocap.warning.experimental.disable_message": "§n[停用此訊息]",
 
