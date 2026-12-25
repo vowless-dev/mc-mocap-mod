@@ -1,11 +1,8 @@
 package net.mt1006.mocap.mocap.settings;
 
 import com.mojang.brigadier.arguments.ArgumentType;
-import com.mojang.brigadier.arguments.BoolArgumentType;
-import com.mojang.brigadier.arguments.DoubleArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.arguments.*;
 import com.mojang.brigadier.context.CommandContext;
-import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.commands.CommandSourceStack;
@@ -14,18 +11,19 @@ import net.mt1006.mocap.api.v1.io.CommandInfo;
 import net.mt1006.mocap.command.CommandSuggestions;
 import net.mt1006.mocap.command.io.FullCommandInfo;
 import net.mt1006.mocap.mocap.files.Files;
-import net.mt1006.mocap.mocap.playing.modifiers.EntityFilterInstance;
+import net.mt1006.mocap.mocap.playing.modifiers.EntityFilter;
 import net.mt1006.mocap.utils.Utils;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.PrintWriter;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Scanner;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 public class SettingFields
 {
@@ -46,9 +44,19 @@ public class SettingFields
 		return addField(name, new EnumField<>(name, val));
 	}
 
-	public EntityFilterField addFilterField(String name, String val, @Nullable Consumer<String> onSet)
+	public EntityFilterField add(String name, EntityFilter val)
 	{
-		return addField(name, new EntityFilterField(name, val, onSet));
+		return addField(name, new EntityFilterField(name, val));
+	}
+
+	public IntegerField add(String name, int val)
+	{
+		return addField(name, new IntegerField(name, val));
+	}
+
+	public StringField add(String name, String val)
+	{
+		return addField(name, new StringField(name, val));
 	}
 
 	private <T extends Field<?>> T addField(String name, T field)
@@ -109,24 +117,19 @@ public class SettingFields
 	public abstract static class Field<T>
 	{
 		public final String name;
-		private final @Nullable Consumer<T> onSet;
 		public final T defVal;
 		public T val;
 
-		public Field(String name, T defVal, @Nullable Consumer<T> onSet)
+		public Field(String name, T defVal)
 		{
 			this.name = name;
 			this.defVal = defVal;
 			this.val = defVal;
-			this.onSet = onSet;
-
-			if (onSet != null) { onSet.accept(val); }
 		}
 
 		public void set(T val)
 		{
 			this.val = val;
-			if (onSet != null) { onSet.accept(val); }
 		}
 
 		public void reset()
@@ -187,6 +190,17 @@ public class SettingFields
 			}
 		}
 
+		public final boolean isDefault()
+		{
+			return val.equals(defVal);
+		}
+
+		/** Returns list of all allowed values or null if there are too many of them. */
+		public @Nullable List<String> getOptions()
+		{
+			return null;
+		}
+
 		public final String valToString()
 		{
 			return valToString(val);
@@ -197,7 +211,7 @@ public class SettingFields
 			return val.toString();
 		}
 
-		public @Nullable SuggestionProvider<CommandSourceStack> getSuggestionProvider()
+		public @Nullable CommandSuggestions.Provider getSuggestionProvider()
 		{
 			return null;
 		}
@@ -211,7 +225,12 @@ public class SettingFields
 	{
 		public BooleanField(String name, Boolean val)
 		{
-			super(name, val, null);
+			super(name, val);
+		}
+
+		@Override public List<String> getOptions()
+		{
+			return List.of("true", "false");
 		}
 
 		@Override public Boolean parseFromString(String str)
@@ -234,7 +253,7 @@ public class SettingFields
 	{
 		public DoubleField(String name, Double val)
 		{
-			super(name, val, null);
+			super(name, val);
 		}
 
 		@Override public Double parseFromString(String str)
@@ -253,21 +272,27 @@ public class SettingFields
 		}
 	}
 
-	public static class StringField extends Field<String>
+	public static class EntityFilterField extends Field<EntityFilter>
 	{
-		public StringField(String name, String val, @Nullable Consumer<String> onSet)
+		public EntityFilterField(String name, EntityFilter val)
 		{
-			super(name, val, onSet);
+			super(name, val);
 		}
 
-		@Override public String parseFromString(String str)
+		@Override protected String valToString(EntityFilter val)
 		{
-			return str;
+			return val.getFilterString();
 		}
 
-		@Override public @Nullable String parseFromCommand(FullCommandInfo info)
+		@Override public EntityFilter parseFromString(String str)
 		{
-			return info.getString("new_value");
+			EntityFilter filter = EntityFilter.fromString(str);
+			return filter != null ? filter : defVal;
+		}
+
+		@Override public @Nullable EntityFilter parseFromCommand(FullCommandInfo info)
+		{
+			return EntityFilter.fromString(info.getString("new_value"));
 		}
 
 		@Override public ArgumentType<?> getArgumentType()
@@ -277,7 +302,8 @@ public class SettingFields
 
 		@Override public void printValues(CommandInfo info)
 		{
-			String valStr = val, defValStr = defVal;
+			String valStr = val.getFilterString();
+			String defValStr = defVal.getFilterString();
 
 			info.sendSuccess("settings.info.string_value",
 					info.getTranslatableComponent("settings.info.current_value", valStr),
@@ -287,27 +313,8 @@ public class SettingFields
 					info.getTranslatableComponent("settings.info.default_value", defValStr),
 					info.createCopyButton(defValStr));
 		}
-	}
 
-	public static class EntityFilterField extends StringField
-	{
-		public EntityFilterField(String name, String val, @Nullable Consumer<String> onSet)
-		{
-			super(name, val, onSet);
-		}
-
-		@Override public String parseFromString(String str)
-		{
-			return EntityFilterInstance.test(str) ? str : defVal;
-		}
-
-		@Override public @Nullable String parseFromCommand(FullCommandInfo info)
-		{
-			String newValue = info.getString("new_value");
-			return EntityFilterInstance.test(newValue) ? newValue : null;
-		}
-
-		@Override public SuggestionProvider<CommandSourceStack> getSuggestionProvider()
+		@Override public CommandSuggestions.Provider getSuggestionProvider()
 		{
 			return CommandSuggestions::entityFilter;
 		}
@@ -320,9 +327,14 @@ public class SettingFields
 
 		public EnumField(String name, T val)
 		{
-			super(name, val, null);
+			super(name, val);
 			enumClass = (Class<T>)val.getClass();
 			constants = enumClass.getEnumConstants();
+		}
+
+		@Override public List<String> getOptions()
+		{
+			return Stream.of(constants).map(this::valToString).toList();
 		}
 
 		@Override public T parseFromString(String str)
@@ -347,7 +359,7 @@ public class SettingFields
 			return val.toString().toLowerCase(Locale.ROOT);
 		}
 
-		@Override public SuggestionProvider<CommandSourceStack> getSuggestionProvider()
+		@Override public CommandSuggestions.Provider getSuggestionProvider()
 		{
 			return this::suggestionProvider;
 		}
@@ -363,4 +375,51 @@ public class SettingFields
 			return builder.buildFuture();
 		}
 	}
+
+	public static class IntegerField extends Field<Integer>
+	{
+		public IntegerField(String name, int val)
+		{
+			super(name, val);
+		}
+
+		@Override public Integer parseFromString(String str)
+		{
+			return Integer.parseInt(str);
+		}
+
+		@Override public Integer parseFromCommand(FullCommandInfo info)
+		{
+			return info.getInteger("new_value");
+		}
+
+		@Override public ArgumentType<?> getArgumentType()
+		{
+			return IntegerArgumentType.integer();
+		}
+	}
+
+	public static class StringField extends Field<String>
+	{
+		public StringField(String name, String val)
+		{
+			super(name, val);
+		}
+
+		@Override public String parseFromString(String str)
+		{
+			return str;
+		}
+
+		@Override public String parseFromCommand(FullCommandInfo info)
+		{
+			return info.getString("new_value");
+		}
+
+		@Override public ArgumentType<?> getArgumentType()
+		{
+			return StringArgumentType.string();
+		}
+	}
+
 }

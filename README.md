@@ -10,6 +10,8 @@ It records:
 - states like being on fire, being invisible, or glowing
 - placing, breaking and interacting with blocks
 - nearby entities and riding them
+- explosions
+- voice chat (with Simple Voice Chat)
 
 After you save recording, you can create a scene, to which you can add multiple recordings or other scenes, with parameters like player name, position offset, or start delay.
 
@@ -18,25 +20,38 @@ CurseForge page: https://www.curseforge.com/minecraft/mc-mods/motion-capture-mod
 Modrinth page: https://modrinth.com/mod/motion-capture
 
 # How to use
+Press `K` to open the menu, or use commands:
 
-- First, you need to start recording using ```/mocap recording start```. It will record all your movements or movements of a player given as an argument. 
-- Then, you can stop recording using ```/mocap recording stop``` and save it with ```/mocap recording save <name>```.
-- Use ```/mocap playing start <name>``` to play recording.
-- You can also create scenes to which you can add multiple recordings or other scenes, with parameters like player name, position offset, or start delay.
-- To create scene use ```/mocap scenes add <scene_name>```. Then, add your recording using ```/mocap scenes addTo <scene_name> <recording_name> [delay] [x_offset] [y_offset] [z_offset] [player_name] [skin_source_type] [skin_source]``` (you can skip arguments in square brackets if you want).
-- To play scene use ```/mocap playing start .<scene_name>``` - you need to put a dot before the scene name.
-- By putting a dot before name, when using ```/mocap scenes addTo (...)```, you can also add scenes to other scenes.
+```
+/mocap record <name> - Start recording
+/mocap stop - Stop and save
+/mocap play <name> - Play it
+```
 
-### Commands
+To play multiple recordings at once, add them to a scene:
+
 ```
-/mocap recording [...] - Recording player movements
-/mocap recordings [...] - Managing recording files
-/mocap scenes [...] - Creating and modifying scenes
-/mocap playing [...] - Playing scenes and recordings
-/mocap settings [...] - Shows and modifies settings
-/mocap info - Displays information about mod
-/mocap help - Displays help message
+/mocap scenes add_to <scene> <recording> [delay] [player_name] [skin_source] [skin]
+/mocap play <scene>
 ```
+
+You can also add scenes to other scenes, by putting a dot before the scene name.
+
+Other useful commands:
+
+```
+/mocap recording start <players> - Record other players
+/mocap recording start_with <name> - Record while playing something
+/mocap recordings trim <name> <start> <end> - Cut a recording
+/mocap playback start_at <name> <x> <y> <z> - Play somewhere else
+/mocap playback preview <name> - Show where actors start
+/mocap playback pov start - Watch from actor's point of view
+/mocap playback modifiers set time speed <speed>
+/mocap settings [...]
+/mocap help
+```
+
+Recordings from the original mod work here. Recordings made here also work in its 1.4 alphas, just without voice and explosions.
 
 # Example
 

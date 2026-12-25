@@ -1,0 +1,440 @@
+package net.mt1006.mocap.test;
+
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.client.sounds.SoundEventListener;
+import net.minecraft.client.sounds.WeighedSoundEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Skeleton;
+import net.minecraft.world.entity.projectile.FishingHook;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.mt1006.mocap.utils.FakePlayer;
+
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/** Tests for problems reported by players. */
+public class MocapReportedBugsTest extends MocapTestBase
+{
+	@Override protected void runTests()
+	{
+		command("gamerule spawn_mobs false");
+		command("kill @e[type=!player]");
+
+		test("furnace", this::testFurnace);
+		test("itemUse", this::testItemUse);
+		test("explosion", this::testExplosion);
+		test("fishing", this::testFishing);
+		test("stepSounds", this::testStepSounds);
+		test("mobEquipment", this::testMobEquipment);
+		test("delayedEquipment", this::testDelayedEquipment);
+		test("hitting", this::testHitting);
+		test("deduplication", this::testDeduplication);
+		test("actorSettings", this::testActorSettings);
+		test("quotedNbt", this::testQuotedNbt);
+	}
+
+	/** "using furnaces break mocap recordings", "the instance where i used the furnace freezes" */
+	private void testFurnace()
+	{
+		resetPosition();
+		BlockPos pos = blockAt(2, 0, 0);
+		run((server) -> player(server).level().setBlockAndUpdate(pos, Blocks.FURNACE.defaultBlockState()));
+
+		command("mocap recording start");
+		ctx.waitTicks(3);
+		useOnBlock(ItemStack.EMPTY, pos);
+		ctx.waitTicks(3);
+		run((server) -> player(server).closeContainer());
+		ctx.waitTicks(3);
+		run((server) -> player(server).teleportTo(player(server).getX(), player(server).getY(), player(server).getZ() + 3.0));
+		ctx.waitTicks(20);
+		save("furnace");
+
+		Vec3 end = server((server) -> player(server).position());
+		command("mocap playback start furnace");
+		ctx.waitTicks(20);
+		check(fakePlayers().size() == 1, "actor should still be playing after using furnace");
+		check(fakePlayers().get(0).position().distanceTo(end) < 0.1, "actor should move after using furnace");
+		setAir(pos);
+	}
+
+	/** "stripping logs are not tracked", "i dont see when another person puts lava down" */
+	private void testItemUse()
+	{
+		resetPosition();
+		BlockPos log = blockAt(2, 0, 0), water = blockAt(-3, 0, 0);
+		run((server) -> player(server).level().setBlockAndUpdate(log, Blocks.OAK_LOG.defaultBlockState()));
+
+		command("mocap recording start");
+		ctx.waitTicks(10);
+		useOnBlock(new ItemStack(Items.IRON_AXE), log);
+		ctx.waitTicks(3);
+		run((server) ->
+		{
+			player(server).teleportTo(player(server).level(), water.getX() + 0.5, water.getY(), water.getZ() - 0.5, Set.of(), 0.0f, 60.0f, true);
+			ItemStack bucket = new ItemStack(Items.WATER_BUCKET);
+			player(server).setItemInHand(InteractionHand.MAIN_HAND, bucket);
+			player(server).gameMode.useItem(player(server), player(server).level(), bucket, InteractionHand.MAIN_HAND);
+		});
+		ctx.waitTicks(10);
+		save("item_use");
+		check(blockIs(log, Blocks.STRIPPED_OAK_LOG), "log should be stripped while recording");
+		BlockPos placedWater = server((server) -> BlockPos.betweenClosedStream(water.offset(-2, -1, -2), water.offset(2, 1, 2))
+				.filter((p) -> player(server).level().getFluidState(p).isSource()).map(BlockPos::immutable).findFirst().orElse(null));
+		check(placedWater != null, "water should be placed while recording");
+
+		command("mocap playback start item_use");
+		check(blockIs(log, Blocks.OAK_LOG), "log should be restored on playback start");
+		check(blockIs(placedWater, Blocks.AIR), "water should be removed on playback start");
+		ctx.waitTicks(22);
+		check(blockIs(log, Blocks.STRIPPED_OAK_LOG), "log should be stripped in playback");
+		check(blockIs(placedWater, Blocks.WATER), "water should be placed in playback");
+		setAir(log);
+		setAir(placedWater);
+	}
+
+	/** "The TNT broke the block while recording, but when I play it back, it's still broken", "why i am getting 4 tnt?" */
+	private void testExplosion()
+	{
+		resetPosition();
+		BlockPos tnt = blockAt(6, 0, 0), stone = blockAt(7, 0, 0), bystander = blockAt(6, 0, 1);
+		run((server) ->
+		{
+			player(server).level().setBlockAndUpdate(tnt, Blocks.TNT.defaultBlockState());
+			player(server).level().setBlockAndUpdate(stone, Blocks.DIRT.defaultBlockState());
+		});
+
+		command("mocap recording start");
+		ctx.waitTicks(10);
+		useOnBlock(new ItemStack(Items.FLINT_AND_STEEL), tnt);
+		waitFor((server) -> player(server).level().getBlockState(stone).isAir());
+		ctx.waitTicks(3);
+		save("explosion");
+		check(blockIs(stone, Blocks.AIR), "dirt should be destroyed while recording");
+
+		command("mocap playback start explosion");
+		check(blockIs(stone, Blocks.DIRT), "destroyed dirt should be restored on playback start");
+		check(blockIs(tnt, Blocks.TNT), "tnt should be restored on playback start");
+		ctx.waitTicks(25);
+		long tntCount = countEntities("tnt");
+		check(tntCount == 1, "there should be only one lit tnt, got " + tntCount);
+
+		// placed during playback, so only a real explosion could destroy it
+		run((server) -> player(server).level().setBlockAndUpdate(bystander, Blocks.GLASS.defaultBlockState()));
+		waitFor((server) -> player(server).level().getBlockState(stone).isAir());
+		ctx.waitTicks(3);
+		check(blockIs(stone, Blocks.AIR), "dirt should be destroyed in playback");
+		check(countEntities("tnt") == 0, "tnt should disappear");
+		setAir(bystander);
+	}
+
+	/** "how come when i walk to record a fishing scene my fishing rod is replaced with a cow...?" */
+	private void testFishing()
+	{
+		resetPosition();
+		command("mocap recording start");
+		ctx.waitTicks(3);
+		run((server) ->
+		{
+			ItemStack rod = new ItemStack(Items.FISHING_ROD);
+			player(server).setItemInHand(InteractionHand.MAIN_HAND, rod);
+			player(server).gameMode.useItem(player(server), player(server).level(), rod, InteractionHand.MAIN_HAND);
+		});
+		ctx.waitTicks(30);
+		check(countEntities("fishing_bobber") == 1, "real bobber should exist");
+		save("fishing");
+		run((server) -> player(server).setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY));
+		ctx.waitTicks(5);
+		check(countEntities("fishing_bobber") == 0, "real bobber should disappear");
+
+		command("mocap playback start fishing");
+		ctx.waitTicks(15);
+		check(countEntities("cow") == 0, "fishing bobber shouldn't be replaced with a cow");
+		check(countEntities("fishing_bobber") == 1, "there should be a fishing bobber");
+		check(server((server) -> actor(server).fishing instanceof FishingHook), "bobber should belong to the actor");
+	}
+
+	/** "motion capture doesn't record sound of steps" */
+	private void testStepSounds()
+	{
+		resetPosition();
+		command("mocap recording start");
+		ctx.getInput().holdKeyFor(options -> options.keyUp, 40);
+		save("steps");
+
+		int steps = countStepSounds();
+		check(steps >= 3, "actor should make step sounds, got " + steps);
+
+		command("mocap settings playback step_sounds false");
+		steps = countStepSounds();
+		check(steps == 0, "there shouldn't be any step sounds when they are disabled, got " + steps);
+		command("mocap settings playback step_sounds true");
+	}
+
+	private int countStepSounds()
+	{
+		List<String> sounds = new CopyOnWriteArrayList<>();
+		SoundEventListener listener = new SoundEventListener()
+		{
+			@Override public void onPlaySound(SoundInstance sound, WeighedSoundEvents events, float range)
+			{
+				sounds.add(sound.getLocation().getPath());
+			}
+		};
+		ctx.runOnClient((minecraft) -> minecraft.getSoundManager().addListener(listener));
+		command("mocap playback start steps");
+		ctx.waitTicks(45);
+		ctx.runOnClient((minecraft) -> minecraft.getSoundManager().removeListener(listener));
+		return (int)sounds.stream().filter((s) -> s.endsWith(".step")).count();
+	}
+
+	/** "this bow i was holding while recording is not appearing in skeletons hand" */
+	private void testMobEquipment()
+	{
+		recordWithItems();
+		command("mocap playback start equipped Skeleton player_as_entity minecraft:skeleton");
+		ctx.waitTicks(10);
+
+		String items = ctx.computeOnClient((minecraft) ->
+		{
+			for (Entity entity : minecraft.level.entitiesForRendering())
+			{
+				if (entity instanceof Skeleton skeleton) { return skeleton.getMainHandItem() + " " + skeleton.getItemBySlot(EquipmentSlot.HEAD); }
+			}
+			return "no skeleton";
+		});
+		check(items.contains("iron_sword") && items.contains("diamond_helmet"), "skeleton should have recorded items, got: " + items);
+	}
+
+	/** "when i start delay any npc they somehow had shield, boots and wooden sword" */
+	private void testDelayedEquipment()
+	{
+		recordWithItems();
+		command("mocap playback modifiers set time start_delay 0.5");
+		command("mocap playback start equipped");
+		ctx.waitTicks(20);
+		String items = server((server) -> actor(server).getMainHandItem() + " " + actor(server).getItemBySlot(EquipmentSlot.HEAD)
+				+ " " + actor(server).getOffhandItem() + " " + actor(server).getItemBySlot(EquipmentSlot.FEET));
+		check(items.contains("iron_sword") && items.contains("diamond_helmet"), "actor should have recorded items, got: " + items);
+		check(items.split("minecraft:air", -1).length == 3, "actor shouldn't have any other items, got: " + items);
+		command("mocap playback modifiers reset");
+	}
+
+	private void recordWithItems()
+	{
+		if (server((server) -> net.mt1006.mocap.mocap.files.RecordingFiles.list().contains("equipped"))) { return; }
+		resetPosition();
+		run((server) ->
+		{
+			player(server).setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+			player(server).setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+		});
+		command("mocap recording start");
+		ctx.waitTicks(40);
+		save("equipped");
+		run((server) ->
+		{
+			player(server).setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			player(server).setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+		});
+	}
+
+	/** "they hit each other instead of me, even though they are looking directly at me" + error with hit_range enabled */
+	private void testHitting()
+	{
+		resetPosition();
+		command("mocap recording start");
+		ctx.waitTicks(15);
+		ctx.getInput().pressKey(options -> options.keyAttack);
+		ctx.waitTicks(20);
+		save("hit");
+
+		run((server) ->
+		{
+			spawnMob(server(player(server)), "villager", player(server).position().add(0.0, 0.0, 2.0), "target");
+			spawnMob(server(player(server)), "pig", player(server).position().add(0.0, 0.0, -0.4), "behind");
+			player(server).teleportTo(player(server).getX() + 5.0, player(server).getY(), player(server).getZ());
+		});
+
+		command("mocap settings playback hit_range 1.0");
+		command("mocap playback start hit");
+		ctx.waitTicks(25);
+		check(isHurt("target"), "entity in front of the actor should be hit");
+		check(!isHurt("behind"), "entity behind the actor shouldn't be hit");
+		check(fakePlayers().size() == 1, "playback shouldn't be stopped by hitting an entity");
+		command("mocap settings playback hit_range 0");
+		command("kill @e[type=!player]");
+	}
+
+	/** "the amount of animals in the area multiply by the amount of recordings in the scene" */
+	private void testDeduplication()
+	{
+		resetPosition();
+		command("mocap settings recording track_entities minecraft:panda");
+		run((server) -> spawnMob(server(player(server)), "panda", player(server).position().add(0.0, 0.0, 4.0), "cow"));
+		for (String name : List.of("cow1", "cow2"))
+		{
+			command("mocap recording start");
+			ctx.waitTicks(40);
+			save(name);
+		}
+		command("kill @e[type=panda]");
+		ctx.waitTicks(25);
+
+		command("mocap scenes add cows");
+		command("mocap scenes add_to cows cow1");
+		command("mocap scenes add_to cows cow2");
+		command("mocap playback start .cows");
+		ctx.waitTicks(10);
+		check(countEntities("panda") == 2, "by default every recording should have its own panda, got " + countEntities("panda"));
+		command("mocap playback stop_all");
+		ctx.waitTicks(3);
+
+		command("mocap settings playback deduplicate_entities true");
+		command("mocap playback start .cows");
+		ctx.waitTicks(10);
+		check(countEntities("panda") == 1, "there should be only one panda, got " + countEntities("panda"));
+		command("mocap playback stop_all");
+		ctx.waitTicks(3);
+
+		command("mocap scenes modify .cows 002-cow2 transformations offset 3 0 0");
+		command("mocap playback start .cows");
+		ctx.waitTicks(10);
+		check(countEntities("panda") == 2, "moved recording should still have its own panda, got " + countEntities("panda"));
+		command("mocap settings playback deduplicate_entities false");
+		command("mocap settings recording track_entities @vehicles;@projectiles;@items");
+	}
+
+	/** "can i make the bot storger like more hearts", "how to hide a player's nametag", "is there anyway to teleport to my actors" */
+	private void testActorSettings()
+	{
+		resetPosition();
+		command("mocap recording start");
+		ctx.waitTicks(40);
+		save("settings");
+
+		command("mocap settings playback actor_health 60");
+		command("mocap settings playback hide_nametags true");
+		command("mocap playback start settings");
+		ctx.waitTicks(3);
+		check(server((server) -> actor(server).getHealth() == 60.0f && actor(server).getMaxHealth() == 60.0f), "actor should have more health");
+		check(server((server) -> actor(server).getGameProfile().getName().isEmpty()), "actor shouldn't have a name");
+
+		Vec3 actorPos = fakePlayers().get(0).position();
+		run((server) -> player(server).teleportTo(actorPos.x + 20.0, actorPos.y, actorPos.z));
+		String id = server((server) -> net.mt1006.mocap.mocap.playing.PlaybackManager.playbacks.iterator().next().getId());
+		command("mocap playback teleport_to " + id);
+		check(server((server) -> player(server).position()).distanceTo(actorPos) < 0.5, "player should be teleported to the actor");
+		command("mocap settings playback actor_health 0");
+		command("mocap settings playback hide_nametags false");
+	}
+
+	/** "The command runs fine with the quotes, but the wolf always spawns passive" */
+	private void testQuotedNbt()
+	{
+		recordWithItems();
+		command("mocap playback start equipped Baby player_as_entity minecraft:villager \"{Age:-24000}\"");
+		ctx.waitTicks(5);
+		check(server((server) -> player(server).level().getEntities(EntityType.VILLAGER, (e) -> true).stream().anyMatch(LivingEntity::isBaby)),
+				"nbt in quotes should be applied");
+	}
+
+	private void resetPosition()
+	{
+		run((server) ->
+		{
+			ServerPlayer player = player(server);
+			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			player.teleportTo(player.level(), 0.5, player.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, 0, 0), 0.5, Set.of(), 0.0f, 0.0f, true);
+		});
+		ctx.waitTicks(5);
+	}
+
+	private void save(String name)
+	{
+		command("mocap recording stop");
+		command("mocap recording save " + name);
+	}
+
+	private BlockPos blockAt(int x, int y, int z)
+	{
+		return server((server) -> player(server).blockPosition().offset(x, y, z));
+	}
+
+	private boolean blockIs(BlockPos pos, Block block)
+	{
+		return server((server) -> player(server).level().getBlockState(pos).is(block));
+	}
+
+	private void setAir(BlockPos pos)
+	{
+		run((server) -> player(server).level().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+	}
+
+	/** Does the same thing as handling packet sent by the client, including Fabric events. */
+	private void useOnBlock(ItemStack itemStack, BlockPos pos)
+	{
+		run((server) ->
+		{
+			player(server).setItemInHand(InteractionHand.MAIN_HAND, itemStack);
+			player(server).gameMode.useItemOn(player(server), player(server).level(), itemStack, InteractionHand.MAIN_HAND,
+					new BlockHitResult(Vec3.atCenterOf(pos), Direction.WEST, pos, false));
+		});
+	}
+
+	private long countEntities(String type)
+	{
+		return server((server) ->
+		{
+			long count = 0;
+			for (Entity entity : player(server).level().getAllEntities())
+			{
+				if (!entity.isRemoved() && BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getPath().equals(type)) { count++; }
+			}
+			return count;
+		});
+	}
+
+	private static net.minecraft.server.level.ServerLevel server(ServerPlayer player)
+	{
+		return player.level();
+	}
+
+	private static void spawnMob(net.minecraft.server.level.ServerLevel level, String type, Vec3 pos, String tag)
+	{
+		Entity entity = BuiltInRegistries.ENTITY_TYPE.getValue(ResourceLocation.withDefaultNamespace(type)).create(level, EntitySpawnReason.COMMAND);
+		entity.snapTo(pos);
+		entity.addTag(tag);
+		((Mob)entity).setNoAi(true);
+		level.addFreshEntity(entity);
+	}
+
+	private boolean isHurt(String tag)
+	{
+		return server((server) ->
+		{
+			for (Entity entity : player(server).level().getAllEntities())
+			{
+				if (entity.getTags().contains(tag)) { return ((LivingEntity)entity).getHealth() < ((LivingEntity)entity).getMaxHealth(); }
+			}
+			return true; // killed
+		});
+	}
+}

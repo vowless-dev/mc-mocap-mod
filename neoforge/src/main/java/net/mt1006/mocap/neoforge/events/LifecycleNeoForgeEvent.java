@@ -12,19 +12,19 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 public class LifecycleNeoForgeEvent
 {
 	@SubscribeEvent
-	public static void onServerStart(ServerStartedEvent startedEvent)
+	public static void onServerStart(ServerStartedEvent event)
 	{
-		LifecycleEvent.onServerStart(startedEvent.getServer());
+		LifecycleEvent.onServerStart(event.getServer());
 	}
 
 	@SubscribeEvent
-	public static void onServerStop(ServerStoppingEvent stoppingEvent)
+	public static void onServerStop(ServerStoppingEvent event)
 	{
-		LifecycleEvent.onServerStop();
+		LifecycleEvent.onServerStop(event.getServer());
 	}
 
 	@SubscribeEvent
-	public static void onClientDisconnect(ClientPlayerNetworkEvent.LoggingOut loggingOutEvent)
+	public static void onClientDisconnect(ClientPlayerNetworkEvent.LoggingOut event)
 	{
 		LifecycleEvent.onClientDisconnect();
 	}

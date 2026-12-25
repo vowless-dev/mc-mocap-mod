@@ -2,6 +2,7 @@ package net.mt1006.mocap.mocap.playing.playable;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
+import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.api.v1.controller.MocapPlaybackRoot;
 import net.mt1006.mocap.api.v1.controller.config.MocapPlaybackConfig;
 import net.mt1006.mocap.api.v1.controller.playable.MocapRecordingFile;
@@ -45,7 +46,7 @@ public class RecordingFile extends PlayableFile<MocapRecordingFile> implements M
 		if (!dataManager.loadRecording(info, this)) { return null; }
 
 		RecordingPlayback playback = RecordingPlayback.start(info, true, dataManager, dataManager.getRecording(this), config, modifiers, null);
-		return playback != null ? PlaybackManager.addPlayback(this, playback, isHidden) : null;
+		return playback != null ? PlaybackManager.onStart(this, playback, isHidden) : null;
 	}
 
 	@Override public @Nullable Playback startAsSubscene(CommandInfo info, MocapModifiers modifiers, MocapPlaybackConfig config,
@@ -65,7 +66,7 @@ public class RecordingFile extends PlayableFile<MocapRecordingFile> implements M
 			int experimentalSubversion,
 			long lengthInTicks,
 			long sizeInBytes,
-			long sizeInOps,
+			long sizeInActionCount,
 			Vec3 startPos,
 			@Nullable ResourceLocation assignedDimensionId,
 			AssignedProfile assignedProfile,
@@ -74,7 +75,7 @@ public class RecordingFile extends PlayableFile<MocapRecordingFile> implements M
 		public static @Nullable Info load(CommandOutput out, @Nullable RecordingFile file)
 		{
 			RecordingData recording = new RecordingData();
-			if (!recording.load(out, file, false) && recording.version <= RecordingFiles.VERSION)
+			if (!recording.load(out, file) && recording.version <= MocapMod.RECORDING_FORMAT_MAX_READABLE_VERSION)
 			{
 				out.sendFailure("recordings.info.failed");
 				return null;
