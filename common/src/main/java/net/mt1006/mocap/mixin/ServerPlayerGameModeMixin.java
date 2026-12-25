@@ -13,7 +13,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(ServerPlayerGameMode.class)
+// has to be called before other mods, as they may cancel it
+@Mixin(value = ServerPlayerGameMode.class, priority = 500)
 public class ServerPlayerGameModeMixin
 {
 	@Inject(method = "useItemOn", at = @At("HEAD"))

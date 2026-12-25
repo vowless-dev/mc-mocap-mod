@@ -1,6 +1,7 @@
 package net.mt1006.mocap.mocap.recording;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -19,6 +20,7 @@ public class BlockUseTracker
 	private static @Nullable ServerPlayer user = null;
 	private static @Nullable Item item = null;
 	private static @Nullable BlockState previousState = null;
+	private static @Nullable CompoundTag previousData = null;
 	private static int setBlockDepth = 0;
 
 	public static void onUseStart(ServerPlayer player, Item usedItem)
@@ -46,7 +48,11 @@ public class BlockUseTracker
 		if (user == null || user.level() != level) { return; }
 
 		// changes caused by other changes (e.g. neighbor updates) will also happen during playback
-		if (setBlockDepth++ == 0) { previousState = level.getBlockState(pos); }
+		if (setBlockDepth++ == 0)
+		{
+			previousState = level.getBlockState(pos);
+			previousData = BlockDataTracker.getDataToRestore(level, pos);
+		}
 	}
 
 	public static void afterSetBlock(Level level, BlockPos pos)
@@ -58,7 +64,20 @@ public class BlockUseTracker
 		boolean isPlacedBlock = item instanceof BlockItem blockItem && newState.is(blockItem.getBlock()); // recorded separately
 		if (newState != previousState && !isPlacedBlock)
 		{
-			BlockInteractionEvent.onSilentBlockPlace(user, previousState, newState, pos.immutable());
+			// other mods can move blocks together with their contents
+			BlockPos blockPos = pos.immutable();
+			CompoundTag data = previousData;
+			boolean isSameBlock = newState.is(previousState.getBlock());
+
+			if (!isSameBlock && data != null)
+			{
+				RecordingManager.byRecordedPlayer(user).forEach((ctx) -> ctx.blockDataTracker.onDestroy(blockPos, data));
+			}
+			BlockInteractionEvent.onSilentBlockPlace(user, previousState, newState, blockPos);
+			if (!isSameBlock)
+			{
+				RecordingManager.byRecordedPlayer(user).forEach((ctx) -> ctx.blockDataTracker.onPlace(level, blockPos, newState));
+			}
 		}
 		previousState = null;
 	}
