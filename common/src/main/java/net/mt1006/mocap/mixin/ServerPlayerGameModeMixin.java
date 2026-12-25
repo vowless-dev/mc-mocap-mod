@@ -20,6 +20,7 @@ public class ServerPlayerGameModeMixin
 	private void atUseItemOn(ServerPlayer player, Level level, ItemStack itemStack, InteractionHand hand, BlockHitResult hitResult, CallbackInfoReturnable<InteractionResult> cir)
 	{
 		BlockUseTracker.onUseStart(player, itemStack.getItem());
+		BlockUseTracker.onBlockUse(player, level, hitResult.getBlockPos());
 	}
 
 	@Inject(method = "useItemOn", at = @At("RETURN"))
