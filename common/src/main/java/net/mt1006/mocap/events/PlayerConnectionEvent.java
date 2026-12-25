@@ -1,6 +1,10 @@
 package net.mt1006.mocap.events;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.minecraft.server.level.ServerLevel;
+import net.mt1006.mocap.mocap.playing.PlaybackManager;
+import net.mt1006.mocap.utils.FakePlayer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.mt1006.mocap.MocapMod;
@@ -26,6 +30,21 @@ public class PlayerConnectionEvent
 	public static void onPlayerJoin(MocapPacketC2S.Client client)
 	{
 		MocapPacketS2C.sendOnLogin(client);
+		if (client.getPlayer() != null) { sendActors(client.getPlayer()); }
+	}
+
+	/** Without it actors of playbacks started before joining are invisible, as client doesn't know their profiles. */
+	private static void sendActors(ServerPlayer player)
+	{
+		if (PlaybackManager.playbacks.isEmpty() || MocapMod.server == null) { return; }
+		for (ServerLevel level : MocapMod.server.getAllLevels())
+		{
+			for (ServerPlayer actor : level.players())
+			{
+				if (!(actor instanceof FakePlayer)) { continue; }
+				player.connection.send(new ClientboundPlayerInfoUpdatePacket(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER, actor));
+			}
+		}
 	}
 
 	public static void onPlayerLeave(ServerPlayer player)

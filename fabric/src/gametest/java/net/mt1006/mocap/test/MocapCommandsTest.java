@@ -58,8 +58,11 @@ public class MocapCommandsTest extends MocapTestBase
 		check(playbacks() == 1, "last playback should be started again");
 		command("mocap playback stop_all");
 		ctx.waitTicks(2);
+		CHAT.clear();
 		command("mocap play shrot");
+		ctx.waitTicks(5);
 		check(playbacks() == 0, "playing recording that doesn't exist shouldn't do anything");
+		check(chatMessages().contains("Did you mean \"short\"?"), "there should be a hint after misspelling a name: " + chatMessages());
 	}
 
 	private void testOptionalArguments()
@@ -147,7 +150,7 @@ public class MocapCommandsTest extends MocapTestBase
 
 	private void testDeathMessage()
 	{
-		command("gamerule immediate_respawn true");
+		command("gamerule doImmediateRespawn true");
 		command("mocap recording start");
 		ctx.waitTicks(10);
 		run((server) -> player(server).kill(player(server).level()));

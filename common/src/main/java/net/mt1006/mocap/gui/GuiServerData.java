@@ -1,5 +1,6 @@
 package net.mt1006.mocap.gui;
 
+import net.mt1006.mocap.command.commands.MocapCommand;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
@@ -39,7 +40,7 @@ public class GuiServerData
 	public static String create(ServerPlayer player, boolean withFiles)
 	{
 		JsonObject json = new JsonObject();
-		boolean allowed = MocapMod.loaderInterface.requirePermission("command", 2).test(player.createCommandSourceStack());
+		boolean allowed = MocapCommand.isAllowed(player.createCommandSourceStack());
 		json.addProperty("allowed", allowed);
 		if (!allowed) { return json.toString(); }
 

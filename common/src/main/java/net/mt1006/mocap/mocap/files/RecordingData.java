@@ -1,5 +1,6 @@
 package net.mt1006.mocap.mocap.files;
 
+import net.mt1006.mocap.mocap.playing.PlaybackManager;
 import com.mojang.authlib.GameProfile;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
@@ -296,6 +297,11 @@ public class RecordingData implements MocapRecordingData
 	}
 
 	public void preExecute(PreExecuteContext ctx)
+	{
+		PlaybackManager.changeWorld(() -> initBlocks(ctx));
+	}
+
+	private void initBlocks(PreExecuteContext ctx)
 	{
 		if (ctx.getConfig().getBlockInitialization())
 		{
