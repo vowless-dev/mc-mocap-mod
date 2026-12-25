@@ -10,13 +10,13 @@ It records:
 - states like being on fire, being invisible, or glowing
 - placing, breaking and interacting with blocks
 - nearby entities and riding them
-- items in chests and other containers, text of signs
+- chest contents and sign text
 - explosions
 - voice chat (with Simple Voice Chat)
 
 After you save recording, you can create a scene, to which you can add multiple recordings or other scenes, with parameters like player name, position offset, or start delay.
 
-It is based on [Motion Capture](https://modrinth.com/mod/motion-capture) by mt1006 and replaces it, so don't install both.
+This is a fork of [Motion Capture](https://modrinth.com/mod/motion-capture) by mt1006. Install one or the other, not both.
 
 # How to use
 Press `K` to open the menu, or use commands:
@@ -42,15 +42,15 @@ Other useful commands:
 /mocap recording start <players> - Record other players
 /mocap recording start_with <name> - Record while playing something
 /mocap recordings trim <name> <start> <end> - Cut a recording
-/mocap playback start_at <name> <x> <y> <z> - Play somewhere else
+/mocap playback start_at <name> <x> <y> <z> - Play it somewhere else
 /mocap playback preview <name> - Show where actors start
-/mocap playback pov start - Watch from actor's point of view
+/mocap playback pov start - Watch as one of the actors
 /mocap playback modifiers set time speed <speed>
 /mocap settings [...]
 /mocap help
 ```
 
-Recordings from the original mod work here. Recordings made here also work in its 1.4 alphas, just without voice, explosions and other things that it doesn't have.
+Your recordings from the original mod still work. It goes the other way too (1.4 alphas), you just lose voice and other new stuff.
 
 # Example
 
