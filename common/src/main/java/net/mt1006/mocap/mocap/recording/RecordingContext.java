@@ -1,12 +1,12 @@
 package net.mt1006.mocap.mocap.recording;
 
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.mt1006.mocap.api.v1.controller.config.*;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import net.mt1006.mocap.api.v1.controller.config.MocapOnChangeDimension;
-import net.mt1006.mocap.api.v1.controller.config.MocapOnDeath;
-import net.mt1006.mocap.api.v1.controller.config.MocapRecordingConfig;
 import net.mt1006.mocap.api.v1.controller.playable.MocapActiveRecording;
 import net.mt1006.mocap.api.v1.events.MocapEvents;
 import net.mt1006.mocap.api.v1.extension.MocapRecordingContext;
@@ -17,11 +17,14 @@ import net.mt1006.mocap.mocap.actions.*;
 import net.mt1006.mocap.mocap.files.RecordingData;
 import net.mt1006.mocap.mocap.files.RecordingFiles;
 import net.mt1006.mocap.mocap.playing.playable.ActiveRecording;
+import net.mt1006.mocap.mocap.settings.Settings;
 import net.mt1006.mocap.utils.Utils;
+import net.mt1006.mocap.voice.VoiceRecorder;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.util.Collection;
+import java.util.Locale;
 
 public class RecordingContext implements MocapRecordingContext
 {
@@ -39,12 +42,16 @@ public class RecordingContext implements MocapRecordingContext
 	private boolean died = false;
 	private ResourceKey<Level> lastDimension;
 	public boolean requiresSafeDiscard = false;
+	private final int maxDurationTicks;
+	private final VoiceRecorder voiceRecorder;
 
 	public RecordingContext(RecordingId id, ServerPlayer recordedPlayer, RecordingSource source,
-							MocapRecordingConfig config, @Nullable String instantSave)
+							MocapRecordingConfig config, @Nullable String instantSave, int maxDurationTicks)
 	{
 		this.id = id;
+		this.maxDurationTicks = maxDurationTicks;
 		this.recordedPlayer = recordedPlayer;
+		this.voiceRecorder = new VoiceRecorder(recordedPlayer.getUUID());
 		this.source = source;
 		this.config = config;
 		this.positionTracker = new PositionTracker(recordedPlayer, false, recordedPlayer.position());
@@ -61,6 +68,7 @@ public class RecordingContext implements MocapRecordingContext
 	{
 		entityState = null;
 		setState(State.RECORDING);
+
 		MocapEvents.RECORDING_START_NOW.invoker.onRecordingStartNow(ActiveRecording.get(this));
 		if (sendMessage) { Utils.sendMessage(source.player, "recording.start.recording_started"); }
 	}
@@ -131,6 +139,28 @@ public class RecordingContext implements MocapRecordingContext
 	private void onTickRecording()
 	{
 		tick++;
+		if (Settings.SHOW_TIMER.val && source.player != null) { source.player.sendSystemMessage(getTimerComponent(), true); }
+		if (maxDurationTicks > 0 && tick >= maxDurationTicks) {
+			selfStop(false);
+			return;
+		}
+
+		if (recordedPlayer.isRemoved())
+		{
+			boolean isFakePlayer = recordedPlayer instanceof net.mt1006.mocap.utils.FakePlayer;
+			boolean isInPlayerList = recordedPlayer.level().getServer().getPlayerList().getPlayer(recordedPlayer.getUUID()) != null;
+
+			// If it's a real player and their UUID is still in the PlayerList, they just died (on death screen) or changed dimension.
+			// Only trigger the disconnect/leave sequence if it's a FakePlayer ending, or a real player actually logging off.
+			if (isFakePlayer || !isInPlayerList)
+			{
+				addMessage(Component.translatable("multiplayer.player.left", recordedPlayer.getDisplayName()).withStyle(ChatFormatting.YELLOW));
+				addAction(Leave.INSTANCE);
+				selfStop(false);
+				return;
+			}
+		}
+
 		if (died)
 		{
 			int tickDiff = tick - diedOnTick;
@@ -160,23 +190,22 @@ public class RecordingContext implements MocapRecordingContext
 
 		if (recordedPlayer.isDeadOrDying())
 		{
-			addAction(Die.INSTANCE);
-			died = true;
-			diedOnTick = tick;
-
-			if (config.getOnDeath() != MocapOnDeath.END_RECORDING) { RecordingManager.waitingForRespawn.put(recordedPlayer, this); }
+			if (!died) {
+				recordDeath(recordedPlayer.getCombatTracker().getDeathMessage());
+			}
 		}
 		else if (recordedPlayer.level().dimension() != lastDimension)
 		{
 			onDimensionChange();
 			lastDimension = recordedPlayer.level().dimension();
 		}
-		else if (recordedPlayer.isRemoved())
-		{
-			selfStop(false);
-		}
 
 		addTickAction();
+	}
+
+	private Component getTimerComponent()
+	{
+		return Component.literal(String.format(Locale.ROOT, "● %d:%05.2f (%d)", tick / 1200, (tick % 1200) / 20.0, tick)).withStyle(ChatFormatting.RED);
 	}
 
 	private void onDimensionChange()
@@ -206,6 +235,7 @@ public class RecordingContext implements MocapRecordingContext
 		died = false;
 		recordedPlayer = newPlayer;
 		positionTracker.setEntity(newPlayer);
+		voiceRecorder.clear();
 		addAction(Respawn.INSTANCE);
 	}
 
@@ -222,7 +252,7 @@ public class RecordingContext implements MocapRecordingContext
 		setState(State.WAITING_FOR_DECISION);
 		Utils.sendMessage(source.player, "recording.stop.split");
 
-		boolean success = (RecordingManager.start(newPlayer, source, config, null, true, false) != null);
+		boolean success = (RecordingManager.start(newPlayer, source, config, null, true, false, maxDurationTicks) != null);
 		if (!success) { Utils.sendMessage(source.player, "recording.stop.split.error"); }
 	}
 
@@ -273,8 +303,28 @@ public class RecordingContext implements MocapRecordingContext
 		return data;
 	}
 
+	private void addMessage(@Nullable Component component)
+	{
+		ActorMessage message = ActorMessage.create(component, recordedPlayer.getName().getString());
+		if (message != null) { addAction(message); }
+	}
+
+	public void recordDeath(Component msg)
+	{
+		if (died) return;
+
+		addMessage(msg);
+		addAction(Die.INSTANCE);
+		died = true;
+		diedOnTick = tick;
+
+		if (config.getOnDeath() != MocapOnDeath.END_RECORDING) { RecordingManager.waitingForRespawn.put(recordedPlayer, this); }
+	}
+
 	public void addTickAction()
 	{
+		voiceRecorder.collect((frame) -> addAction(new Voice(frame)));
+
 		int lastElementPos = data.actions.size() - 1;
 		if (lastElementPos < 0)
 		{
@@ -302,6 +352,7 @@ public class RecordingContext implements MocapRecordingContext
 	{
 		State prevState = this.state;
 		this.state = state;
+		voiceRecorder.setActive(state == State.RECORDING && config.getRecordVoice());
 		MocapEvents.RECORDING_CHANGE_STATE.invoker.onRecordingChangeState(ActiveRecording.get(this), prevState);
 	}
 }

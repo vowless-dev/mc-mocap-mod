@@ -8,9 +8,11 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.events.PlayerConnectionEvent;
+import net.mt1006.mocap.gui.GuiClientData;
 import net.mt1006.mocap.mocap.playing.skins.CustomClientSkinManager;
 import org.jetbrains.annotations.NotNull;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -24,6 +26,8 @@ public class MocapPacketS2C implements CustomPacketPayload
 	public static final int NOCOL_PLAYER_ADD = 1;
 	public static final int NOCOL_PLAYER_REMOVE = 2;
 	public static final int CUSTOM_SKIN_DATA = 5;
+	private static final int MAX_GUI_DATA_LENGTH = 1 << 20;
+	public static final int GUI_DATA = 7;
 	private static final int UNUSED = 6; // CLEAR_CACHE in some 1.4 alpha versions
 
 	private final int version;
@@ -55,6 +59,10 @@ public class MocapPacketS2C implements CustomPacketPayload
 				object = Pair.of(customSkinName, customSkinArray);
 				break;
 
+			case GUI_DATA:
+				object = new String(buf.readByteArray(MAX_GUI_DATA_LENGTH), StandardCharsets.UTF_8);
+				break;
+
 			default:
 				object = null;
 		}
@@ -83,6 +91,10 @@ public class MocapPacketS2C implements CustomPacketPayload
 				NetworkUtils.writeString(buf, customSkinData.getFirst());
 				NetworkUtils.writeByteArray(buf, customSkinData.getSecond());
 				break;
+
+			case GUI_DATA:
+				if (object instanceof String) { buf.writeByteArray(((String)object).getBytes(StandardCharsets.UTF_8)); }
+				break;
 		}
 	}
 
@@ -96,6 +108,7 @@ public class MocapPacketS2C implements CustomPacketPayload
 			case NOCOL_PLAYER_ADD: PlayerConnectionEvent.addNocolPlayer((UUID)object); break;
 			case NOCOL_PLAYER_REMOVE: PlayerConnectionEvent.removeNocolPlayer((UUID)object); break;
 			case CUSTOM_SKIN_DATA: CustomClientSkinManager.register((Pair<String, byte[]>)object); break;
+			case GUI_DATA: GuiClientData.receive((String)object); break;
 		}
 	}
 
@@ -117,6 +130,13 @@ public class MocapPacketS2C implements CustomPacketPayload
 	public static void sendCustomSkinData(ServerPlayer player, String name, byte[] byteArray)
 	{
 		send(player, CUSTOM_SKIN_DATA, Pair.of(name, byteArray));
+	}
+
+	public static void sendGuiData(ServerPlayer player, String json)
+	{
+		// packet has a size limit, so it's better to not send it at all than to disconnect player
+		if (json.getBytes(StandardCharsets.UTF_8).length <= MAX_GUI_DATA_LENGTH - 64) { send(player, GUI_DATA, json); }
+		else { MocapMod.LOGGER.warn("Mocap files list is too long to be displayed in GUI!"); }
 	}
 
 	private static void send(ServerPlayer player, int op, Object object)

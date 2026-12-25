@@ -2,12 +2,14 @@ package net.mt1006.mocap.mocap.recording;
 
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.player.Player;
 import net.mt1006.mocap.api.v1.extension.MocapRecordingContext;
 import net.mt1006.mocap.api.v1.modifiers.MocapEntityFilter;
 import net.mt1006.mocap.mixin.fields.LevelFields;
 import net.mt1006.mocap.mocap.actions.EntityUpdate;
 import net.mt1006.mocap.mocap.playing.PlaybackManager;
+import net.mt1006.mocap.mocap.settings.Settings;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
@@ -59,11 +61,35 @@ public class EntityTracker
 				continue;
 			}
 
-			if (!filter.isAllowed(entity)) { continue; }
+			boolean riddenByOtherPlayer = false;
+			for (Entity passenger : entity.getPassengers())
+			{
+				if (passenger instanceof Player && passenger != ctx.recordedPlayer)
+				{
+					riddenByOtherPlayer = true;
+					break;
+				}
+			}
+			if (riddenByOtherPlayer) { continue; }
+
+			boolean isTrackedTnt = entity instanceof PrimedTnt && Settings.TRACK_EXPLOSIONS.val;
+			if (!filter.isAllowed(entity) && !isTrackedTnt) { continue; }
 
 			TrackedEntity trackedEntity = map.get(entity);
 			if (trackedEntity == null)
 			{
+				boolean trackedByOther = false;
+				for (RecordingContext otherCtx : RecordingManager.allContexts())
+				{
+					if (otherCtx != this.ctx && otherCtx.getTrackedEntity(entity) != null)
+					{
+						trackedByOther = true;
+						break;
+					}
+				}
+				// If another recording is already tracking this entity, ignore it unless WE are physically riding it!
+				if (trackedByOther && ctx.recordedPlayer.getVehicle() != entity) { continue; }
+
 				trackedEntity = new TrackedEntity(ctx, counter++, entity);
 				map.put(entity, trackedEntity);
 				ctx.addAction(EntityUpdate.addEntity(trackedEntity.id, entity, ctx.config));

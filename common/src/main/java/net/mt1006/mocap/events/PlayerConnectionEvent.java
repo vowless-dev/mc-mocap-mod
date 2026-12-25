@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.command.CommandsContext;
+import net.mt1006.mocap.mocap.playing.PovManager;
 import net.mt1006.mocap.mocap.settings.Settings;
 import net.mt1006.mocap.network.MocapPacketC2S;
 import net.mt1006.mocap.network.MocapPacketS2C;
@@ -30,6 +31,7 @@ public class PlayerConnectionEvent
 
 	public static void onPlayerLeave(ServerPlayer player)
 	{
+		PovManager.restore(player);
 		players.remove(player);
 		CommandsContext.removePlayer(player);
 	}

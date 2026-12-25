@@ -30,11 +30,13 @@ import net.mt1006.mocap.api.v1.extension.actions.MocapStateAction;
 import net.mt1006.mocap.api.v1.extension.actions.MocapTickAction;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
 import net.mt1006.mocap.mocap.actions.ActionType;
-import net.mt1006.mocap.mocap.actions.BlockStateData;
+import net.mt1006.mocap.mocap.actions.Explosion;
+import net.mt1006.mocap.mocap.actions.deprecated.ForkAction;
 import net.mt1006.mocap.mocap.playing.playable.RecordingFile;
 import net.mt1006.mocap.mocap.playing.playback.ActionContext;
 import net.mt1006.mocap.mocap.playing.playback.PreExecuteContext;
 import net.mt1006.mocap.mocap.recording.PositionTracker;
+import net.mt1006.mocap.mocap.settings.Settings;
 import net.mt1006.mocap.utils.EntityData;
 import net.mt1006.mocap.utils.Utils;
 import org.jetbrains.annotations.Nullable;
@@ -74,6 +76,8 @@ public class RecordingData implements MocapRecordingData
 	public final List<MocapAction> actions = new ArrayList<>();
 	public final List<MocapBlockAction> blockActions = new ArrayList<>();
 	public long tickCount = 0;
+	private @Nullable Boolean hasExplosions = null;
+	private final Set<Class<?>> loggedErrors = new HashSet<>();
 
 	public static RecordingData forWriting()
 	{
@@ -111,7 +115,7 @@ public class RecordingData implements MocapRecordingData
 		version = (byte)Math.abs(versionByte);
 		experimentalVersion = (versionByte < 0);
 
-		if (version > RecordingFiles.VERSION)
+		if (version > MocapMod.RECORDING_FORMAT_MAX_READABLE_VERSION)
 		{
 			out.sendFailure("playback.start.error.load_header");
 			return false;
@@ -123,6 +127,12 @@ public class RecordingData implements MocapRecordingData
 		{
 			MocapAction action = ActionType.readAction(reader, this);
 			if (action == null) { return false; }
+
+			if (action instanceof ForkAction forkAction)
+			{
+				actions.addAll(forkAction.convert());
+				continue;
+			}
 
 			actions.add(action);
 			if (action instanceof MocapBlockAction) { blockActions.add((MocapBlockAction)action); }
@@ -303,7 +313,7 @@ public class RecordingData implements MocapRecordingData
 		try
 		{
 			MocapAction nextAction = actions.get(pos);
-			if (!config.getBlockActionsPlayback() && nextAction instanceof BlockStateData) { return MocapAction.Result.OK; }
+			if (!config.getBlockActionsPlayback() && nextAction instanceof MocapBlockAction) { return MocapAction.Result.OK; }
 			if (initialAction)
 			{
 				if (nextAction instanceof MocapTickAction tickAction && tickAction.endsTick()) { return MocapAction.Result.NEXT_TICK; }
@@ -314,8 +324,9 @@ public class RecordingData implements MocapRecordingData
 		}
 		catch (Exception e)
 		{
-			Utils.exception(e, "Exception occurred while executing action!");
-			return MocapAction.Result.ERROR;
+			// it's better to skip a single action than to stop the entire playback
+			if (loggedErrors.add(actions.get(pos).getClass())) { Utils.exception(e, "Exception occurred while executing action, skipping it!"); }
+			return MocapAction.Result.IGNORED;
 		}
 	}
 
@@ -323,9 +334,21 @@ public class RecordingData implements MocapRecordingData
 	{
 		if (entity instanceof Player)
 		{
-			//TODO: recording skin parts
-			EntityData.PLAYER_SKIN_PARTS.set(entity, (byte)0b01111111);
+			setSkinParts(entity);
 		}
+	}
+
+	/** Explosions are only recorded if it's enabled in settings and never by the original version of this mod. */
+	public boolean hasExplosions()
+	{
+		if (hasExplosions == null) { hasExplosions = actions.stream().anyMatch((a) -> a instanceof Explosion); }
+		return hasExplosions;
+	}
+
+	public static void setSkinParts(Entity entity)
+	{
+		//TODO: recording skin parts
+		EntityData.PLAYER_SKIN_PARTS.set(entity, (byte)(Settings.HIDE_CAPES.val ? 0b01111110 : 0b01111111));
 	}
 
 	@Override public Vec3 getStartPos()

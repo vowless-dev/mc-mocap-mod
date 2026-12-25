@@ -1,6 +1,7 @@
 package net.mt1006.mocap.mocap.playing.playback;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.mt1006.mocap.api.v1.controller.config.MocapPlaybackConfig;
 import net.mt1006.mocap.api.v1.controller.playable.*;
@@ -116,6 +117,16 @@ public class ScenePlayback extends Playback
 
 		if (subscenesInactive) { finishOrWaitOnEnd(); }
 		if (subscenesStopped) { stop(); }
+	}
+
+	@Override public void preview()
+	{
+		subscenes.forEach(Playback::preview);
+	}
+
+	@Override public void collectActors(List<Entity> actors)
+	{
+		subscenes.forEach((s) -> s.collectActors(actors));
 	}
 
 	@Override public void stop()

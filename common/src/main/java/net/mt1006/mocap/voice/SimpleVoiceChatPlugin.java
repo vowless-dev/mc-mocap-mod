@@ -1,0 +1,105 @@
+package net.mt1006.mocap.voice;
+
+import de.maxhenkel.voicechat.api.VoicechatConnection;
+import de.maxhenkel.voicechat.api.VoicechatPlugin;
+import de.maxhenkel.voicechat.api.VoicechatServerApi;
+import de.maxhenkel.voicechat.api.audiochannel.EntityAudioChannel;
+import de.maxhenkel.voicechat.api.events.EventRegistration;
+import de.maxhenkel.voicechat.api.events.MicrophonePacketEvent;
+import de.maxhenkel.voicechat.api.events.VoicechatServerStartedEvent;
+import de.maxhenkel.voicechat.api.events.VoicechatServerStoppedEvent;
+import de.maxhenkel.voicechat.api.opus.OpusDecoder;
+import net.minecraft.world.entity.Entity;
+import net.mt1006.mocap.MocapMod;
+import net.mt1006.mocap.mocap.settings.Settings;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.UUID;
+
+/** Only loaded by Simple Voice Chat, it can't be used directly in other classes as this mod is optional. */
+public class SimpleVoiceChatPlugin implements VoicechatPlugin
+{
+	private static final String CATEGORY = "mocap_actors";
+	private static final double DEFAULT_WHISPER_DISTANCE = 24.0;
+
+	@Override public String getPluginId()
+	{
+		return MocapMod.MOD_ID;
+	}
+
+	@Override public void registerEvents(EventRegistration registration)
+	{
+		registration.registerEvent(VoicechatServerStartedEvent.class, SimpleVoiceChatPlugin::onServerStarted);
+		registration.registerEvent(VoicechatServerStoppedEvent.class, (event) -> VoiceChat.setBackend(null));
+		registration.registerEvent(MicrophonePacketEvent.class, SimpleVoiceChatPlugin::onMicrophonePacket);
+	}
+
+	private static void onServerStarted(VoicechatServerStartedEvent event)
+	{
+		VoicechatServerApi api = event.getVoicechat();
+		api.registerVolumeCategory(api.volumeCategoryBuilder().setId(CATEGORY).setName("Actors")
+				.setDescription("Volume of voices played by the Motion Capture mod").build());
+		VoiceChat.setBackend((entity) -> createChannel(api, entity));
+	}
+
+	private static void onMicrophonePacket(MicrophonePacketEvent event)
+	{
+		VoicechatConnection sender = event.getSenderConnection();
+		if (sender == null) { return; }
+
+		VoiceRecorder.onVoice(sender.getPlayer().getUuid(),
+				new VoiceFrame(event.getPacket().getOpusEncodedData().clone(), event.getPacket().isWhispering()));
+	}
+
+	private static @Nullable VoiceChat.Channel createChannel(VoicechatServerApi api, Entity entity)
+	{
+		EntityAudioChannel channel = api.createEntityAudioChannel(UUID.randomUUID(), api.fromEntity(entity));
+		if (channel == null) { return null; }
+
+		channel.setCategory(CATEGORY);
+		double defaultDistance = api.getVoiceChatDistance();
+		double defaultWhisperDistance = api.getServerConfig().getDouble("whisper_distance", DEFAULT_WHISPER_DISTANCE);
+
+		// whispering range is changed proportionally
+		double distance = Settings.VOICE_DISTANCE.val > 0.0 ? Settings.VOICE_DISTANCE.val : defaultDistance;
+		double whisperDistance = defaultWhisperDistance * (distance / defaultDistance);
+		return new Channel(channel, api.createDecoder(), (float)distance, (float)whisperDistance);
+	}
+
+	private record Channel(EntityAudioChannel channel, OpusDecoder decoder, float distance, float whisperDistance) implements VoiceChat.Channel
+	{
+		@Override public void send(VoiceFrame frame)
+		{
+			channel.setWhispering(frame.whispering());
+			channel.setDistance(frame.whispering() ? whisperDistance : distance);
+			channel.send(frame.data());
+		}
+
+		@Override public void flush()
+		{
+			channel.flush();
+		}
+
+		@Override public double getLoudness(VoiceFrame frame)
+		{
+			short[] samples = decoder.decode(frame.data());
+			if (samples == null || samples.length == 0) { return VoiceInteraction.SILENCE; }
+
+			double sum = 0.0;
+			for (short sample : samples)
+			{
+				double value = (double)sample / Short.MAX_VALUE;
+				sum += value * value;
+			}
+
+			// halved for compatibility with Voice Chat Interaction
+			double rms = Math.sqrt(sum / (samples.length / 2.0));
+			return rms > 0.0 ? Math.clamp(20.0 * Math.log10(rms), VoiceInteraction.SILENCE, 0.0) : VoiceInteraction.SILENCE;
+		}
+
+		@Override public void close()
+		{
+			decoder.close();
+		}
+	}
+}

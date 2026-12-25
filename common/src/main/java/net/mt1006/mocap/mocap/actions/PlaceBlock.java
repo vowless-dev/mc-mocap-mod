@@ -28,6 +28,11 @@ public class PlaceBlock implements MocapBlockAction
 		blockPos = reader.readBlockPos();
 	}
 
+	public PlaceBlockSilently toSilentAction()
+	{
+		return new PlaceBlockSilently(previousBlockState.get(), newBlockState.get(), blockPos);
+	}
+
 	@Override public void prepareWrite(MocapRecordingData data)
 	{
 		previousBlockState.prepareWrite(data);

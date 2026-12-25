@@ -13,9 +13,13 @@ import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.mt1006.mocap.command.commands.MocapCommand;
 import net.mt1006.mocap.events.LifecycleEvent;
 import net.mt1006.mocap.events.ServerTickEvent;
@@ -25,6 +29,7 @@ import net.mt1006.mocap.network.MocapPacketC2S;
 import net.mt1006.mocap.network.MocapPacketS2C;
 
 import java.util.Optional;
+import java.util.function.Predicate;
 
 public class MocapModFabric implements ModInitializer, MocapModLoaderInterface
 {
@@ -69,8 +74,13 @@ public class MocapModFabric implements ModInitializer, MocapModLoaderInterface
 		ServerPlayNetworking.send(player, packet);
 	}
 
-	@Override public void sendPacketToServer(MocapPacketC2S packet)
+		@Override public void sendPacketToServer(MocapPacketC2S packet)
 	{
 		ClientPlayNetworking.send(packet);
+	}
+	
+	@Override public Predicate<CommandSourceStack> requirePermission(String permission, PermissionLevel defaultLevel)
+	{
+		return PermissionPredicates.require(Identifier.fromNamespaceAndPath(MocapMod.MOD_ID, permission), defaultLevel);
 	}
 }
