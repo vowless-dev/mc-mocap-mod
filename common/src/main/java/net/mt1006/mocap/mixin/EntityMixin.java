@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.Set;
@@ -26,5 +27,14 @@ public abstract class EntityMixin
 			cir.setReturnValue(false);
 			cir.cancel();
 		}
+	}
+
+	/** Played items don't have gravity, so after being pushed out of a block they would fly away. */
+	@Inject(method = "moveTowardsClosestSpace", at = @At(value = "HEAD"), cancellable = true)
+	private void atMoveTowardsClosestSpace(double x, double y, double z, CallbackInfo ci)
+	{
+		if (!entityTags().contains(PlaybackManager.MOCAP_ENTITY_TAG)) { return; }
+		((Entity)(Object)this).setDeltaMovement(0.0, 0.0, 0.0);
+		ci.cancel();
 	}
 }

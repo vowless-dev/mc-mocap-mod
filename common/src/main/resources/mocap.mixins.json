@@ -11,6 +11,7 @@
 		"LivingEntityMethodMixin",
 		"ServerExplosionMixin",
 		"ServerLevelMixin",
+		"ServerPacketListenerMixin",
 		"ServerPlayerGameModeMixin",
 		"SlimeMixin",
 		"fields.AbstractArrowFields",

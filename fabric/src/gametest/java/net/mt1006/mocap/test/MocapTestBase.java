@@ -110,6 +110,10 @@ abstract class MocapTestBase implements FabricClientGameTest
 	protected void command(String command)
 	{
 		if (countingTests) { return; }
+		boolean valid = server((server) -> !server.getCommands().getDispatcher().parse(command, player(server).createCommandSourceStack()
+				.withPermission(net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS)).getReader().canRead());
+		check(valid, "this isn't a valid command in this version: " + command);
+
 		run((server) -> server.getCommands().performPrefixedCommand(player(server).createCommandSourceStack()
 				.withPermission(net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS), command));
 		ctx.waitTick();

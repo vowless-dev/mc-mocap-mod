@@ -22,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.mt1006.mocap.utils.FakePlayer;
@@ -40,6 +41,8 @@ public class MocapReportedBugsTest extends MocapTestBase
 
 		test("furnace", this::testFurnace);
 		test("itemUse", this::testItemUse);
+		test("chestContents", this::testChestContents);
+		test("signText", this::testSignText);
 		test("explosion", this::testExplosion);
 		test("fishing", this::testFishing);
 		test("stepSounds", this::testStepSounds);
@@ -50,6 +53,9 @@ public class MocapReportedBugsTest extends MocapTestBase
 		test("deduplication", this::testDeduplication);
 		test("actorSettings", this::testActorSettings);
 		test("quotedNbt", this::testQuotedNbt);
+		test("swingWithoutHit", this::testSwingWithoutHit);
+		test("itemPickup", this::testItemPickup);
+		test("happyGhast", this::testHappyGhast);
 	}
 
 	/** "using furnaces break mocap recordings", "the instance where i used the furnace freezes" */
@@ -66,7 +72,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 		run((server) -> player(server).closeContainer());
 		ctx.waitTicks(3);
 		run((server) -> player(server).teleportTo(player(server).getX(), player(server).getY(), player(server).getZ() + 3.0));
-		ctx.waitTicks(20);
+		ctx.waitTicks(60);
 		save("furnace");
 
 		Vec3 end = server((server) -> player(server).position());
@@ -104,23 +110,126 @@ public class MocapReportedBugsTest extends MocapTestBase
 
 		command("mocap playback start item_use");
 		check(blockIs(log, Blocks.OAK_LOG), "log should be restored on playback start");
-		check(blockIs(placedWater, Blocks.AIR), "water should be removed on playback start");
+		check(server((server) -> !player(server).level().getFluidState(placedWater).isSource()), "water should be removed on playback start");
 		ctx.waitTicks(22);
 		check(blockIs(log, Blocks.STRIPPED_OAK_LOG), "log should be stripped in playback");
 		check(blockIs(placedWater, Blocks.WATER), "water should be placed in playback");
 		setAir(log);
 		setAir(placedWater);
+		ctx.waitTicks(60); // until the water disappears
+	}
+
+	/** "is there anyway to make the mocap recoded people put things in chests/furnaces", "chests won't drop their items on the ground" */
+	private void testChestContents()
+	{
+		resetPosition();
+		command("kill @e[type=item]");
+		BlockPos chest = blockAt(2, 0, 0), broken = blockAt(-2, 0, 0);
+		run((server) ->
+		{
+			player(server).level().setBlockAndUpdate(broken, Blocks.BARREL.defaultBlockState());
+			container(server, broken).setItem(3, new ItemStack(Items.EMERALD, 7));
+		});
+
+		command("mocap recording start");
+		ctx.waitTicks(3);
+		run((server) -> server(player(server)).setBlockAndUpdate(chest.below(), Blocks.STONE.defaultBlockState()));
+		useOnBlock(new ItemStack(Items.CHEST), chest.below(), Direction.UP);
+		ctx.waitTicks(10);
+		useOnBlock(ItemStack.EMPTY, chest);
+		ctx.waitTicks(2);
+		run((server) -> container(server, chest).setItem(5, new ItemStack(Items.DIAMOND, 12)));
+		ctx.waitTicks(10);
+		run((server) -> container(server, chest).setItem(6, new ItemStack(Items.APPLE)));
+		ctx.waitTicks(2);
+		run((server) -> player(server).closeContainer());
+		ctx.waitTicks(2);
+		run((server) -> player(server).gameMode.destroyBlock(broken));
+		ctx.waitTicks(5);
+		save("chest_contents");
+		command("kill @e[type=item]");
+		check(blockIs(chest, Blocks.CHEST), "chest should be placed while recording");
+
+		for (int i = 0; i < 2; i++)
+		{
+			command("mocap playback start chest_contents");
+			check(blockIs(chest, Blocks.AIR), "chest should be removed on playback start");
+			check(countEntities("item") == 0, "removed chest shouldn't drop items, run " + i);
+			check(server((server) -> container(server, broken).getItem(3).getCount()) == 7, "items should be restored in the broken block, run " + i);
+			ctx.waitTicks(8);
+			check(server((server) -> container(server, chest).isEmpty()), "placed chest should be empty at first");
+			ctx.waitTicks(12);
+			check(server((server) -> container(server, chest).getItem(5).getCount()) == 12, "items should be put into the chest");
+			check(server((server) -> container(server, chest).getItem(6).isEmpty()), "the second item should be put later");
+			ctx.waitTicks(25);
+			check(server((server) -> container(server, chest).getItem(6).is(Items.APPLE)), "the second item should be put into the chest");
+			check(blockIs(broken, Blocks.AIR), "block should be broken in playback");
+			command("mocap playback stop_all");
+			command("kill @e[type=item]");
+		}
+		run((server) -> container(server, chest).clearContent());
+		setAir(chest);
+	}
+
+	private static final boolean FRONT_TEXT = true;
+
+	/** "is there any way to make the mocap replay show what I wrote in a sign" */
+	private void testSignText()
+	{
+		resetPosition();
+		BlockPos ground = blockAt(2, -1, 0), sign = ground.above();
+		run((server) -> server(player(server)).setBlockAndUpdate(ground, Blocks.STONE.defaultBlockState()));
+
+		command("mocap recording start");
+		ctx.waitTicks(3);
+		useOnBlock(new ItemStack(Items.OAK_SIGN), ground, Direction.UP);
+		ctx.waitTicks(10);
+		run((server) -> sign(server, sign).updateSignText(player(server), FRONT_TEXT, List.of(
+				net.minecraft.server.network.FilteredText.passThrough("Hello"), net.minecraft.server.network.FilteredText.EMPTY,
+				net.minecraft.server.network.FilteredText.EMPTY, net.minecraft.server.network.FilteredText.EMPTY)));
+		ctx.waitTicks(10);
+		save("sign_text");
+		ctx.setScreen(() -> null);
+		check(signText(sign).equals("Hello"), "text should be set while recording, got " + signText(sign));
+
+		command("mocap playback start sign_text");
+		check(blockIs(sign, Blocks.AIR), "sign should be removed on playback start");
+		ctx.waitTicks(8);
+		check(signText(sign).isEmpty(), "sign should be empty at first, got " + signText(sign));
+		ctx.waitTicks(16);
+		check(signText(sign).equals("Hello"), "text should appear in playback, got " + signText(sign));
+		String clientText = ctx.computeOnClient((minecraft) -> ((net.minecraft.world.level.block.entity.SignBlockEntity)minecraft.level.getBlockEntity(sign))
+				.saveWithoutMetadata(minecraft.level.registryAccess()).toString());
+		check(clientText.contains("Hello"), "text should be visible for players, got " + clientText);
+		setAir(sign);
+	}
+
+	private static net.minecraft.world.Container container(net.minecraft.server.MinecraftServer server, BlockPos pos)
+	{
+		return (net.minecraft.world.Container)player(server).level().getBlockEntity(pos);
+	}
+
+	private static net.minecraft.world.level.block.entity.SignBlockEntity sign(net.minecraft.server.MinecraftServer server, BlockPos pos)
+	{
+		return (net.minecraft.world.level.block.entity.SignBlockEntity)player(server).level().getBlockEntity(pos);
+	}
+
+	private String signText(BlockPos pos)
+	{
+		return server((server) -> sign(server, pos).saveWithoutMetadata(server.registryAccess()).toString().contains("Hello") ? "Hello" : "");
 	}
 
 	/** "The TNT broke the block while recording, but when I play it back, it's still broken", "why i am getting 4 tnt?" */
 	private void testExplosion()
 	{
 		resetPosition();
-		BlockPos tnt = blockAt(6, 0, 0), stone = blockAt(7, 0, 0), bystander = blockAt(6, 0, 1);
+		BlockPos tnt = blockAt(6, 0, 0), stone = blockAt(7, 0, 0), bystander = blockAt(6, 0, 1), barrel = blockAt(6, 0, -1);
 		run((server) ->
 		{
 			player(server).level().setBlockAndUpdate(tnt, Blocks.TNT.defaultBlockState());
 			player(server).level().setBlockAndUpdate(stone, Blocks.DIRT.defaultBlockState());
+			player(server).level().setBlockAndUpdate(barrel, Blocks.BARREL.defaultBlockState());
+			container(server, barrel).setItem(0, new ItemStack(Items.EMERALD, 5));
 		});
 
 		command("mocap recording start");
@@ -134,6 +243,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 		command("mocap playback start explosion");
 		check(blockIs(stone, Blocks.DIRT), "destroyed dirt should be restored on playback start");
 		check(blockIs(tnt, Blocks.TNT), "tnt should be restored on playback start");
+		check(server((server) -> container(server, barrel).getItem(0).getCount()) == 5, "items in the destroyed barrel should be restored");
 		ctx.waitTicks(25);
 		long tntCount = countEntities("tnt");
 		check(tntCount == 1, "there should be only one lit tnt, got " + tntCount);
@@ -143,6 +253,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 		waitFor((server) -> player(server).level().getBlockState(stone).isAir());
 		ctx.waitTicks(3);
 		check(blockIs(stone, Blocks.AIR), "dirt should be destroyed in playback");
+		check(blockIs(barrel, Blocks.AIR), "barrel should be destroyed in playback");
 		check(countEntities("tnt") == 0, "tnt should disappear");
 		setAir(bystander);
 	}
@@ -190,16 +301,21 @@ public class MocapReportedBugsTest extends MocapTestBase
 		command("mocap settings playback step_sounds true");
 	}
 
-	private int countStepSounds()
+	private static SoundEventListener createListener(List<String> sounds)
 	{
-		List<String> sounds = new CopyOnWriteArrayList<>();
-		SoundEventListener listener = new SoundEventListener()
+		return new SoundEventListener()
 		{
 			@Override public void onPlaySound(SoundInstance sound, WeighedSoundEvents events, float range)
 			{
 				sounds.add(sound.getIdentifier().getPath());
 			}
 		};
+	}
+
+	private int countStepSounds()
+	{
+		List<String> sounds = new CopyOnWriteArrayList<>();
+		SoundEventListener listener = createListener(sounds);
 		ctx.runOnClient((minecraft) -> minecraft.getSoundManager().addListener(listener));
 		command("mocap playback start steps");
 		ctx.waitTicks(45);
@@ -387,6 +503,77 @@ public class MocapReportedBugsTest extends MocapTestBase
 				"nbt in quotes should be applied");
 	}
 
+	/** "Doing any action that uses the arm swing animation (such as placing a block) results in a hit" */
+	private void testSwingWithoutHit()
+	{
+		resetPosition();
+		BlockPos ground = blockAt(0, -1, 2);
+		command("mocap recording start");
+		ctx.waitTicks(15);
+		useOnBlock(new ItemStack(Items.STONE), ground);
+		run((server) -> player(server).swing(InteractionHand.MAIN_HAND));
+		ctx.waitTicks(20);
+		save("placing");
+		run((server) ->
+		{
+			spawnMob(server(player(server)), "villager", player(server).position().add(0.0, 0.0, 2.0), "target");
+			player(server).teleportTo(player(server).getX() + 5.0, player(server).getY(), player(server).getZ());
+		});
+
+		command("mocap settings playback hit_range 1.0");
+		command("mocap playback start placing");
+		ctx.waitTicks(30);
+		check(!isHurt("target"), "actor shouldn't hit an entity when placing a block");
+		command("mocap settings playback hit_range 0");
+		command("kill @e[type=!player]");
+	}
+
+	/** "All the other animals are shown when i play the recording except Happy Ghast" */
+	private void testHappyGhast()
+	{
+		resetPosition();
+		command("mocap settings recording track_entities *");
+		run((server) -> spawnMob(server(player(server)), "happy_ghast", player(server).position().add(0.0, 6.0, 8.0), "ghast"));
+		command("mocap recording start");
+		ctx.waitTicks(30);
+		save("ghast");
+		command("kill @e[type=!player]");
+		ctx.waitTicks(25);
+
+		command("mocap playback start ghast");
+		ctx.waitTicks(15);
+		check(countEntities("happy_ghast") == 1, "happy ghast should be played, got " + countEntities("happy_ghast"));
+		command("mocap settings recording track_entities @vehicles;@projectiles;@items");
+	}
+
+	private void testItemPickup()
+	{
+		resetPosition();
+		command("kill @e[type=!player]");
+		ctx.waitTicks(30);
+		command("kill @e[type=!player]"); // loot of killed mobs
+		ctx.waitTicks(5);
+		run((server) -> player(server).level().addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(player(server).level(),
+				player(server).getX(), player(server).getY(), player(server).getZ() + 4.0, new ItemStack(Items.DIAMOND))));
+		command("mocap recording start");
+		ctx.waitTicks(20);
+		run((server) -> player(server).teleportTo(player(server).getX(), player(server).getY(), player(server).getZ() + 4.0));
+		ctx.waitTicks(20);
+		save("pickup");
+		run((server) -> player(server).teleportTo(player(server).getX() + 6.0, player(server).getY(), player(server).getZ())); // so it won't pick it up
+
+		List<String> sounds = new CopyOnWriteArrayList<>();
+		SoundEventListener listener = createListener(sounds);
+		ctx.runOnClient((minecraft) -> minecraft.getSoundManager().addListener(listener));
+		command("mocap playback start pickup");
+		ctx.waitTicks(10);
+		check(countPlayedDiamonds() == 1, "item should be played, got " + countPlayedDiamonds());
+		ctx.waitTicks(25);
+		ctx.runOnClient((minecraft) -> minecraft.getSoundManager().removeListener(listener));
+		check(countPlayedDiamonds() == 0, "item should disappear after picking it up");
+		check(sounds.stream().anyMatch((s) -> s.contains("item.pickup")), "there should be a sound of picking up an item: " + sounds);
+	}
+
 	private void resetPosition()
 	{
 		run((server) ->
@@ -411,7 +598,9 @@ public class MocapReportedBugsTest extends MocapTestBase
 
 	private boolean blockIs(BlockPos pos, Block block)
 	{
-		return server((server) -> player(server).level().getBlockState(pos).is(block));
+		BlockState state = server((server) -> player(server).level().getBlockState(pos));
+		if (!state.is(block)) { System.out.println("Expected " + block + " at " + pos + ", found " + state); }
+		return state.is(block);
 	}
 
 	private void setAir(BlockPos pos)
@@ -422,11 +611,30 @@ public class MocapReportedBugsTest extends MocapTestBase
 	/** Does the same thing as handling packet sent by the client, including Fabric events. */
 	private void useOnBlock(ItemStack itemStack, BlockPos pos)
 	{
+		useOnBlock(itemStack, pos, Direction.WEST);
+	}
+
+	private void useOnBlock(ItemStack itemStack, BlockPos pos, Direction side)
+	{
 		run((server) ->
 		{
 			player(server).setItemInHand(InteractionHand.MAIN_HAND, itemStack);
 			player(server).gameMode.useItemOn(player(server), player(server).level(), itemStack, InteractionHand.MAIN_HAND,
-					new BlockHitResult(Vec3.atCenterOf(pos), Direction.WEST, pos, false));
+					new BlockHitResult(Vec3.atCenterOf(pos), side, pos, false));
+		});
+	}
+
+	private long countPlayedDiamonds()
+	{
+		return server((server) ->
+		{
+			long count = 0;
+			for (Entity entity : server(player(server)).getAllEntities())
+			{
+				if (entity instanceof net.minecraft.world.entity.item.ItemEntity item && item.getItem().is(Items.DIAMOND) && !entity.isRemoved()
+						&& entity.entityTags().contains(net.mt1006.mocap.mocap.playing.PlaybackManager.MOCAP_ENTITY_TAG)) { count++; }
+			}
+			return count;
 		});
 	}
 

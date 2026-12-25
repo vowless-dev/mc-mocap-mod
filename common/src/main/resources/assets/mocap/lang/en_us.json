@@ -269,6 +269,7 @@
   "mocap.settings.info.about.chat_recording": "Enables player chat messages recording",
   "mocap.settings.info.about.show_timer": "Displays duration of the current recording above the hotbar",
   "mocap.settings.info.about.track_explosions": "Records explosions (within entity tracking distance) and blocks destroyed by them",
+  "mocap.settings.info.about.record_block_data": "Records contents of used blocks (items in chests and furnaces, text of signs, etc.)",
   "mocap.settings.info.about.record_voice": "Records voice of recorded players (requires Simple Voice Chat)",
   "mocap.settings.info.about.play_voice": "Plays recorded voices, only when playback speed is 1 (requires Simple Voice Chat)",
   "mocap.settings.info.about.voice_distance": "Range of recorded voices in blocks (0 - the same as for players)",
@@ -282,6 +283,7 @@
   "mocap.settings.info.about.entities_after_playback": "Determines what will happen with entities after playback (remove - remove; kill - kill with animation; left_untouched - left untouched; release_as_normal - release it as a normal entity)",
   "mocap.settings.info.about.block_actions_playback": "Plays back placing, destroying, and interacting with blocks",
   "mocap.settings.info.about.block_initialization": "At the playback start sets block states to those before the start of recording",
+  "mocap.settings.info.about.play_block_data": "Changes contents of blocks in playback, note that current contents are replaced with the recorded ones",
   "mocap.settings.info.about.block_allow_scaled": "Allows playback of block actions with scene scaled by natural number. Note that it may cause major destruction of the terrain, so it's recommended to make backup of your world before using it.",
   "mocap.settings.info.about.drop_from_blocks": "Enables drop from destroyed blocks (recommended with item entities excluded from playback to prevent duplicates)",
   "mocap.settings.info.about.start_as_recorded": "Makes playback start as recorded player, rather than player starting playback. In case of saved recordings you need to start them with \"assign_player_name\" enabled.",
@@ -296,6 +298,7 @@
   "mocap.settings.info.about.hide_nametags": "Hides name tags of all actors",
   "mocap.settings.info.about.actor_health": "Sets maximum health of actors, 20 is 10 hearts (0 - default health). It only matters with \"invulnerable_playback\" disabled.",
   "mocap.settings.info.about.step_sounds": "Makes actors and other played entities play step sounds",
+  "mocap.settings.info.about.pickup_animation": "Items picked up by the recorded player fly to the actor",
   "mocap.settings.info.about.deduplicate_entities": "Prevents the same entity from appearing multiple times, if it was recorded in more than one recording of a scene",
 
   "mocap.settings.info.about.fluent_movements": "Sets distance to played entity for player to receive additional packets for more fluent movements (>0 - distance in blocks; 0 - disable fluent movements; -1 - no limit)",
