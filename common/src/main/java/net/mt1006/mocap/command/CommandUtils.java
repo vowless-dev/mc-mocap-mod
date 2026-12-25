@@ -1,5 +1,7 @@
 package net.mt1006.mocap.command;
 
+import org.apache.commons.lang3.StringUtils;
+import net.mt1006.mocap.api.v1.io.CommandOutput;
 import com.mojang.brigadier.Command;
 import net.minecraft.commands.arguments.BooleanArgument;
 import net.minecraft.commands.arguments.DoubleArgument;
@@ -246,6 +248,38 @@ public class CommandUtils
 			default -> 20.0;
 		};
 		return (int)Math.round(Double.parseDouble(matcher.group(1)) * ticksPerUnit);
+	}
+
+	/** Finds existing recording or scene. Dot before name of a scene may be omitted, if there is no recording with the same name. */
+	public static @Nullable String findPlayable(CommandOutput out, String name)
+	{
+		// names of extension playables aren't known
+		if (name.startsWith("+") || CommandSuggestions.inputSet.contains(name)) { return name; }
+		if (CommandSuggestions.inputSet.contains("." + name)) { return "." + name; }
+
+		String similarName = findSimilarName(name);
+		if (similarName == null) { out.sendFailure("playback.start.error.not_found", name); }
+		else { out.sendFailure("playback.start.error.not_found.similar", name, similarName); }
+		return null;
+	}
+
+	private static @Nullable String findSimilarName(String name)
+	{
+		String withoutDot = name.startsWith(".") ? name.substring(1) : name;
+		String bestName = null;
+		int bestDistance = Math.max(withoutDot.length() / 3, 1) + 1;
+
+		for (String input : CommandSuggestions.inputSet)
+		{
+			if (input.startsWith("-") || input.startsWith("+")) { continue; }
+			int distance = StringUtils.getLevenshteinDistance(withoutDot, input.startsWith(".") ? input.substring(1) : input);
+			if (distance < bestDistance)
+			{
+				bestDistance = distance;
+				bestName = input;
+			}
+		}
+		return bestName;
 	}
 
 	public static @Nullable String getNode(List<? extends ParsedCommandNode<?>> nodes, int pos)

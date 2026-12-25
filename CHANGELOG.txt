@@ -1,5 +1,11 @@
--Added GUI for recording, managing recordings and scenes, controlling playbacks and changing settings (opened with M by default).
+-Added GUI for recording, managing recordings and scenes, controlling playbacks and changing settings (opened with K by default).
 -Added keybinds to open GUI, start/stop recording and stop all playbacks.
+-Added recording and playing voices from Simple Voice Chat, with settings "record_voice", "play_voice", "voice_distance" and "voice_vibrations".
+-Added shorter commands - "/mocap record", "/mocap play" and "/mocap stop".
+-Added buttons in chat to save, discard and stop recordings and playbacks.
+-Names of scenes no longer need a dot in "/mocap play" and "/mocap playback start", and there is a hint when the name is misspelled.
+-Playback id is now optional if there is only one playback, name is now optional in "/mocap recording save".
+-Scenes are now created automatically by "/mocap scenes add_to".
 -Added command to save part of a recording as a new one - "/mocap recordings trim".
 -Added command to start playback at the given position - "/mocap playback start_at".
 -Added command to show start positions of actors - "/mocap playback preview".

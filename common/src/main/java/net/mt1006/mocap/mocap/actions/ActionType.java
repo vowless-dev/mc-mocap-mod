@@ -5,6 +5,7 @@ import net.mt1006.mocap.api.v1.extension.MocapExtension;
 import net.mt1006.mocap.api.v1.extension.MocapRecordingData;
 import net.mt1006.mocap.api.v1.extension.actions.MocapAction;
 import net.mt1006.mocap.api.v1.extension.actions.MocapStateAction;
+import net.mt1006.mocap.mocap.actions.deprecated.ForkAction;
 import net.mt1006.mocap.mocap.actions.deprecated.HeadRotation;
 import net.mt1006.mocap.mocap.actions.deprecated.MovementLegacy;
 import net.mt1006.mocap.mocap.actions.deprecated.SetEffectColor;
@@ -43,7 +44,7 @@ public enum ActionType
 	BREAK_BLOCK_PROGRESS(20, (MocapAction.FromReaderOnly)BreakBlockProgress::new),
 	MOVEMENT(21, Movement::new),
 	SKIP_TICKS(22, SkipTicks::new),
-	DIE(23, Die::readLegacy),
+	DIE(23, (reader) -> Die.INSTANCE),
 	RESPAWN(24, (reader) -> Respawn.INSTANCE),
 	CHAT_MESSAGE(25, ChatMessage::new),
 	SET_SPECTATOR(26, SetSpectator::new, SetSpectator::new),
@@ -51,11 +52,9 @@ public enum ActionType
 	CLOSE_CONTAINER(28, (reader) -> CloseContainer.INSTANCE),
 	SET_EFFECT_PARTICLES(29, SetEffectParticles::new, SetEffectParticles::fromEntity),
 	SET_NON_PLAYER_ENTITY_DATA(30, SetNonPlayerEntityData::new, SetNonPlayerEntityData::fromEntity),
-	DIE_WITH_MESSAGE(31, Die::new),
-	LEAVE(32, Leave::new),
-	SET_SCOREBOARD_SCORE(33, (MocapAction.FromReaderOnly)SetScoreboardScore::new),
-	EXPLOSION(34, (MocapAction.FromReaderOnly)Explosion::new),
-	VOICE(35, (MocapAction.FromReaderOnly)Voice::new);
+	DIE_WITH_MESSAGE(31, (MocapAction.FromReaderOnly)ForkAction.DieWithMessage::new), // deprecated
+	LEAVE_WITH_MESSAGE(32, (MocapAction.FromReaderOnly)ForkAction.LeaveWithMessage::new), // deprecated
+	SET_SCOREBOARD_SCORE(33, (MocapAction.FromReaderOnly)ForkAction.ScoreboardScore::new); // deprecated
 
 	public final byte id;
 
@@ -178,6 +177,10 @@ public enum ActionType
 			if (fromEntity == null && instance instanceof MocapStateAction)
 			{
 				throw new RuntimeException("Tried to register MocapStateAction without \"fromEntity\" constructor!");
+			}
+			else if (fromEntity != null && !(instance instanceof MocapStateAction))
+			{
+				throw new RuntimeException("Tried to add \"fromEntity\" constructor for action which isn't state action!");
 			}
 
 			if (id > 254) { throw new RuntimeException("Tried to register an Action with ID higher than 254!"); }

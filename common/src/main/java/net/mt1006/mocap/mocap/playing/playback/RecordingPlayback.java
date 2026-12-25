@@ -1,7 +1,6 @@
 package net.mt1006.mocap.mocap.playing.playback;
 
 import com.google.common.collect.Iterables;
-import net.mt1006.mocap.utils.ImpersonateCompat;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import net.minecraft.core.registries.Registries;
@@ -195,13 +194,13 @@ public class RecordingPlayback extends Playback
 				if (entity instanceof ServerPlayer) { sourcePlayer = (ServerPlayer)entity; }
 
 				if (sourcePlayer != null) {
-					profileName = ImpersonateCompat.getShownName(sourcePlayer);
+					profileName = sourcePlayer.getGameProfile().name();
 					ProfileUtils.Profile fetched = ProfileUtils.getProfile(info.getServer(), MocapPlayerNameHandling.IGNORE_AND_REPLACE_CASING, profileName, true);
 					Property skinProp = fetched.skin != null ? fetched.skin : Iterables.getFirst(sourcePlayer.getGameProfile().properties().get("textures"), null);
 					return fetchSkin ? ProfileUtils.Profile.withSkin(profileName, skinProp) : ProfileUtils.Profile.withoutSkin(profileName);
-				} else {
-					profileName = "Player";
 				}
+				else if (!playerList.getPlayers().isEmpty()) { profileName = playerList.getPlayers().get(0).getGameProfile().name(); }
+				else { profileName = "Player"; }
 			}
 		}
 
@@ -344,7 +343,7 @@ public class RecordingPlayback extends Playback
 					return;
 
 				case END:
-					if (recording.endsWithDeath) { new Die((String)null).execute(ctx); }
+					if (recording.endsWithDeath) { Die.INSTANCE.execute(ctx); }
 					finishOrWaitOnEnd();
 					return;
 

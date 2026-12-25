@@ -6,7 +6,7 @@
 	"environment": "*",
 	"entrypoints":
 	{
-		"fabric-client-gametest": ["net.mt1006.mocap.test.MocapClientTest", "net.mt1006.mocap.test.MocapReportedBugsTest", "net.mt1006.mocap.test.MocapVoiceTest"], "voicechat": ["net.mt1006.mocap.test.VoiceTestPlugin"]
+		"fabric-client-gametest": ["net.mt1006.mocap.test.MocapClientTest", "net.mt1006.mocap.test.MocapReportedBugsTest", "net.mt1006.mocap.test.MocapCommandsTest", "net.mt1006.mocap.test.MocapVoiceTest"], "voicechat": ["net.mt1006.mocap.test.VoiceTestPlugin"]
 	},
 	"depends": { "mocap": "*" }
 }

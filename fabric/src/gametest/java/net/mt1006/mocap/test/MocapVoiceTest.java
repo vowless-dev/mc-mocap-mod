@@ -44,7 +44,7 @@ public class MocapVoiceTest extends MocapTestBase
 		check(!sounds.getFirst().whispering() && sounds.getLast().whispering(), "whispering should be recorded");
 		check(sounds.getLast().distance() < sounds.getFirst().distance(), "whispering should have shorter range");
 
-		command("mocap recordings trim voice voice_trimmed 1.0 5.0");
+		command("mocap recordings trim voice 1.0 end voice_trimmed");
 		int trimmed = countFrames("voice_trimmed");
 		check(trimmed > 5 && trimmed < recorded - 5, "only part of the voice should be left after trimming, got " + trimmed);
 

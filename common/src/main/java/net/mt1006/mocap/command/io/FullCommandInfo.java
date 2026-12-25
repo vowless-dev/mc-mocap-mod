@@ -1,6 +1,5 @@
 package net.mt1006.mocap.command.io;
 
-import net.mt1006.mocap.utils.ImpersonateCompat;
 import net.minecraft.commands.arguments.BooleanArgument;
 import net.minecraft.commands.arguments.DoubleArgument;
 import net.minecraft.commands.arguments.IntegerArgument;
@@ -159,31 +158,7 @@ public class FullCommandInfo implements CommandInfo
 	{
 		if (name == null || name.isEmpty()) { return null; }
 
-		// exact match on display name (including Impersonate)
-		for (ServerPlayer player : server.getPlayerList().getPlayers())
-		{
-			if (ImpersonateCompat.getShownName(player).equals(name)) { return player; }
-		}
-
-		// case-insensitive match on display name (including Impersonate)
-		for (ServerPlayer player : server.getPlayerList().getPlayers())
-		{
-			if (ImpersonateCompat.getShownName(player).equalsIgnoreCase(name)) { return player; }
-		}
-
-		// exact match on actual username
-		for (ServerPlayer player : server.getPlayerList().getPlayers())
-		{
-			if (player.getGameProfile().name().equals(name)) { return player; }
-		}
-
-		// case-insensitive match on actual username
-		for (ServerPlayer player : server.getPlayerList().getPlayers())
-		{
-			if (player.getGameProfile().name().equalsIgnoreCase(name)) { return player; }
-		}
-
-		return null;
+		return server.getPlayerList().getPlayerByName(name); // not case-sensitive
 	}
 
 	public @Nullable MocapPlayerSkin getPlayerSkin()

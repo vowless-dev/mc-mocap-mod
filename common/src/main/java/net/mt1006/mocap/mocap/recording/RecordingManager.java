@@ -1,5 +1,8 @@
 package net.mt1006.mocap.mocap.recording;
 
+import net.mt1006.mocap.utils.Utils;
+import net.mt1006.mocap.command.ChatButtons;
+import net.minecraft.network.chat.Component;
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
 import net.minecraft.server.level.ServerPlayer;
@@ -204,7 +207,17 @@ public class RecordingManager
 					? "recording.stop.stopped.stop_tip"
 					: "recording.stop.stopped.discard_tip");
 		}
+		if (sourcePlayer != null) { sendStopButtons(ctx, sourcePlayer); }
 		return true;
+	}
+
+	private static void sendStopButtons(RecordingContext ctx, ServerPlayer player)
+	{
+		String name = RecordingFiles.getFreeName(ctx.recordedPlayer.getName().getString());
+		Utils.sendComponent(player, Component.empty()
+				.append(ChatButtons.run("recording.stop.stopped.button.save", String.format("/mocap recording save %s %s", name, ctx.id.str), name)).append(" ")
+				.append(ChatButtons.suggest("recording.stop.stopped.button.save_as", "/mocap recording save ")).append(" ")
+				.append(ChatButtons.run("recording.stop.stopped.button.discard", "/mocap recording discard " + ctx.id.str)));
 	}
 
 	public static boolean shouldSuggestQuickDiscard(RecordingContext ctx, @Nullable ServerPlayer source)
@@ -255,7 +268,7 @@ public class RecordingManager
 		return true;
 	}
 
-	public static @Nullable RecordingContext resolveSingle(CommandInfo info, String id)
+	public static @Nullable RecordingContext resolveSingle(CommandInfo info, @Nullable String id)
 	{
 		ResolvedContexts resolvedContexts = ResolvedContexts.resolve(info, id, false);
 		return (resolvedContexts != null && resolvedContexts.isSingle) ? resolvedContexts.list.iterator().next() : null;

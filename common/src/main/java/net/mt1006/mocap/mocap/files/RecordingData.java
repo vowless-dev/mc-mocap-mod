@@ -31,6 +31,7 @@ import net.mt1006.mocap.api.v1.extension.actions.MocapTickAction;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
 import net.mt1006.mocap.mocap.actions.ActionType;
 import net.mt1006.mocap.mocap.actions.Explosion;
+import net.mt1006.mocap.mocap.actions.deprecated.ForkAction;
 import net.mt1006.mocap.mocap.playing.playable.RecordingFile;
 import net.mt1006.mocap.mocap.playing.playback.ActionContext;
 import net.mt1006.mocap.mocap.playing.playback.PreExecuteContext;
@@ -114,7 +115,7 @@ public class RecordingData implements MocapRecordingData
 		version = (byte)Math.abs(versionByte);
 		experimentalVersion = (versionByte < 0);
 
-		if (version > RecordingFiles.VERSION)
+		if (version > MocapMod.RECORDING_FORMAT_MAX_READABLE_VERSION)
 		{
 			out.sendFailure("playback.start.error.load_header");
 			return false;
@@ -126,6 +127,12 @@ public class RecordingData implements MocapRecordingData
 		{
 			MocapAction action = ActionType.readAction(reader, this);
 			if (action == null) { return false; }
+
+			if (action instanceof ForkAction forkAction)
+			{
+				actions.addAll(forkAction.convert());
+				continue;
+			}
 
 			actions.add(action);
 			if (action instanceof MocapBlockAction) { blockActions.add((MocapBlockAction)action); }
@@ -331,7 +338,7 @@ public class RecordingData implements MocapRecordingData
 		}
 	}
 
-	/** Explosions are only recorded since subversion 4 and only if it's enabled in settings. */
+	/** Explosions are only recorded if it's enabled in settings and never by the original version of this mod. */
 	public boolean hasExplosions()
 	{
 		if (hasExplosions == null) { hasExplosions = actions.stream().anyMatch((a) -> a instanceof Explosion); }

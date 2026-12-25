@@ -155,7 +155,7 @@ public class ChangeItem implements MocapStateAction
 		ID_ONLY(1, true, false),
 		ID_AND_NBT(2, true, true),
 		ID_AND_COMPONENTS(3, true, true),
-		WITH_COUNT(4, true, true); // components (may be empty) and item count, used for stacks bigger than 1
+		WITH_COUNT(4, true, true); // read-only, replaced with ItemCounts
 
 		private static final ItemDataType[] VALUES = values();
 		public final byte id;
@@ -199,14 +199,14 @@ public class ChangeItem implements MocapStateAction
 		private ItemData(ItemStack itemStack, DynamicOps<Tag> ops)
 		{
 			item = itemStack.getItem();
-			count = itemStack.getCount();
+			count = 1;
 			Tag tag;
 			try { tag = ItemStack.CODEC.encodeStart(ops, itemStack).getOrThrow(); }
 			catch (Exception exception) { tag = null; }
 
 			if (!(tag instanceof CompoundTag) || !((CompoundTag)tag).contains("components"))
 			{
-				type = count > 1 ? ItemDataType.WITH_COUNT : ItemDataType.ID_ONLY;
+				type = ItemDataType.ID_ONLY;
 				data = "";
 				return;
 			}
@@ -214,12 +214,12 @@ public class ChangeItem implements MocapStateAction
 			Tag componentsTag = ((CompoundTag)tag).get("components");
 			if (!(componentsTag instanceof CompoundTag))
 			{
-				type = count > 1 ? ItemDataType.WITH_COUNT : ItemDataType.ID_ONLY;
+				type = ItemDataType.ID_ONLY;
 				data = "";
 				return;
 			}
 
-			type = count > 1 ? ItemDataType.WITH_COUNT : ItemDataType.ID_AND_COMPONENTS;
+			type = ItemDataType.ID_AND_COMPONENTS;
 			data = componentsTag.toString();
 		}
 
@@ -246,7 +246,7 @@ public class ChangeItem implements MocapStateAction
 
 		public boolean differs(ItemData itemData)
 		{
-			return type != itemData.type || item != itemData.item || count != itemData.count || !data.equals(itemData.data);
+			return type != itemData.type || item != itemData.item || !data.equals(itemData.data);
 		}
 
 		public void prepareWrite(MocapRecordingData recordingData)
@@ -258,10 +258,12 @@ public class ChangeItem implements MocapStateAction
 		{
 			if (idToWrite == -1) { throw new RuntimeException("ItemData write wasn't prepared!"); }
 
-			writer.addByte(type.id);
-			if (type.hasId) { writer.addInt(idToWrite); }
-			if (type.hasData) { writer.addString(data); }
-			if (type == ItemDataType.WITH_COUNT) { writer.addPackedInt(count); }
+			ItemDataType writtenType = type != ItemDataType.WITH_COUNT ? type
+					: (data.isEmpty() ? ItemDataType.ID_ONLY : ItemDataType.ID_AND_COMPONENTS);
+
+			writer.addByte(writtenType.id);
+			if (writtenType.hasId) { writer.addInt(idToWrite); }
+			if (writtenType.hasData) { writer.addString(data); }
 		}
 
 		public ItemStack getItemStack(DynamicOps<Tag> ops)

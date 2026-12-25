@@ -5,6 +5,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.gameevent.GameEvent;
+import net.mt1006.mocap.mocap.settings.Settings;
 
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -20,7 +21,7 @@ public class VoiceInteraction
 
 	public static void onVoice(Entity entity, VoiceChat.Channel channel, VoiceFrame frame)
 	{
-		if (frame.isEnd() || frame.whispering() || entity.isShiftKeyDown()) { return; }
+		if (!Settings.VOICE_VIBRATIONS.val || frame.isEnd() || frame.whispering() || entity.isShiftKeyDown()) { return; }
 
 		Holder<GameEvent> event = BuiltInRegistries.GAME_EVENT.get(EVENT_ID).orElse(null);
 		if (event == null) { return; }

@@ -53,4 +53,11 @@ public interface MocapRecordingConfig
 	MocapNbtRecordingMode getNbtRecordingMode();
 
 	void setNbtRecordingMode(@Nullable MocapNbtRecordingMode val);
+
+	/**
+	 * @return true if voice should be recorded, requires Simple Voice Chat to be installed
+	 */
+	boolean getRecordVoice();
+
+	void setRecordVoice(@Nullable Boolean val);
 }

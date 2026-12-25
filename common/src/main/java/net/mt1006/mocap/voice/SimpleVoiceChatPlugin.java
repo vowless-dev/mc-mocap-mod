@@ -11,6 +11,7 @@ import de.maxhenkel.voicechat.api.events.VoicechatServerStoppedEvent;
 import de.maxhenkel.voicechat.api.opus.OpusDecoder;
 import net.minecraft.world.entity.Entity;
 import net.mt1006.mocap.MocapMod;
+import net.mt1006.mocap.mocap.settings.Settings;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
@@ -56,8 +57,13 @@ public class SimpleVoiceChatPlugin implements VoicechatPlugin
 		if (channel == null) { return null; }
 
 		channel.setCategory(CATEGORY);
-		return new Channel(channel, api.createDecoder(), (float)api.getVoiceChatDistance(),
-				(float)api.getServerConfig().getDouble("whisper_distance", DEFAULT_WHISPER_DISTANCE));
+		double defaultDistance = api.getVoiceChatDistance();
+		double defaultWhisperDistance = api.getServerConfig().getDouble("whisper_distance", DEFAULT_WHISPER_DISTANCE);
+
+		// whispering range is changed proportionally
+		double distance = Settings.VOICE_DISTANCE.val > 0.0 ? Settings.VOICE_DISTANCE.val : defaultDistance;
+		double whisperDistance = defaultWhisperDistance * (distance / defaultDistance);
+		return new Channel(channel, api.createDecoder(), (float)distance, (float)whisperDistance);
 	}
 
 	private record Channel(EntityAudioChannel channel, OpusDecoder decoder, float distance, float whisperDistance) implements VoiceChat.Channel

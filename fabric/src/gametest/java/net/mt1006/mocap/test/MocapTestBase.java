@@ -60,6 +60,7 @@ abstract class MocapTestBase implements FabricClientGameTest
 	@Override public void runTest(ClientGameTestContext context)
 	{
 		ctx = context;
+		ctx.runOnClient((minecraft) -> minecraft.options.pauseOnLostFocus = false);
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().adjustSettings((state) -> state.setAllowCommands(true)).create())
 		{
 			world = singleplayer;

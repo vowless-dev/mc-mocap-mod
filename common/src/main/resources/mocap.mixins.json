@@ -12,6 +12,7 @@
 		"ServerExplosionMixin",
 		"ServerLevelMixin",
 		"ServerPlayerGameModeMixin",
+		"SlimeMixin",
 		"fields.AbstractArrowFields",
 		"fields.AbstractHorseFields",
 		"fields.AgeableModFields",

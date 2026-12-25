@@ -250,13 +250,13 @@ public class MocapScreen extends Screen
 	private void trim(EditBox nameBox, EditBox startBox, EditBox endBox)
 	{
 		String start = startBox.getValue().isBlank() ? "0" : startBox.getValue().trim();
-		String end = endBox.getValue().trim();
+		String end = endBox.getValue().isBlank() ? "end" : endBox.getValue().trim();
 		if (selectedRecording == null) { return; }
 
 		String newName = nameBox.getValue().isBlank() || nameBox.getValue().equals(selectedRecording)
 				? selectedRecording + "_trimmed"
 				: nameBox.getValue();
-		command("recordings trim %s %s %s %s", quote(selectedRecording), quote(newName), start, end);
+		command("recordings trim %s %s %s %s", quote(selectedRecording), start, end, quote(newName));
 	}
 
 	private void addToScene(String sceneName, @Nullable String toAdd)

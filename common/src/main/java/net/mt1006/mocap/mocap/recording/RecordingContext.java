@@ -1,15 +1,8 @@
 package net.mt1006.mocap.mocap.recording;
 
-import com.google.common.collect.Iterables;
-import com.mojang.authlib.properties.Property;
-import com.mojang.serialization.JsonOps;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentSerialization;
-import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.api.v1.controller.config.*;
-import net.mt1006.mocap.utils.ImpersonateCompat;
-import com.mojang.authlib.GameProfile;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -25,7 +18,6 @@ import net.mt1006.mocap.mocap.files.RecordingData;
 import net.mt1006.mocap.mocap.files.RecordingFiles;
 import net.mt1006.mocap.mocap.playing.playable.ActiveRecording;
 import net.mt1006.mocap.mocap.settings.Settings;
-import net.mt1006.mocap.utils.ProfileUtils;
 import net.mt1006.mocap.utils.Utils;
 import net.mt1006.mocap.voice.VoiceRecorder;
 import org.jetbrains.annotations.Nullable;
@@ -68,17 +60,7 @@ public class RecordingContext implements MocapRecordingContext
 
 		this.positionTracker.writeStartPos(data);
 
-		GameProfile editedProfile = ImpersonateCompat.getEditedProfile(recordedPlayer).orElse(recordedPlayer.getGameProfile());
-		data.assignedProfile = RecordingData.AssignedProfile.create(editedProfile, config.getAssignProfile());
-
-		if (config.getAssignProfile() == MocapAssignProfile.FULL) {
-			String fakeName = ImpersonateCompat.getShownName(recordedPlayer);
-			ProfileUtils.Profile fetched = ProfileUtils.getProfile(recordedPlayer.level().getServer(), MocapPlayerNameHandling.IGNORE_AND_REPLACE_CASING, fakeName, true);
-			Property skinProp = fetched.skin != null ? fetched.skin : Iterables.getFirst(editedProfile.properties().get("textures"), null);
-			if (skinProp != null) {
-				data.assignedProfile = new RecordingData.AssignedProfile(fakeName, recordedPlayer.getUUID(), skinProp.value(), skinProp.signature());
-			}
-		}
+		data.assignedProfile = RecordingData.AssignedProfile.create(recordedPlayer.getGameProfile(), config.getAssignProfile());
 		if (config.getAssignDimension()) { data.dimensionId = recordedPlayer.level().dimension().identifier(); }
 	}
 
@@ -86,14 +68,6 @@ public class RecordingContext implements MocapRecordingContext
 	{
 		entityState = null;
 		setState(State.RECORDING);
-
-		net.minecraft.world.scores.Scoreboard scoreboard = recordedPlayer.level().getServer().getScoreboard();
-		for (net.minecraft.world.scores.Objective obj : scoreboard.getObjectives()) {
-			net.minecraft.world.scores.ReadOnlyScoreInfo scoreInfo = scoreboard.getPlayerScoreInfo(recordedPlayer, obj);
-			if (scoreInfo != null) {
-				addAction(new net.mt1006.mocap.mocap.actions.SetScoreboardScore(obj.getName(), scoreInfo.value()));
-			}
-		}
 
 		MocapEvents.RECORDING_START_NOW.invoker.onRecordingStartNow(ActiveRecording.get(this));
 		if (sendMessage) { Utils.sendMessage(source.player, "recording.start.recording_started"); }
@@ -180,13 +154,8 @@ public class RecordingContext implements MocapRecordingContext
 			// Only trigger the disconnect/leave sequence if it's a FakePlayer ending, or a real player actually logging off.
 			if (isFakePlayer || !isInPlayerList)
 			{
-				String leaveJson = null;
-				try {
-					Component leaveMsg = Component.translatable("multiplayer.player.left", recordedPlayer.getDisplayName()).withStyle(ChatFormatting.YELLOW);
-					Component fallbackMsg = Component.literal(leaveMsg.getString()).withStyle(ChatFormatting.YELLOW);
-					leaveJson = ComponentSerialization.CODEC.encodeStart(JsonOps.INSTANCE, fallbackMsg).getOrThrow().toString();
-				} catch (Exception ignored) {}
-				addAction(new Leave(leaveJson));
+				addMessage(Component.translatable("multiplayer.player.left", recordedPlayer.getDisplayName()).withStyle(ChatFormatting.YELLOW));
+				addAction(Leave.INSTANCE);
 				selfStop(false);
 				return;
 			}
@@ -334,23 +303,18 @@ public class RecordingContext implements MocapRecordingContext
 		return data;
 	}
 
+	private void addMessage(@Nullable Component component)
+	{
+		ActorMessage message = ActorMessage.create(component, recordedPlayer.getName().getString());
+		if (message != null) { addAction(message); }
+	}
+
 	public void recordDeath(Component msg)
 	{
 		if (died) return;
 
-		String deathJson = null;
-		try {
-			if (msg != null) {
-				try {
-					deathJson = ComponentSerialization.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, msg).getOrThrow().toString();
-				} catch (Exception e) {
-					Component fallbackMsg = Component.literal(msg.getString());
-					deathJson = ComponentSerialization.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, fallbackMsg).getOrThrow().toString();
-				}
-			}
-		} catch (Exception ignored) {}
-
-		addAction(new Die(deathJson));
+		addMessage(msg);
+		addAction(Die.INSTANCE);
 		died = true;
 		diedOnTick = tick;
 
@@ -388,7 +352,7 @@ public class RecordingContext implements MocapRecordingContext
 	{
 		State prevState = this.state;
 		this.state = state;
-		voiceRecorder.setActive(state == State.RECORDING);
+		voiceRecorder.setActive(state == State.RECORDING && config.getRecordVoice());
 		MocapEvents.RECORDING_CHANGE_STATE.invoker.onRecordingChangeState(ActiveRecording.get(this), prevState);
 	}
 }

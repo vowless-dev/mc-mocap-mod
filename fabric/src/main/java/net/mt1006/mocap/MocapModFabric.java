@@ -47,12 +47,13 @@ public class MocapModFabric implements ModInitializer, MocapModLoaderInterface
 		ServerPlayerEvents.AFTER_RESPAWN.register(EntityFabricEvent::onPlayerRespawn);
 		ServerTickEvents.END_SERVER_TICK.register((server) -> ServerTickEvent.onEndTick());
 		ServerLifecycleEvents.SERVER_STARTED.register(LifecycleEvent::onServerStart);
-		ServerLifecycleEvents.SERVER_STOPPING.register((server) -> LifecycleEvent.onServerStop());
+		ServerLifecycleEvents.SERVER_STOPPING.register(LifecycleEvent::onServerStop);
 		ServerPlayConnectionEvents.JOIN.register(PlayerConnectionFabricEvent::onPlayerJoin);
 		ServerPlayConnectionEvents.DISCONNECT.register(PlayerConnectionFabricEvent::onPlayerLeave);
 		ServerMessageEvents.CHAT_MESSAGE.register(ChatFabricEvent::onChatMessage);
 
-		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> MocapCommand.register(dispatcher, registryAccess));
+		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment)
+				-> MocapCommand.register(dispatcher, registryAccess));
 		PacketHandler.register();
 		MocapMod.postInit();
 	}
@@ -78,11 +79,6 @@ public class MocapModFabric implements ModInitializer, MocapModLoaderInterface
 		ClientPlayNetworking.send(packet);
 	}
 	
-	@Override public java.io.File getConfigDirectory()
-	{
-		return FABRIC_LOADER.getConfigDir().toFile();
-	}
-
 	@Override public Predicate<CommandSourceStack> requirePermission(String permission, PermissionLevel defaultLevel)
 	{
 		return PermissionPredicates.require(Identifier.fromNamespaceAndPath(MocapMod.MOD_ID, permission), defaultLevel);

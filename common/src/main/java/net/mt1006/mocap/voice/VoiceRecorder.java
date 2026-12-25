@@ -1,7 +1,5 @@
 package net.mt1006.mocap.voice;
 
-import net.mt1006.mocap.mocap.settings.Settings;
-
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -24,8 +22,6 @@ public class VoiceRecorder
 
 	public static void onVoice(UUID player, VoiceFrame frame)
 	{
-		if (!Settings.RECORD_VOICE.val) { return; }
-
 		for (VoiceRecorder recorder : ACTIVE)
 		{
 			if (recorder.player.equals(player) && recorder.frames.size() < MAX_WAITING_FRAMES) { recorder.frames.add(frame); }

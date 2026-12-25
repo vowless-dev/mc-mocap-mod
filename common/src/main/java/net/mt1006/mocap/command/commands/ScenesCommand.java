@@ -1,5 +1,6 @@
 package net.mt1006.mocap.command.commands;
 
+import net.mt1006.mocap.command.ChatButtons;
 import com.mojang.brigadier.Command;
 import net.minecraft.commands.arguments.DoubleArgument;
 import net.minecraft.commands.arguments.StringArgument;
@@ -37,9 +38,11 @@ public class ScenesCommand
 		LiteralArgumentBuilder<CommandSourceStack> commandBuilder = Commands.literal("scenes");
 
 		commandBuilder.then(Commands.literal("add").then(CommandUtils.withStringArgument(SceneFiles::add, "name")));
+		commandBuilder.then(Commands.literal("create").then(CommandUtils.withStringArgument(SceneFiles::add, "name")));
 		commandBuilder.then(Commands.literal("copy").then(CommandUtils.withInputAndStringArgument(ScenesCommand::copy, CommandSuggestions::scene, "src_name", "dest_name")));
 		commandBuilder.then(Commands.literal("rename").then(CommandUtils.withInputAndStringArgument(ScenesCommand::rename, CommandSuggestions::scene, "old_name", "new_name")));
 		commandBuilder.then(Commands.literal("remove").then(CommandUtils.withInputArgument(ScenesCommand::remove, CommandSuggestions::scene, "name")));
+		commandBuilder.then(Commands.literal("delete").then(CommandUtils.withInputArgument(ScenesCommand::remove, CommandSuggestions::scene, "name")));
 		commandBuilder.then(Commands.literal("add_to").
 			then(Commands.argument("scene_name", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::scene)).
 			then(Commands.argument("to_add", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::playable)).executes(CommandUtils.command(ScenesCommand::addToWithDefaultModifiers)).
@@ -55,39 +58,8 @@ public class ScenesCommand
 			then(CommandUtils.withTwoInputArguments(SceneFiles::elementInfo, CommandSuggestions::scene, CommandSuggestions::sceneElement, "scene_name", "element_pos")));
 		commandBuilder.then(Commands.literal("list").executes(CommandUtils.command(ScenesCommand::list)).
 			then(CommandUtils.withInputArgument(SceneFiles::listElements, CommandSuggestions::scene, "scene_name")));
-		commandBuilder.then(Commands.literal("randomize").
-			then(Commands.argument("scene_name", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::scene)).
-				executes(CommandUtils.command(ScenesCommand::randomize))));
-		commandBuilder.then(Commands.literal("exclude").
-			then(Commands.literal("add").then(Commands.argument("player_name", StringArgument.string()).executes(CommandUtils.command(ScenesCommand::excludeAdd)))).
-			then(Commands.literal("remove").then(Commands.argument("player_name", StringArgument.string()).executes(CommandUtils.command(ScenesCommand::excludeRemove)))).
-			then(Commands.literal("list").executes(CommandUtils.command(ScenesCommand::excludeList))));
-		commandBuilder.then(Commands.literal("copy_full").then(CommandUtils.withInputAndStringArgument(ScenesCommand::copy_full, CommandSuggestions::scene, "src_name", "dest_name")));
 
 		return commandBuilder;
-	}
-
-	public static boolean randomize(FullCommandInfo info)
-	{
-		String sceneName = info.getString("scene_name");
-		return SceneFiles.randomize(info, sceneName);
-	}
-
-	public static boolean excludeAdd(FullCommandInfo info)
-	{
-		String name = info.getString("player_name");
-		return SceneFiles.addToExcludeList(info, name);
-	}
-
-	public static boolean excludeRemove(FullCommandInfo info)
-	{
-		String name = info.getString("player_name");
-		return SceneFiles.removeFromExcludeList(info, name);
-	}
-
-	public static boolean excludeList(FullCommandInfo info)
-	{
-		return SceneFiles.listExcludeList(info);
 	}
 
 	public static boolean copy(CommandOutput out, String srcName, String destName)
@@ -97,89 +69,6 @@ public class ScenesCommand
 		if (srcFile == null || destFile == null) { return false; }
 
 		return srcFile.copy(out, destFile) != null;
-	}
-
-	public static boolean copy_full(CommandOutput out, String srcName, String destName)
-	{
-		SceneFile srcFile = SceneFile.get(out, srcName);
-		SceneFile destFile = SceneFile.get(out, destName);
-		if (srcFile == null || destFile == null) { return false; }
-
-		if (destFile.exists()) {
-			out.sendFailure("scenes.failure.already_exists");
-			return false;
-		}
-
-		if (srcFile.copy(CommandOutput.LOGS, destFile) != null) {
-			boolean result = updateSceneElementsRecursive(CommandOutput.LOGS, srcName, destName, destFile);
-			if (result) {
-				out.sendSuccess("scenes.copy.success");
-				return true;
-			} else {
-				out.sendFailure("scenes.copy.failed");
-				return false;
-			}
-		}
-
-		out.sendFailure("scenes.copy.failed");
-		return false;
-	}
-
-	private static boolean updateSceneElementsRecursive(CommandOutput out, String srcName, String destName, SceneFile destFile)
-	{
-		SceneData data = destFile.loadSceneData(out);
-		if (data == null) { return false; }
-
-		List<MocapSceneElement> newElements = new ArrayList<>();
-
-		for (MocapSceneElement element : data.elements)
-		{
-			String origName = element.getName();
-			if (origName.startsWith("-")) {
-				newElements.add(element);
-				continue;
-			}
-
-			boolean isScene = origName.startsWith(".");
-			String cleanElement = isScene ? origName.substring(1) : origName;
-
-			String newClean;
-			if (cleanElement.startsWith(srcName)) {
-				newClean = destName + cleanElement.substring(srcName.length());
-			} else {
-				int lastSlash = cleanElement.lastIndexOf('/');
-				String baseName = lastSlash == -1 ? cleanElement : cleanElement.substring(lastSlash + 1);
-				newClean = destName + "/" + baseName;
-			}
-
-			String newName = isScene ? "." + newClean : newClean;
-
-			if (isScene) {
-				SceneFile subSrc = SceneFile.get(out, cleanElement);
-				SceneFile subDest = SceneFile.get(out, newClean);
-				if (subSrc != null && subDest != null) {
-					if (!subDest.exists()) {
-						if (subSrc.copy(out, subDest) != null) {
-							updateSceneElementsRecursive(out, cleanElement, newClean, subDest);
-						}
-					}
-				}
-			} else {
-				RecordingFile recSrc = RecordingFile.get(out, cleanElement);
-				RecordingFile recDest = RecordingFile.get(out, newClean);
-				if (recSrc != null && recDest != null) {
-					if (!recDest.exists()) {
-						recSrc.copy(out, recDest);
-					}
-				}
-			}
-
-			newElements.add(element.withName(newName));
-		}
-
-		data.elements.clear();
-		data.elements.addAll(newElements);
-		return data.save(out, destFile, destName, "scenes.copy.success", "scenes.copy.failed");
 	}
 
 	public static boolean rename(CommandOutput out, String srcName, String destName)
@@ -309,22 +198,9 @@ public class ScenesCommand
 
 	public static boolean list(CommandOutput out)
 	{
-		StringBuilder scenesListStr = new StringBuilder();
-		List<String> scenesList = SceneFiles.list();
-
-		if (scenesList == null)
-		{
-			scenesListStr.append(" ").append(Utils.stringFromComponent("list.error"));
-		}
-		else if (!scenesList.isEmpty())
-		{
-			scenesList.forEach((name) -> scenesListStr.append(" ").append(name));
-		}
-		else
-		{
-			scenesListStr.append(" ").append(Utils.stringFromComponent("list.empty"));
-		}
-
-		return out.sendSuccess("scenes.list", new String(scenesListStr));
+		List<String> names = SceneFiles.list();
+		if (names == null) { return out.sendSuccess("scenes.list", " " + Utils.stringFromComponent("list.error")); }
+		if (names.isEmpty()) { return out.sendSuccess("scenes.list", " " + Utils.stringFromComponent("list.empty")); }
+		return out.sendSuccess("scenes.list", ChatButtons.playableList(names));
 	}
 }

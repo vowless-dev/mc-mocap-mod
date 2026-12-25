@@ -226,7 +226,6 @@ public class EntityUpdate implements MocapAction
 				return Result.OK;
 
 			case KILL:
-				//TODO: fix slime splitting into dummy slimes
 				Utils.resetDamageCooldown(entity); // for sound effect
 				entity.kill(ctx.getLevel());
 				return Result.OK;
