@@ -2,8 +2,11 @@ package net.mt1006.mocap.mixin;
 
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.mt1006.mocap.mocap.recording.BlockUseTracker;
 import net.mt1006.mocap.mocap.recording.RecordingContext;
 import net.mt1006.mocap.mocap.recording.RecordingManager;
 import org.spongepowered.asm.mixin.Mixin;
@@ -25,6 +28,19 @@ public abstract class ServerPacketListenerMixin
 		boolean startedMining = packet.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK
 				&& !player.hasInfiniteMaterials();
 		RecordingManager.byRecordedPlayer(player).forEach((ctx) -> ctx.onHandUsed(startedMining));
+	}
+
+	// normally it's already ended, but not if it was cancelled by another mod
+	@Inject(method = "handleUseItemOn", at = @At("RETURN"))
+	private void atHandleUseItemOn(ServerboundUseItemOnPacket packet, CallbackInfo ci)
+	{
+		BlockUseTracker.onUseEnd();
+	}
+
+	@Inject(method = "handleUseItem", at = @At("RETURN"))
+	private void atHandleUseItem(ServerboundUseItemPacket packet, CallbackInfo ci)
+	{
+		BlockUseTracker.onUseEnd();
 	}
 
 	@Inject(method = "handleInteract", at = @At("RETURN"))
