@@ -2,7 +2,10 @@ package net.mt1006.mocap.mocap.actions;
 
 import net.minecraft.network.protocol.game.ClientboundRotateHeadPacket;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.mt1006.mocap.api.v1.extension.MocapRecordingData;
 import net.mt1006.mocap.api.v1.extension.actions.MocapAction;
@@ -34,6 +37,7 @@ public class Movement implements MocapAction
 	0bx-------: not used
 	 */
 
+	private static final double MAX_STEP_DISTANCE = 4.0; // bigger ones are teleportations
 	private static final byte Y_DELTA0 =       0b00000000;
 	private static final byte Y_FLOAT =        0b00000001;
 	private static final byte Y_DOUBLE =       0b00000010;
@@ -56,8 +60,7 @@ public class Movement implements MocapAction
 	private final float[] rotation; // [0]=xRot, [1]=yRot
 	private final float headRot;
 
-	//TODO: [CONVERTER] make it private
-	public Movement(byte flags, Vec3 position, float[] rotation, float headRot)
+	private Movement(byte flags, Vec3 position, float[] rotation, float headRot)
 	{
 		this.flags = flags;
 		this.position = position;
@@ -238,6 +241,37 @@ public class Movement implements MocapAction
 		}
 	}
 
+	/** Returns single movement with the same result as executing both of them. */
+	public static Movement merge(Movement older, Movement newer)
+	{
+		Movement ySource = (newer.flags & MASK_Y) != Y_DELTA0 ? newer : older;
+		Movement xzSource = (newer.flags & MASK_XZ) != XZ_DELTA0 ? newer : older;
+		Movement rotSource = (newer.flags & MASK_ROT) != ROT_DELTA0 ? newer : older;
+
+		byte flags = (byte)((ySource.flags & MASK_Y) | (xzSource.flags & MASK_XZ) | (rotSource.flags & MASK_ROT) | (newer.flags & ON_GROUND));
+		return new Movement(flags, new Vec3(xzSource.position.x, ySource.position.y, xzSource.position.z), rotSource.rotation, rotSource.headRot);
+	}
+
+	/** Changes recording start position which this movement is relative to. */
+	public Movement rebase(Vec3 oldStart, Vec3 newStart)
+	{
+		int yFlags = (flags & MASK_Y);
+		boolean yRelative = yFlags == Y_FLOAT || yFlags == Y_DOUBLE;
+		boolean xzRelative = (flags & MASK_XZ) != XZ_DELTA0;
+
+		return new Movement(flags, position.add(
+				xzRelative ? oldStart.x - newStart.x : 0.0,
+				yRelative ? oldStart.y - newStart.y : 0.0,
+				xzRelative ? oldStart.z - newStart.z : 0.0), rotation, headRot);
+	}
+
+	public void copyRotation(float[] startRot)
+	{
+		if ((flags & MASK_ROT) == ROT_DELTA0) { return; }
+		startRot[0] = rotation[1];
+		startRot[1] = rotation[0];
+	}
+
 	public Vec3 getNewPosition(Vec3 startPos, Vec3 oldPos)
 	{
 		boolean xzChanged = (flags & MASK_XZ) != XZ_DELTA0;
@@ -250,6 +284,22 @@ public class Movement implements MocapAction
 		double y = yRelative ? (startPos.y + position.y) : absoluteY;
 		double z = xzChanged ? (startPos.z + position.z) : oldPos.z;
 		return new Vec3(x, y, z);
+	}
+
+	/** Played entities don't move on their own, so they don't make any step sounds by default. */
+	private static void playStepSound(Entity entity, double deltaX, double deltaZ)
+	{
+		double distance = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
+		boolean isWalking = entity.onGround() && !entity.isPassenger() && !entity.isDiscrete() && !entity.isSpectator() && !entity.isSwimming();
+		if (!(entity instanceof LivingEntity) || !isWalking || distance == 0.0 || distance > MAX_STEP_DISTANCE) { return; }
+
+		int previousSteps = (int)entity.moveDist;
+		entity.moveDist += (float)(distance * 0.6); // the same multiplier as in the vanilla code
+		if ((int)entity.moveDist == previousSteps) { return; }
+
+		BlockPos blockPos = entity.getOnPos();
+		BlockState blockState = entity.level().getBlockState(blockPos);
+		if (!blockState.isAir()) { ((EntityFields)entity).callPlayStepSound(blockPos, blockState); }
 	}
 
 	@Override public Result execute(MocapActionContext ctx)
@@ -271,12 +321,21 @@ public class Movement implements MocapAction
 			default -> oldPos.y; // Y_DELTA0
 		};
 
+		// Set the recorded on-ground state BEFORE changing position so ActionContext can read it!
+		entity.setOnGround((flags & ON_GROUND) != 0);
 		ctx.changePosition(new Vec3(x, y, z), rotY, rotX, updateRot);
 		if (updateRot) { entity.setYHeadRot(finHeadRot); }
-		entity.setOnGround((flags & ON_GROUND) != 0);
 		((EntityFields)entity).callCheckInsideBlocks();
+		if (Settings.STEP_SOUNDS.val && !Settings.PLAYER_PHYSICS.val) { playStepSound(entity, x - oldPos.x, z - oldPos.z); }
 
-		ctx.fluentMovement(() -> new ClientboundTeleportEntityPacket(entity)); //TODO: try packet with higher precision
+		boolean isLiving = entity instanceof net.minecraft.world.entity.LivingEntity;
+		boolean isElytra = isLiving && ((net.minecraft.world.entity.LivingEntity)entity).isFallFlying();
+		boolean isPassenger = entity.isPassenger();
+		if (!Settings.PLAYER_PHYSICS.val || !isLiving || isElytra || isPassenger) {
+			ctx.fluentMovement(() -> new ClientboundTeleportEntityPacket(entity)); //TODO: try packet with higher precision
+		}
+		
+		ctx.fluentMovement(() -> new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(entity));
 		if (updateRot)
 		{
 			byte headRotData = (byte)Math.floor(finHeadRot * 256.0f / 360.0f);

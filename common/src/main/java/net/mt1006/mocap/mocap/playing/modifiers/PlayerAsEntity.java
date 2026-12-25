@@ -16,7 +16,7 @@ public class PlayerAsEntity implements MocapPlayerAsEntity
 {
 	public static final PlayerAsEntity DISABLED = new PlayerAsEntity(null, null);
 	private final @Nullable String entityId;
-	public final @Nullable String entityNbt;
+	private final @Nullable String entityNbt;
 	private final @Nullable EntityType<?> entityType;
 	private final @Nullable CompoundTag compoundTag;
 
@@ -75,9 +75,12 @@ public class PlayerAsEntity implements MocapPlayerAsEntity
 	@Override public @Nullable Entity createEntity(Level level)
 	{
 		if (entityType == null && compoundTag == null) { return null; }
-		return (compoundTag != null)
-				? EntityType.create(compoundTag, level).orElse(null)
-				: entityType.create(level);
+		if (entityType == null) { return EntityType.create(compoundTag, level).orElse(null); }
+
+		// NBT usually doesn't contain entity id
+		Entity entity = entityType.create(level);
+		if (entity != null && compoundTag != null) { entity.load(compoundTag); }
+		return entity;
 	}
 
 	private static @Nullable EntityType<?> prepareEntityType(@Nullable String entityId)

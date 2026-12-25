@@ -1,0 +1,43 @@
+package net.mt1006.mocap.mixin;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.mt1006.mocap.events.ExplosionEvent;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
+import java.util.List;
+import java.util.Map;
+
+@Mixin(Explosion.class)
+public abstract class ExplosionMixin
+{
+	@Shadow @Final private Level level;
+	@Shadow @Final private ObjectArrayList<BlockPos> toBlow;
+	@Unique private Map<BlockPos, BlockState> mocap_previousStates = Map.of();
+
+	@Inject(method = "finalizeExplosion", at = @At("HEAD"))
+	private void atFinalizeExplosion(boolean spawnParticles, CallbackInfo ci)
+	{
+		if (!(level instanceof ServerLevel serverLevel)) { return; }
+		boolean destroysBlocks = ((Explosion)(Object)this).interactsWithBlocks();
+		mocap_previousStates = ExplosionEvent.getStates(serverLevel, destroysBlocks ? toBlow : List.of());
+	}
+
+	@Inject(method = "finalizeExplosion", at = @At("RETURN"))
+	private void atFinalizeExplosionEnd(boolean spawnParticles, CallbackInfo ci)
+	{
+		if (!(level instanceof ServerLevel serverLevel)) { return; }
+		Explosion explosion = (Explosion)(Object)this;
+		ExplosionEvent.onExplosion(serverLevel, explosion.getDirectSourceEntity(), explosion.center(), explosion.radius(), mocap_previousStates);
+	}
+}

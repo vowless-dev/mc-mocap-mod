@@ -1,5 +1,7 @@
 package net.mt1006.mocap.command;
 
+import org.apache.commons.lang3.StringUtils;
+import net.mt1006.mocap.api.v1.io.CommandOutput;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
@@ -8,26 +10,35 @@ import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.context.ParsedCommandNode;
-import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.NbtTagArgument;
 import net.minecraft.commands.arguments.ResourceArgument;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.mt1006.mocap.utils.Utils;
 import net.mt1006.mocap.command.io.FullCommandInfo;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class CommandUtils
 {
+	private static final Pattern DURATION_PATTERN = Pattern.compile("(\\d+(?:\\.\\d+)?)([smt]?)");
+
 	public static ArgumentBuilder<CommandSourceStack, ?> playerNameArgument(Command<CommandSourceStack> command)
 	{
-		return Commands.argument("player_name", StringArgumentType.string()).executes(command);
+		return Commands.argument("player_name", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::onlinePlayers)).executes(command);
 	}
 
 	public static ArgumentBuilder<CommandSourceStack, ?> playerArguments(CommandBuildContext buildContext, Command<CommandSourceStack> command)
@@ -40,9 +51,9 @@ public class CommandUtils
 	{
 		String prefix = simpleModifiersMode ? "skin_" : "";
 
-		builder.then(Commands.literal(prefix + "from_player").then(Commands.argument("skin_player_name", StringArgumentType.greedyString()).executes(command)));
+		builder.then(Commands.literal(prefix + "from_player").then(Commands.argument("skin_player_name", StringArgumentType.greedyString()).suggests(CommandSuggestions.of(CommandSuggestions::onlinePlayers)).executes(command)));
 		builder.then(Commands.literal(prefix + "from_file").
-			then(Commands.argument("skin_filename", StringArgumentType.greedyString()).suggests(CommandSuggestions::skinFile).executes(command)));
+			then(Commands.argument("skin_filename", StringArgumentType.greedyString()).suggests(CommandSuggestions.of(CommandSuggestions::skinFile)).executes(command)));
 		builder.then(Commands.literal(prefix + "from_mineskin").then(Commands.argument("mineskin_url", StringArgumentType.greedyString()).executes(command)));
 
 		if (!simpleModifiersMode)
@@ -69,7 +80,9 @@ public class CommandUtils
 			then(Commands.literal("wait_for_parent_end").
 				then(Commands.argument("wait_for_parent_end", BoolArgumentType.bool()).executes(command))).
 			then(Commands.literal("loop").
-				then(Commands.argument("loop", BoolArgumentType.bool()).executes(command))));
+				then(Commands.argument("loop", BoolArgumentType.bool()).executes(command))).
+			then(Commands.literal("speed").
+				then(Commands.argument("speed", DoubleArgumentType.doubleArg(0.01, 20.0)).executes(command))));
 		builder.then(Commands.literal("transformations").
 			then(Commands.literal("rotation").
 				then(Commands.argument("deg", DoubleArgumentType.doubleArg()).executes(command))).
@@ -119,13 +132,15 @@ public class CommandUtils
 			then(Commands.literal("disabled").executes(command)).
 			then(Commands.literal("enabled").
 				then(Commands.argument("entity_filter", StringArgumentType.greedyString()).
-					suggests(CommandSuggestions::entityFilter).executes(command))));
+					suggests(CommandSuggestions.of(CommandSuggestions::entityFilter)).executes(command))));
+		builder.then(Commands.literal("hide_nametag").
+			then(Commands.argument("hide_nametag", BoolArgumentType.bool()).executes(command)));
 
 		if (isScene)
 		{
 			builder.then(Commands.literal("subscene_name").
 				then(Commands.argument("new_name", StringArgumentType.string()).
-					suggests(CommandSuggestions::playable).executes(command)));
+					suggests(CommandSuggestions.of(CommandSuggestions::playable)).executes(command)));
 		}
 		return builder;
 	}
@@ -140,29 +155,29 @@ public class CommandUtils
 		return Commands.argument(arg, StringArgumentType.string()).executes((ctx) -> stringCommand(function, ctx, arg, false));
 	}
 
-	public static RequiredArgumentBuilder<CommandSourceStack, String> withInputArgument(BiFunction<FullCommandInfo, String, Boolean> function, SuggestionProvider<CommandSourceStack> suggestions, String arg)
+	public static RequiredArgumentBuilder<CommandSourceStack, String> withInputArgument(BiFunction<FullCommandInfo, String, Boolean> function, CommandSuggestions.Provider suggestions, String arg)
 	{
-		return withStringArgument(function, arg).suggests(suggestions);
+		return withStringArgument(function, arg).suggests(CommandSuggestions.of(suggestions));
 	}
 
 	public static RequiredArgumentBuilder<CommandSourceStack, String> withInputAndStringArgument(TriFunction<FullCommandInfo, String, String, Boolean> function,
-																								 SuggestionProvider<CommandSourceStack> suggestions, String arg1, String arg2)
+																								 CommandSuggestions.Provider suggestions, String arg1, String arg2)
 	{
 		return Commands.argument(arg1, StringArgumentType.string())
-				.suggests(suggestions)
+				.suggests(CommandSuggestions.of(suggestions))
 				.then(Commands.argument(arg2, StringArgumentType.string())
 				.executes((ctx) -> twoStringCommand(function, ctx, arg1, arg2)));
 	}
 
 	public static RequiredArgumentBuilder<CommandSourceStack, String> withTwoInputArguments(TriFunction<FullCommandInfo, String, String, Boolean> function,
-																							SuggestionProvider<CommandSourceStack> suggestions1,
-																							SuggestionProvider<CommandSourceStack> suggestions2,
+																							CommandSuggestions.Provider suggestions1,
+																							CommandSuggestions.Provider suggestions2,
 																							String arg1, String arg2)
 	{
 		return Commands.argument(arg1, StringArgumentType.string())
-				.suggests(suggestions1)
+				.suggests(CommandSuggestions.of(suggestions1))
 				.then(Commands.argument(arg2, StringArgumentType.string())
-				.suggests(suggestions2)
+				.suggests(CommandSuggestions.of(suggestions2))
 				.executes((ctx) -> twoStringCommand(function, ctx, arg1, arg2)));
 	}
 
@@ -220,12 +235,84 @@ public class CommandUtils
 		return Pair.of(pos, expectedName);
 	}
 
+	/** Parses duration (e.g. "2.5s", "1m" or "30t", seconds by default) and returns number of ticks or -1 if it's not valid. */
+	public static int parseDuration(String str)
+	{
+		Matcher matcher = DURATION_PATTERN.matcher(str.toLowerCase(Locale.ROOT));
+		if (!matcher.matches()) { return -1; }
+
+		double ticksPerUnit = switch (matcher.group(2))
+		{
+			case "t" -> 1.0;
+			case "m" -> 1200.0;
+			default -> 20.0;
+		};
+		return (int)Math.round(Double.parseDouble(matcher.group(1)) * ticksPerUnit);
+	}
+
+	/** Finds existing recording or scene. Dot before name of a scene may be omitted, if there is no recording with the same name. */
+	public static @Nullable String findPlayable(CommandOutput out, String name)
+	{
+		// names of extension playables aren't known
+		if (name.startsWith("+") || CommandSuggestions.inputSet.contains(name)) { return name; }
+		if (CommandSuggestions.inputSet.contains("." + name)) { return "." + name; }
+
+		String similarName = findSimilarName(name);
+		if (similarName == null) { out.sendFailure("playback.start.error.not_found", name); }
+		else { out.sendFailure("playback.start.error.not_found.similar", name, similarName); }
+		return null;
+	}
+
+	private static @Nullable String findSimilarName(String name)
+	{
+		String withoutDot = name.startsWith(".") ? name.substring(1) : name;
+		String bestName = null;
+		// swapping two letters counts as two changes
+		int maxDistance = withoutDot.length() < 4 ? 1 : Math.max(withoutDot.length() / 3, 2);
+		int bestDistance = maxDistance + 1;
+
+		for (String input : CommandSuggestions.inputSet)
+		{
+			if (input.startsWith("-") || input.startsWith("+")) { continue; }
+			int distance = StringUtils.getLevenshteinDistance(withoutDot, input.startsWith(".") ? input.substring(1) : input);
+			if (distance < bestDistance)
+			{
+				bestDistance = distance;
+				bestName = input;
+			}
+		}
+		return bestName;
+	}
+
 	public static @Nullable String getNode(List<? extends ParsedCommandNode<?>> nodes, int pos)
 	{
 		int size = nodes.size();
 		if (pos < 0) { pos += size; }
 		if (pos >= size || pos < 0) { return null; }
 		return nodes.get(pos).getNode().getName();
+	}
+
+	/** NBT is often passed in quotes, in such case it's parsed as a string and has to be parsed once more. */
+	public static @Nullable CompoundTag getNbtArgument(CommandContext<CommandSourceStack> ctx, String name) throws CommandSyntaxException
+	{
+		Tag tag;
+		try { tag = NbtTagArgument.getNbtTag(ctx, name); }
+		catch (IllegalArgumentException e) { return null; }
+
+		if (tag instanceof StringTag stringTag) { return Utils.nbtFromString(stringTag.getAsString()); }
+		return tag instanceof CompoundTag compoundTag ? compoundTag : null;
+	}
+
+	public static @Nullable String getRawArgument(CommandContext<?> ctx, String name)
+	{
+		for (ParsedCommandNode<?> node : ctx.getNodes())
+		{
+			if (node.getNode().getName().equals(name))
+			{
+				return node.getRange().get(ctx.getInput());
+			}
+		}
+		return null;
 	}
 
 	public interface TriFunction<T, U, V, R>

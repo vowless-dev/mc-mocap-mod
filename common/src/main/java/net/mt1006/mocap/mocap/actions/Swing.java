@@ -14,6 +14,7 @@ import net.minecraft.world.phys.Vec3;
 import net.mt1006.mocap.api.v1.extension.MocapRecordingData;
 import net.mt1006.mocap.api.v1.extension.actions.MocapActionContext;
 import net.mt1006.mocap.api.v1.extension.actions.MocapStateAction;
+import net.mt1006.mocap.mocap.playing.playback.ActionContext;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
@@ -64,6 +65,11 @@ public class Swing implements MocapStateAction
 		if (!(ctx.getEntity() instanceof LivingEntity entity)) { return Result.IGNORED; }
 
 		double hitRange = Math.min(ctx.getConfig().getHitRange(), 4.0);
+		if (ctx instanceof ActionContext actionContext && actionContext.skipNextHit)
+		{
+			actionContext.skipNextHit = false;
+			hitRange = 0.0;
+		}
 		if (hitRange > 0.0)
 		{
 			Entity entityToHit = getEntityToHit(entity, hitRange);
@@ -73,14 +79,18 @@ public class Swing implements MocapStateAction
 				{
 					player.attack(entityToHit);
 				}
-				else if (entity instanceof Mob mob)
-				{
-					mob.doHurtTarget(entityToHit);
-				}
 				else
 				{
-					float damage = (float)getAttribValueOrDef(entity, Attributes.ATTACK_DAMAGE, 1.0f);
-					entityToHit.hurt(ctx.getLevel().damageSources().mobAttack(entity), damage);
+					boolean hasAttackDamage = entity.getAttributes().hasAttribute(Attributes.ATTACK_DAMAGE);
+					if (entity instanceof Mob mob && hasAttackDamage)
+					{
+						mob.doHurtTarget(entityToHit);
+					}
+					else
+					{
+						float damage = (float)getAttribValueOrDef(entity, Attributes.ATTACK_DAMAGE, 1.0f);
+						entityToHit.hurt(ctx.getLevel().damageSources().mobAttack(entity), damage);
+					}
 				}
 			}
 		}
@@ -106,26 +116,33 @@ public class Swing implements MocapStateAction
 	{
 		Entity closestEntity = null;
 		double closestDistSqr = rangeSqr;
+		Vec3 viewVector = endPos.subtract(startPos);
 
-		for (Entity entity : hittingEntity.level().getEntities(null, searchBoundingBox))
+		for (Entity entity : hittingEntity.level().getEntities(hittingEntity, searchBoundingBox))
 		{
-			if (entity == hittingEntity) { continue; }
+			if (!entity.isPickable() || entity.isSpectator() || entity.isPassengerOfSameVehicle(hittingEntity)) { continue; }
+
 			AABB hitBox = entity.getBoundingBox().inflate(entity.getPickRadius() + Math.max(rangeMultiplier - 1.0, 0.0));
-			Optional<Vec3> clippingPoint = hitBox.clip(startPos, endPos);
+			double distSqr;
 
 			if (hitBox.contains(startPos))
 			{
-				closestEntity = entity;
-				closestDistSqr = 0.0;
+				// hitboxes may overlap, in such case ignore entities standing behind and prefer the closest one
+				Vec3 entityVector = hitBox.getCenter().subtract(startPos);
+				if (entityVector.dot(viewVector) < 0.0) { continue; }
+				distSqr = 0.0001 * entityVector.lengthSqr();
 			}
-			else if (clippingPoint.isPresent())
+			else
 			{
-				double distToClippingPointSqr = startPos.distanceToSqr(clippingPoint.get());
-				if (distToClippingPointSqr < closestDistSqr || closestDistSqr == 0.0)
-				{
-					closestEntity = entity;
-					closestDistSqr = distToClippingPointSqr;
-				}
+				Optional<Vec3> clippingPoint = hitBox.clip(startPos, endPos);
+				if (clippingPoint.isEmpty()) { continue; }
+				distSqr = startPos.distanceToSqr(clippingPoint.get());
+			}
+
+			if (distSqr < closestDistSqr)
+			{
+				closestEntity = entity;
+				closestDistSqr = distSqr;
 			}
 		}
 		return closestEntity;

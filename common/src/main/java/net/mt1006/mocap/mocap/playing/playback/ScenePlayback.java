@@ -1,6 +1,7 @@
 package net.mt1006.mocap.mocap.playing.playback;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.mt1006.mocap.api.v1.controller.config.MocapPlaybackConfig;
 import net.mt1006.mocap.api.v1.controller.playable.*;
@@ -78,8 +79,8 @@ public class ScenePlayback extends Playback
 		{
 			case MocapSceneFile sceneFile -> getSceneStartPos(info,
 					element.getModifiers().getTransformations().getConfig().getSceneCenter(), dataManager.getScene(sceneFile), dataManager);
-			case MocapRecordingFile recordingFile -> dataManager.getRecording(recordingFile).startPos;
-			case MocapActiveRecording activeRecording -> activeRecording.getRecordingData().startPos;
+			case MocapRecordingFile recordingFile -> dataManager.getRecording(recordingFile).getStartPos();
+			case MocapActiveRecording activeRecording -> activeRecording.getContext().getRecordingData().getStartPos();
 			case null -> throw new NullPointerException("Playable is null");
 			default -> throw new IllegalStateException("Unexpected value: " + element.getPlayable(info));
 		};
@@ -104,35 +105,28 @@ public class ScenePlayback extends Playback
 		return new PositionTransformer(transformations, parent, sceneStartPos);
 	}
 
-	@Override public void tick()
+	@Override public void executeTick()
 	{
-		if (finished) { return; }
-
-		if (shouldExecuteTick())
+		boolean subscenesInactive = true, subscenesStopped = true;
+		for (Playback scene : subscenes)
 		{
-			if (waitOnEnd != 0)
-			{
-				if (waitOnEnd == 1) { finished = true; }
-				waitOnEnd--;
-			}
-			else
-			{
-				boolean subscenesInactive = true, subscenesStopped = true;
-				for (Playback scene : subscenes)
-				{
-					scene.tick();
-					if (scene.isActive()) { subscenesInactive = false; }
-					if (!scene.stopped) { subscenesStopped = false; }
-				}
-
-				if (subscenesInactive) { finishOrWaitOnEnd(); }
-				if (subscenesStopped) { stop(); }
-			}
-			tickCounter++;
+			scene.tick();
+			if (scene.isActive()) { subscenesInactive = false; }
+			if (!scene.stopped) { subscenesStopped = false; }
 		}
 
-		if (finished && modifiers.getTimeModifiers().getLoop()) { loop(); }
-		else if (shouldSelfStop()) { stop(); }
+		if (subscenesInactive) { finishOrWaitOnEnd(); }
+		if (subscenesStopped) { stop(); }
+	}
+
+	@Override public void preview()
+	{
+		subscenes.forEach(Playback::preview);
+	}
+
+	@Override public void collectActors(List<Entity> actors)
+	{
+		subscenes.forEach((s) -> s.collectActors(actors));
 	}
 
 	@Override public void stop()
@@ -150,5 +144,10 @@ public class ScenePlayback extends Playback
 		subscenes.forEach(Playback::loop);
 		tickCounter = 0;
 		finished = false;
+	}
+
+	@Override protected boolean shouldSelfStop()
+	{
+		return finished && (isRoot || !modifiers.getTimeModifiers().getWaitForParentEnd());
 	}
 }

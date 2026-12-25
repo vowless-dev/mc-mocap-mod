@@ -10,6 +10,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.events.PlayerConnectionEvent;
@@ -61,6 +62,12 @@ public class Utils
 	public static CompoundTag nbtFromString(String nbtString) throws CommandSyntaxException
 	{
 		return new TagParser(new StringReader(nbtString)).readStruct();
+	}
+
+	/** Allows entity to be hurt (or killed) immediately, even if it was already hurt a moment ago. */
+	public static void resetDamageCooldown(Entity entity)
+	{
+		if (entity instanceof LivingEntity livingEntity) { livingEntity.invulnerableTime = 0; }
 	}
 
 	private static boolean supportsTranslatable(@Nullable Entity entity)

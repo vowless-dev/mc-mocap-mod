@@ -51,7 +51,11 @@ public class CommandsContext
 		// In this case it's quite easy, as simpleModifiers should always use default (empty) transformations,
 		// so we can just copy them from contextModifiers (these set with "/mocap playback modifiers").
 		// Simple modifiers are these defined as optional arguments of "/mocap playback start" command.
-		return modifiers.withTransformations(contextModifiers.getTransformations());
+		// It's similar with time modifiers, as mergeWithParent() only merges delays.
+		return modifiers.withTransformations(contextModifiers.getTransformations())
+				.withTimeModifiers(contextModifiers.getTimeModifiers()
+						.withStartDelay(modifiers.getTimeModifiers().getStartDelay())
+						.withWaitOnStart(modifiers.getTimeModifiers().getWaitOnStart()));
 	}
 
 	public boolean setSync(boolean sync)

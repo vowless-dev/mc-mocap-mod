@@ -1,5 +1,6 @@
 package net.mt1006.mocap.mocap.files;
 
+import net.mt1006.mocap.mocap.playing.PlaybackManager;
 import com.mojang.authlib.GameProfile;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
@@ -28,13 +29,14 @@ import net.mt1006.mocap.api.v1.extension.actions.MocapBlockAction;
 import net.mt1006.mocap.api.v1.extension.actions.MocapStateAction;
 import net.mt1006.mocap.api.v1.extension.actions.MocapTickAction;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
-import net.mt1006.mocap.command.converter.AlphaConverter;
 import net.mt1006.mocap.mocap.actions.ActionType;
-import net.mt1006.mocap.mocap.actions.BlockStateData;
+import net.mt1006.mocap.mocap.actions.Explosion;
+import net.mt1006.mocap.mocap.actions.deprecated.ForkAction;
 import net.mt1006.mocap.mocap.playing.playable.RecordingFile;
 import net.mt1006.mocap.mocap.playing.playback.ActionContext;
 import net.mt1006.mocap.mocap.playing.playback.PreExecuteContext;
 import net.mt1006.mocap.mocap.recording.PositionTracker;
+import net.mt1006.mocap.mocap.settings.Settings;
 import net.mt1006.mocap.utils.EntityData;
 import net.mt1006.mocap.utils.Utils;
 import org.jetbrains.annotations.Nullable;
@@ -74,6 +76,8 @@ public class RecordingData implements MocapRecordingData
 	public final List<MocapAction> actions = new ArrayList<>();
 	public final List<MocapBlockAction> blockActions = new ArrayList<>();
 	public long tickCount = 0;
+	private @Nullable Boolean hasExplosions = null;
+	private final Set<Class<?>> loggedErrors = new HashSet<>();
 
 	public static RecordingData forWriting()
 	{
@@ -96,16 +100,14 @@ public class RecordingData implements MocapRecordingData
 		stream.write(writer.toByteArray());
 	}
 
-	//TODO: [CONVERTER] remove last arg
-	public boolean load(CommandOutput out, @Nullable RecordingFile file, boolean useConverter)
+	public boolean load(CommandOutput out, @Nullable RecordingFile file)
 	{
 		if (file == null) { return false; }
 		byte[] data = Files.loadFile(file.getFile());
-		return data != null && load(out, new RecordingFiles.FileReader(data, true), useConverter);
+		return data != null && load(out, new RecordingFiles.FileReader(data, true));
 	}
 
-	//TODO: [CONVERTER] remove last arg
-	private boolean load(CommandOutput out, RecordingFiles.FileReader reader, boolean useConverter)
+	private boolean load(CommandOutput out, RecordingFiles.FileReader reader)
 	{
 		fileSize = reader.getSize();
 
@@ -113,23 +115,24 @@ public class RecordingData implements MocapRecordingData
 		version = (byte)Math.abs(versionByte);
 		experimentalVersion = (versionByte < 0);
 
-		if (version > RecordingFiles.VERSION)
+		if (version > MocapMod.RECORDING_FORMAT_MAX_READABLE_VERSION)
 		{
 			out.sendFailure("playback.start.error.load_header");
 			return false;
 		}
 
-		if (!loadHeader(out, reader, version == 1 || version == 2, useConverter)) { return false; } //TODO: test old recordings
-
-		//TODO: [CONVERTER] remove
-		AlphaConverter converter = (experimentalVersion && version == 5 && experimentalSubversion == 0 && useConverter)
-				? new AlphaConverter(startPos)
-				: null;
+		if (!loadHeader(out, reader, version == 1 || version == 2)) { return false; } //TODO: test old recordings
 
 		while (reader.canRead())
 		{
-			MocapAction action = ActionType.readAction(reader, this, converter, null);
+			MocapAction action = ActionType.readAction(reader, this);
 			if (action == null) { return false; }
+
+			if (action instanceof ForkAction forkAction)
+			{
+				actions.addAll(forkAction.convert());
+				continue;
+			}
 
 			actions.add(action);
 			if (action instanceof MocapBlockAction) { blockActions.add((MocapBlockAction)action); }
@@ -190,8 +193,7 @@ public class RecordingData implements MocapRecordingData
 		}
 	}
 
-	//TODO: [CONVERTER] remove last arg
-	private boolean loadHeader(CommandOutput out, RecordingFiles.FileReader reader, boolean legacyHeader, boolean useConverter)
+	private boolean loadHeader(CommandOutput out, RecordingFiles.FileReader reader, boolean legacyHeader)
 	{
 		startPos = reader.readVec3();
 		startRot[0] = reader.readFloat();
@@ -212,25 +214,7 @@ public class RecordingData implements MocapRecordingData
 			// recorded between 1.4-alpha-1 and 1.4-alpha-8
 			// not compatible with current recording file format
 
-			//TODO: [CONVERTER] do not remove! maybe move it somewhere else and replace conversion mode with failure message
-			if (useConverter)
-			{
-				//TODO: [CONVERTER] this should be removed
-				reader.convertStrings = true;
-			}
-			else
-			{
-				out.sendFailure("failure.not_supported_experimental_format");
-
-				//TODO: [CONVERTER] remove suggestions (including language keys)
-				out.sendFailure("failure.not_supported_experimental_format.suggest_converter.1");
-				out.sendFailure("failure.not_supported_experimental_format.suggest_converter.2");
-				return false;
-			}
-		}
-		else if (useConverter)
-		{
-			return out.sendFailure("misc.converter.not_convertible");
+			out.sendFailure("failure.not_supported_experimental_format");
 		}
 
 		if (usesIdMaps)
@@ -313,6 +297,11 @@ public class RecordingData implements MocapRecordingData
 
 	public void preExecute(PreExecuteContext ctx)
 	{
+		PlaybackManager.changeWorld(() -> initBlocks(ctx));
+	}
+
+	private void initBlocks(PreExecuteContext ctx)
+	{
 		if (ctx.getConfig().getBlockInitialization())
 		{
 			for (int i = blockActions.size() - 1; i >= 0; i--)
@@ -329,7 +318,7 @@ public class RecordingData implements MocapRecordingData
 		try
 		{
 			MocapAction nextAction = actions.get(pos);
-			if (!config.getBlockActionsPlayback() && nextAction instanceof BlockStateData) { return MocapAction.Result.OK; }
+			if (!config.getBlockActionsPlayback() && nextAction instanceof MocapBlockAction) { return MocapAction.Result.OK; }
 			if (initialAction)
 			{
 				if (nextAction instanceof MocapTickAction tickAction && tickAction.endsTick()) { return MocapAction.Result.NEXT_TICK; }
@@ -340,8 +329,9 @@ public class RecordingData implements MocapRecordingData
 		}
 		catch (Exception e)
 		{
-			Utils.exception(e, "Exception occurred while executing action!");
-			return MocapAction.Result.ERROR;
+			// it's better to skip a single action than to stop the entire playback
+			if (loggedErrors.add(actions.get(pos).getClass())) { Utils.exception(e, "Exception occurred while executing action, skipping it!"); }
+			return MocapAction.Result.IGNORED;
 		}
 	}
 
@@ -349,9 +339,21 @@ public class RecordingData implements MocapRecordingData
 	{
 		if (entity instanceof Player)
 		{
-			//TODO: recording skin parts
-			EntityData.PLAYER_SKIN_PARTS.set(entity, (byte)0b01111111);
+			setSkinParts(entity);
 		}
+	}
+
+	/** Explosions are only recorded if it's enabled in settings and never by the original version of this mod. */
+	public boolean hasExplosions()
+	{
+		if (hasExplosions == null) { hasExplosions = actions.stream().anyMatch((a) -> a instanceof Explosion); }
+		return hasExplosions;
+	}
+
+	public static void setSkinParts(Entity entity)
+	{
+		//TODO: recording skin parts
+		EntityData.PLAYER_SKIN_PARTS.set(entity, (byte)(Settings.HIDE_CAPES.val ? 0b01111110 : 0b01111111));
 	}
 
 	@Override public Vec3 getStartPos()

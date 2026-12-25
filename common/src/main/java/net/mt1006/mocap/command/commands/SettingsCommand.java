@@ -4,9 +4,9 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
-import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.mt1006.mocap.command.CommandSuggestions;
 import net.mt1006.mocap.command.CommandUtils;
 import net.mt1006.mocap.command.io.FullCommandInfo;
 import net.mt1006.mocap.mocap.settings.SettingFields;
@@ -23,7 +23,7 @@ public class SettingsCommand
 
 	public static LiteralArgumentBuilder<CommandSourceStack> getArgumentBuilder()
 	{
-		LiteralArgumentBuilder<CommandSourceStack> commandBuilder = Commands.literal("settings");
+		LiteralArgumentBuilder<CommandSourceStack> commandBuilder = Commands.literal("settings").requires(MocapCommand::isOperator);
 
 		for (SettingGroups.Group group : Settings.getGroups())
 		{
@@ -37,7 +37,14 @@ public class SettingsCommand
 
 	private static boolean set(FullCommandInfo info)
 	{
-		return Settings.set(info);
+		boolean allowedEveryone = Settings.ALLOW_EVERYONE.val;
+		boolean success = Settings.set(info);
+		if (Settings.ALLOW_EVERYONE.val != allowedEveryone)
+		{
+			// otherwise players would have to rejoin to see the command
+			info.getServer().getPlayerList().getPlayers().forEach((player) -> info.getServer().getCommands().sendCommands(player));
+		}
+		return success;
 	}
 
 	private static void addSettingArguments(LiteralArgumentBuilder<CommandSourceStack> builder, Collection<SettingFields.Field<?>> fields)
@@ -46,10 +53,10 @@ public class SettingsCommand
 	}
 
 	private static LiteralArgumentBuilder<CommandSourceStack> settingArgument(String name, ArgumentType<?> argumentType,
-																			  @Nullable SuggestionProvider<CommandSourceStack> suggestionProvider)
+																			  @Nullable CommandSuggestions.Provider suggestionProvider)
 	{
 		RequiredArgumentBuilder<CommandSourceStack, ?> arg = Commands.argument("new_value", argumentType);
-		if (suggestionProvider != null) { arg.suggests(suggestionProvider); }
+		if (suggestionProvider != null) { arg.suggests(CommandSuggestions.of(suggestionProvider)); }
 		return Commands.literal(name).executes(COMMAND_INFO).then(arg.executes(COMMAND_SET));
 	}
 }

@@ -152,7 +152,8 @@ public class ChangeItem implements MocapStateAction
 		NO_ITEM(0, false, false),
 		ID_ONLY(1, true, false),
 		ID_AND_NBT(2, true, true),
-		ID_AND_COMPONENTS(3, true, true);
+		ID_AND_COMPONENTS(3, true, true),
+		WITH_COUNT(4, true, true); // read-only, replaced with ItemCounts
 
 		private static final ItemDataType[] VALUES = values();
 		public final byte id;
@@ -182,6 +183,7 @@ public class ChangeItem implements MocapStateAction
 		public final ItemDataType type;
 		public final Item item;
 		public final String data;
+		public final int count;
 		private int idToWrite = -1;
 
 		private ItemData()
@@ -189,12 +191,16 @@ public class ChangeItem implements MocapStateAction
 			type = ItemDataType.NO_ITEM;
 			item = Items.AIR;
 			data = "";
+			count = 1;
 		}
 
 		private ItemData(ItemStack itemStack, RegistryAccess registryAccess)
 		{
 			item = itemStack.getItem();
-			Tag tag = itemStack.save(registryAccess);
+			count = 1;
+			Tag tag;
+			try { tag = itemStack.save(registryAccess); }
+			catch (Exception exception) { tag = null; }
 
 			if (!(tag instanceof CompoundTag) || !((CompoundTag)tag).contains("components", Tag.TAG_COMPOUND))
 			{
@@ -220,6 +226,7 @@ public class ChangeItem implements MocapStateAction
 			type = ItemDataType.get(reader.readByte());
 			int itemId = type.hasId ? reader.readInt() : 0;
 			data = type.hasData ? reader.readString() : "";
+			count = type == ItemDataType.WITH_COUNT ? reader.readPackedInt() : 1;
 
 			if (recordingData == null)
 			{
@@ -249,9 +256,12 @@ public class ChangeItem implements MocapStateAction
 		{
 			if (idToWrite == -1) { throw new RuntimeException("ItemData write wasn't prepared!"); }
 
-			writer.addByte(type.id);
-			if (type.hasId) { writer.addInt(idToWrite); }
-			if (type.hasData) { writer.addString(data); }
+			ItemDataType writtenType = type != ItemDataType.WITH_COUNT ? type
+					: (data.isEmpty() ? ItemDataType.ID_ONLY : ItemDataType.ID_AND_COMPONENTS);
+
+			writer.addByte(writtenType.id);
+			if (writtenType.hasId) { writer.addInt(idToWrite); }
+			if (writtenType.hasData) { writer.addString(data); }
 		}
 
 		public ItemStack getItemStack(RegistryAccess registryAccess)
@@ -264,6 +274,9 @@ public class ChangeItem implements MocapStateAction
 				case ID_ONLY:
 				case ID_AND_NBT:
 					return new ItemStack(item);
+
+				case WITH_COUNT:
+					if (data.isEmpty()) { return new ItemStack(item, count); }
 
 				case ID_AND_COMPONENTS:
 					CompoundTag tag = tagFromIdAndComponents();
@@ -281,7 +294,7 @@ public class ChangeItem implements MocapStateAction
 			catch (CommandSyntaxException e) { return null; }
 
 			tag.put("id", StringTag.valueOf(BuiltInRegistries.ITEM.getKey(item).toString()));
-			tag.put("count", IntTag.valueOf(1));
+			tag.put("count", IntTag.valueOf(count));
 			return tag;
 		}
 	}

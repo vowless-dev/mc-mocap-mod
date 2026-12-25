@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.mt1006.mocap.mocap.actions.*;
 import net.mt1006.mocap.mocap.recording.RecordingManager;
+import net.mt1006.mocap.utils.DoubleBlockUtils;
 
 public class BlockInteractionEvent
 {
@@ -17,7 +18,19 @@ public class BlockInteractionEvent
 	{
 		if (RecordingManager.isActive())
 		{
-			RecordingManager.byRecordedPlayer(player).forEach((ctx) -> ctx.addAction(new BreakBlock(blockState, pos)));
+			// the other half disappears on its own, but it needs to be recorded to be restored on playback start
+			DoubleBlockUtils.Half otherHalf = DoubleBlockUtils.findOtherHalf(player.level(), pos, blockState);
+
+			RecordingManager.byRecordedPlayer(player).forEach((ctx) ->
+			{
+				ctx.blockDataTracker.onRemove(player.level(), pos);
+				ctx.addAction(new BreakBlock(blockState, pos));
+				if (otherHalf != null)
+				{
+					BlockState stateAfter = otherHalf.state().getFluidState().createLegacyBlock();
+					ctx.addAction(new PlaceBlockSilently(otherHalf.state(), stateAfter, otherHalf.pos()));
+				}
+			});
 		}
 	}
 
@@ -25,7 +38,11 @@ public class BlockInteractionEvent
 	{
 		if (RecordingManager.isActive())
 		{
-			RecordingManager.byRecordedPlayer(player).forEach((ctx) -> ctx.addAction(new PlaceBlock(replacedBlock, placedBlock, blockPos)));
+			RecordingManager.byRecordedPlayer(player).forEach((ctx) ->
+			{
+				ctx.addAction(new PlaceBlock(replacedBlock, placedBlock, blockPos));
+				ctx.blockDataTracker.onPlace(player.level(), blockPos, placedBlock);
+			});
 		}
 	}
 

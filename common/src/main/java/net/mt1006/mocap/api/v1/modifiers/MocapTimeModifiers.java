@@ -28,6 +28,10 @@ public interface MocapTimeModifiers
 
 	MocapTimeModifiers withLoop(boolean val);
 
+	double getSpeed();
+
+	MocapTimeModifiers withSpeed(double val);
+
 	@ApiStatus.Internal
 	int getWaitTicksSum();
 

@@ -1,6 +1,8 @@
 package net.mt1006.mocap;
 
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerPlayer;
+import net.mt1006.mocap.neoforge.client.MocapClientNeoForge;
 import net.mt1006.mocap.network.MocapPacketC2S;
 import net.mt1006.mocap.network.MocapPacketS2C;
 import net.neoforged.bus.api.IEventBus;
@@ -10,6 +12,8 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Predicate;
 
 @Mod(MocapMod.MOD_ID)
 public class MocapModNeoForge implements MocapModLoaderInterface
@@ -23,6 +27,7 @@ public class MocapModNeoForge implements MocapModLoaderInterface
 		this.modContainer = modContainer.getModId().equals("minecraft") ? null : modContainer;
 		MocapMod.init(isDedicatedServer, this);
 		MocapMod.postInit();
+		if (!isDedicatedServer) { MocapClientNeoForge.init(eventBus); }
 	}
 
 	@Override public String getLoaderName()
@@ -43,5 +48,10 @@ public class MocapModNeoForge implements MocapModLoaderInterface
 	@Override public void sendPacketToServer(MocapPacketC2S packet)
 	{
 		PacketDistributor.sendToServer(packet);
+	}
+
+	@Override public Predicate<CommandSourceStack> requirePermission(String permission, int defaultLevel)
+	{
+		return (source) -> source.hasPermission(defaultLevel);
 	}
 }

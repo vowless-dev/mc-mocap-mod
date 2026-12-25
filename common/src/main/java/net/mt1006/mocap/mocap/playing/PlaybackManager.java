@@ -1,8 +1,11 @@
 package net.mt1006.mocap.mocap.playing;
 
+import net.mt1006.mocap.command.ChatButtons;
+import net.minecraft.network.chat.Component;
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
 import net.minecraft.server.level.ServerPlayer;
+import net.mt1006.mocap.api.v1.events.MocapEvents;
 import net.mt1006.mocap.api.v1.io.CommandInfo;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
 import net.mt1006.mocap.api.v1.modifiers.MocapModifiers;
@@ -27,30 +30,29 @@ public class PlaybackManager
 	public static final Multimap<String, PlaybackRoot> playbacksByOwner = HashMultimap.create();
 	public static final Collection<PlaybackRoot> playbacks = playbacksByOwner.values();
 	private static long tickCounter = 0;
+	private static int worldChangeDepth = 0;
 	private static double timer = 0.0;
 	private static double previousPlaybackSpeed = 0.0;
 	private static int nextPlaybackId = 0;
 
-	public static PlaybackRoot addPlayback(Playable playable, Playback playback, boolean isHidden)
+	public static PlaybackRoot onStart(Playable playable, Playback playback, boolean isHidden)
 	{
 		PlaybackRoot playbackRoot = new PlaybackRoot(playback, getNextId(), playable.getName(), playback.config, isHidden);
 		playbacksByOwner.put(playback.owner != null ? playback.owner.getName().getString() : "", playbackRoot);
+
+		MocapEvents.PLAYBACK_START.invoker.onPlaybackStart(playbackRoot);
 		return playbackRoot;
 	}
 
-	private static int getNextId()
+	/** Finds playbacks to use when id isn't specified - the ones started by the player or by anyone if there are none. */
+	public static List<PlaybackRoot> findOwnOrOnly(@Nullable ServerPlayer player)
 	{
-		return nextPlaybackId++;
-	}
-
-	public static boolean stop(CommandOutput out, String id, @Nullable String expectedName)
-	{
-		PlaybackRoot playback = findPlayback(out, id, expectedName);
-		if (playback == null) { return out.sendFailureWithTip("playback.stop.unable_to_find_playback"); }
-
-		playback.stop();
-		out.sendSuccess("playback.stop.success");
-		return true;
+		if (player != null)
+		{
+			Collection<PlaybackRoot> own = playbacksByOwner.get(player.getName().getString());
+			if (!own.isEmpty()) { return List.copyOf(own); }
+		}
+		return List.copyOf(playbacks);
 	}
 
 	public static @Nullable PlaybackRoot findPlayback(CommandOutput out, String id, @Nullable String expectedName)
@@ -100,6 +102,15 @@ public class PlaybackManager
 				out.sendSuccess("playback.stop_all.own.tip");
 			}
 		}
+	}
+
+	public static void onServerStop()
+	{
+		PlaybackManager.stopAll(CommandOutput.DUMMY, null);
+
+		// normally it would be cleared on server tick, but there will be no more ticks
+		playbacks.forEach(MocapEvents.PLAYBACK_END.invoker::onPlaybackEnd);
+		playbacksByOwner.clear();
 	}
 
 	public static boolean modifiersSet(FullCommandInfo rootInfo)
@@ -162,13 +173,36 @@ public class PlaybackManager
 		else
 		{
 			out.sendSuccess("playback.list");
-			playbacks.forEach((p) -> out.sendSuccessLiteral("[%s] %s", p.getId(), p.getRootName()));
+			for (PlaybackRoot playback : playbacks)
+			{
+				out.sendSuccessComponent(Component.literal(String.format("[%s] %s (tick %d) ", playback.getId(), playback.getRootName(), playback.getCurrentTick()))
+						.append(ChatButtons.run("playback.list.stop", "/mocap playback stop " + playback.getId())));
+			}
 		}
 		return true;
 	}
 
+	/** Changes made by playbacks shouldn't be recorded as made by the surroundings of the recorded player. */
+	public static boolean isChangingWorld()
+	{
+		return worldChangeDepth > 0;
+	}
+
+	public static void changeWorld(Runnable runnable)
+	{
+		worldChangeDepth++;
+		try { runnable.run(); }
+		finally { worldChangeDepth--; }
+	}
+
 	public static void onTick()
 	{
+		changeWorld(PlaybackManager::tickAll);
+	}
+
+	private static void tickAll()
+	{
+		PovManager.onTick();
 		if (playbacks.isEmpty())
 		{
 			tickCounter++;
@@ -190,7 +224,7 @@ public class PlaybackManager
 			for (PlaybackRoot playback : playbacks)
 			{
 				if (playback.isFinished()) { toRemove.add(playback); }
-				else { playback.tick(); }
+				else if (!playback.isPaused()) { playback.tick(); }
 			}
 
 			removePlaybacks(toRemove);
@@ -205,8 +239,15 @@ public class PlaybackManager
 	{
 		for (PlaybackRoot playback : toRemove)
 		{
+			MocapEvents.PLAYBACK_END.invoker.onPlaybackEnd(playback);
+
 			ServerPlayer owner = playback.getOwner();
 			playbacksByOwner.remove(owner != null ? owner.getName().getString() : "", playback);
 		}
+	}
+
+	private static int getNextId()
+	{
+		return nextPlaybackId++;
 	}
 }
