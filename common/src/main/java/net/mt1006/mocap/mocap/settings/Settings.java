@@ -27,6 +27,7 @@ public class Settings
 	static final SettingFields.BooleanField CHAT_RECORDING = RECORDING.add(fields.add("chat_recording", false));
 	public static final SettingFields.BooleanField TRACK_EXPLOSIONS = RECORDING.add(fields.add("track_explosions", true));
 	public static final SettingFields.BooleanField RECORD_BLOCK_DATA = RECORDING.add(fields.add("record_block_data", true));
+	public static final SettingFields.DoubleField BLOCK_TRACKING_DISTANCE = RECORDING.add(fields.add("block_tracking_distance", 0.0));
 	public static final SettingFields.BooleanField RECORD_VOICE = RECORDING.add(fields.add("record_voice", true));
 	public static final SettingFields.BooleanField SHOW_TIMER = RECORDING.add(fields.add("show_timer", false));
 
@@ -57,6 +58,7 @@ public class Settings
 	public static final SettingFields.DoubleField VOICE_VIBRATIONS_THRESHOLD = PLAYBACK.add(fields.add("voice_vibrations_threshold", -50.0));
 	public static final SettingFields.DoubleField VOICE_VIBRATIONS_COOLDOWN = PLAYBACK.add(fields.add("voice_vibrations_cooldown", 1.0));
 	public static final SettingFields.BooleanField DEDUPLICATE_ENTITIES = PLAYBACK.add(fields.add("deduplicate_entities", false));
+	public static final SettingFields.BooleanField HIDE_RECORDED_ENTITIES = PLAYBACK.add(fields.add("hide_recorded_entities", false));
 	public static final SettingFields.BooleanField HIDE_NAMETAGS = PLAYBACK.add(fields.add("hide_nametags", false));
 	public static final SettingFields.BooleanField HIDE_CAPES = PLAYBACK.add(fields.add("hide_capes", false));
 
@@ -68,6 +70,7 @@ public class Settings
 	public static final SettingFields.BooleanField PREVENT_SAVING_ENTITIES = ADVANCED.add(fields.add("prevent_saving_entities", true));
 	public static final SettingFields.BooleanField USE_CREATIVE_GAME_MODE = ADVANCED.add(fields.add("use_creative_game_mode", false));
 	public static final SettingFields.BooleanField PLAYER_PHYSICS = ADVANCED.add(fields.add("player_physics", false));
+	public static final SettingFields.BooleanField ALLOW_EVERYONE = ADVANCED.add(fields.add("allow_everyone", false));
 	public static final SettingFields.BooleanField ALLOW_GHOSTS = ADVANCED.add(fields.add("allow_ghosts", true));
 	public static final SettingFields.BooleanField EXPERIMENTAL_RELEASE_WARNING = ADVANCED.add(fields.add("experimental_release_warning", true));
 	public static final SettingFields.BooleanField PRETTY_SCENE_FILES = ADVANCED.add(fields.add("pretty_scene_files", true));

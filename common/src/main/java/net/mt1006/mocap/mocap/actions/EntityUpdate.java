@@ -1,5 +1,6 @@
 package net.mt1006.mocap.mocap.actions;
 
+import net.mt1006.mocap.mocap.playing.HiddenEntities;
 import net.mt1006.mocap.mocap.settings.Settings;
 import net.mt1006.mocap.mocap.playing.playback.ActionContext;
 import net.minecraft.world.entity.projectile.FishingHook;
@@ -241,6 +242,16 @@ public class EntityUpdate implements MocapAction
 		return Result.IGNORED;
 	}
 
+	private static void hideRealEntity(MocapActionContext ctx, String sourceUuid)
+	{
+		java.util.UUID uuid;
+		try { uuid = java.util.UUID.fromString(sourceUuid); }
+		catch (IllegalArgumentException e) { return; } // it's empty in older recordings
+
+		Entity realEntity = ctx.getLevel().getEntity(uuid);
+		if (realEntity != null && !(realEntity instanceof net.minecraft.world.entity.player.Player)) { HiddenEntities.hide(realEntity, ctx); }
+	}
+
 	private Result executeAdd(MocapActionContext ctx)
 	{
 		MocapEntityFilter filter = ctx.getEntityFilter();
@@ -263,6 +274,8 @@ public class EntityUpdate implements MocapAction
 		{
 			return Result.IGNORED;
 		}
+
+		if (Settings.HIDE_RECORDED_ENTITIES.val) { hideRealEntity(ctx, sourceUuid); }
 
 		java.util.UUID uuid = ctx.getEntity().getUUID();
 		int[] uuidArray = net.minecraft.core.UUIDUtil.uuidToIntArray(uuid);

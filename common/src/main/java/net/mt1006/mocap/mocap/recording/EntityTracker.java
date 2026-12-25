@@ -1,5 +1,11 @@
 package net.mt1006.mocap.mocap.recording;
 
+import net.mt1006.mocap.mocap.actions.EntityData;
+import net.mt1006.mocap.api.v1.controller.config.MocapNbtRecordingMode;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.Container;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
@@ -157,6 +163,7 @@ public class EntityTracker
 		private @Nullable RecordedEntityState previousState = null;
 		private boolean dying;
 		private int lastTick;
+		private @Nullable CompoundTag data = null;
 
 		public TrackedEntity(RecordingContext ctx, int id, Entity entity)
 		{
@@ -164,6 +171,12 @@ public class EntityTracker
 			this.id = id;
 			this.entity = entity;
 			this.positionTracker = new PositionTracker(entity, true, ctx.data.startPos);
+
+			boolean storesData = !(entity instanceof ItemEntity) && !(entity instanceof Projectile);
+			if (storesData && ctx.config.getNbtRecordingMode() != MocapNbtRecordingMode.DISABLED)
+			{
+				data = EntityUpdate.serializeEntityNBT(entity, ctx.config);
+			}
 		}
 
 		public void onTick()
@@ -172,6 +185,7 @@ public class EntityTracker
 			state.saveTrackedEntityDifference(ctx.data.actions, id, previousState);
 			previousState = state;
 
+			recordData();
 			positionTracker.onTick(ctx.data.actions, id);
 			lastTick = ctx.getTick();
 
@@ -180,6 +194,18 @@ public class EntityTracker
 				ctx.addAction(EntityUpdate.kill(id));
 				dying = true;
 			}
+		}
+
+		private void recordData()
+		{
+			// some containers (e.g. minecarts with hoppers) are also changed without the player
+			boolean checkContainer = entity instanceof Container && ctx.getTick() % 5 == 0;
+			if (data == null || (!checkContainer && !ctx.isUsingEntity(entity))) { return; }
+
+			CompoundTag newData = EntityUpdate.serializeEntityNBT(entity, ctx.config);
+			EntityData action = EntityData.fromDifference(data, newData);
+			data = newData;
+			if (action != null) { ctx.addEntityAction(action, id); }
 		}
 
 		@Override public MocapRecordingContext getParent()

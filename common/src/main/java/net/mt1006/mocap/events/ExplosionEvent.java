@@ -66,7 +66,7 @@ public class ExplosionEvent
 				if (newState == state) { return; }
 
 				CompoundTag data = previousData.get(pos);
-				if (data != null) { ctx.blockDataTracker.onExplode(pos, data); }
+				if (data != null) { ctx.blockDataTracker.onDestroy(pos, data); }
 				ctx.addAction(new PlaceBlockSilently(state, newState, pos));
 			});
 			return; // like entities, it's only recorded once when multiple players are recorded

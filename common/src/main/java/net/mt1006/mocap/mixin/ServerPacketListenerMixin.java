@@ -1,8 +1,10 @@
 package net.mt1006.mocap.mixin;
 
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.mt1006.mocap.mocap.recording.RecordingContext;
 import net.mt1006.mocap.mocap.recording.RecordingManager;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -23,5 +25,11 @@ public abstract class ServerPacketListenerMixin
 		boolean startedMining = packet.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK
 				&& !player.hasInfiniteMaterials();
 		RecordingManager.byRecordedPlayer(player).forEach((ctx) -> ctx.onHandUsed(startedMining));
+	}
+
+	@Inject(method = "handleInteract", at = @At("RETURN"))
+	private void atHandleInteract(ServerboundInteractPacket packet, CallbackInfo ci)
+	{
+		if (RecordingManager.isActive()) { RecordingManager.byRecordedPlayer(player).forEach(RecordingContext::onEntityUsed); }
 	}
 }

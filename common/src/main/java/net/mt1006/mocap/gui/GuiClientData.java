@@ -46,6 +46,31 @@ public class GuiClientData
 		request(true);
 	}
 
+	/** Returns length of a recording or scene in seconds, or a negative value if it isn't known. */
+	public static double getLength(String name, int depth)
+	{
+		if (!name.startsWith("."))
+		{
+			for (Recording recording : recordings)
+			{
+				if (recording.name().equals(name)) { return recording.ticks() / 20.0; }
+			}
+			return -1.0;
+		}
+
+		double length = -1.0;
+		for (Scene scene : scenes)
+		{
+			if (!scene.name().equals(name) || depth > 8) { continue; }
+			for (SceneElement element : scene.elements())
+			{
+				double elementLength = getLength(element.name(), depth + 1);
+				if (elementLength >= 0.0) { length = Math.max(length, element.delay() + elementLength / element.speed()); }
+			}
+		}
+		return length;
+	}
+
 	public static void clear()
 	{
 		received = false;
