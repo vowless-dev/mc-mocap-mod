@@ -14,6 +14,8 @@ import net.minecraft.world.phys.Vec3;
 import net.mt1006.mocap.api.v1.extension.MocapRecordingData;
 import net.mt1006.mocap.api.v1.extension.actions.MocapActionContext;
 import net.mt1006.mocap.api.v1.extension.actions.MocapStateAction;
+import net.mt1006.mocap.mixin.fields.LivingEntityFields;
+import net.mt1006.mocap.mixin.fields.SwingStateFields;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
@@ -31,9 +33,11 @@ public class Swing implements MocapStateAction
 
 	private Swing(LivingEntity entity)
 	{
-		swinging = entity.swinging;
-		swingingTime = entity.swingTime;
-		hand = entity.swingingArm;
+		LivingEntity.SwingState swingState = ((LivingEntityFields)entity).getSwingState();
+		LivingEntity.SwingDescription swing = entity.getCurrentSwing();
+		swinging = swing != null;
+		swingingTime = ((SwingStateFields)swingState).getTicks();
+		hand = swing != null ? swing.hand() : InteractionHand.MAIN_HAND;
 	}
 
 	public Swing(Reader reader)
@@ -89,7 +93,7 @@ public class Swing implements MocapStateAction
 			}
 		}
 
-		entity.swing(hand); // resets attackStrengthTicker for players
+		entity.swingAndResetAttackStrength(hand, entity.getItemInHand(hand).getAttackAnimation(), true); // resets attackStrengthTicker for players
 		return Result.OK;
 	}
 

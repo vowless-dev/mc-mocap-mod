@@ -3,7 +3,8 @@ package net.mt1006.mocap.mocap.playing.skins;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.resources.Identifier;
 import net.mt1006.mocap.MocapMod;
@@ -13,6 +14,8 @@ import net.mt1006.mocap.utils.Utils;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 
 public class CustomClientSkinManager
 {
@@ -20,6 +23,7 @@ public class CustomClientSkinManager
 	private static final String SKIN_RES_PREFIX = "custom_skin/";
 	private static final String SLIM_SKIN_RES_PREFIX = SKIN_RES_PREFIX + Files.SLIM_SKIN_PREFIX;
 	private static final ClientSkinCache cache = new ClientSkinCache();
+	private static final Map<Identifier, TextureResources> textures = new HashMap<>();
 
 	public static @Nullable ClientAsset.Texture get(@Nullable String name)
 	{
@@ -77,8 +81,17 @@ public class CustomClientSkinManager
 			}
 
 			Identifier id = idFromName(name);
-			Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(id::toString, nativeImage));
-			cache.setLoaded(name, nativeImage.getWidth(), nativeImage.getHeight());
+			try (nativeImage)
+			{
+				TextureResources texture = TextureResources.from2dImage(id::toString, nativeImage);
+				Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
+
+				// external providers don't own their texture, so it has to be released here
+				TextureResources previousTexture = textures.put(id, texture);
+				if (previousTexture != null) { previousTexture.close(); }
+
+				cache.setLoaded(name, nativeImage.getWidth(), nativeImage.getHeight());
+			}
 		}
 		catch (Exception e) { Utils.exception(e, "Failed to read skin texture!"); }
 	}

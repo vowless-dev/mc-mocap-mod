@@ -24,12 +24,14 @@ import net.mt1006.mocap.mocap.actions.*;
 import net.mt1006.mocap.mocap.files.RecordingData;
 import net.mt1006.mocap.mocap.files.RecordingFiles;
 import net.mt1006.mocap.mocap.playing.playable.ActiveRecording;
+import net.mt1006.mocap.mocap.settings.Settings;
 import net.mt1006.mocap.utils.ProfileUtils;
 import net.mt1006.mocap.utils.Utils;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.util.Collection;
+import java.util.Locale;
 
 public class RecordingContext implements MocapRecordingContext
 {
@@ -160,6 +162,7 @@ public class RecordingContext implements MocapRecordingContext
 	private void onTickRecording()
 	{
 		tick++;
+		if (Settings.SHOW_TIMER.val && source.player != null) { source.player.sendSystemMessage(getTimerComponent(), true); }
 		if (maxDurationTicks > 0 && tick >= maxDurationTicks) {
 			selfStop(false);
 			return;
@@ -226,6 +229,11 @@ public class RecordingContext implements MocapRecordingContext
 		}
 
 		addTickAction();
+	}
+
+	private Component getTimerComponent()
+	{
+		return Component.literal(String.format(Locale.ROOT, "● %d:%05.2f (%d)", tick / 1200, (tick % 1200) / 20.0, tick)).withStyle(ChatFormatting.RED);
 	}
 
 	private void onDimensionChange()

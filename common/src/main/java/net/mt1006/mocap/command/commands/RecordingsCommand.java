@@ -6,6 +6,7 @@ import com.mojang.authlib.properties.Property;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.mt1006.mocap.api.v1.controller.config.MocapPlayerNameHandling;
@@ -16,6 +17,7 @@ import net.mt1006.mocap.command.CommandUtils;
 import net.mt1006.mocap.command.io.FullCommandInfo;
 import net.mt1006.mocap.mocap.files.RecordingData;
 import net.mt1006.mocap.mocap.files.RecordingFiles;
+import net.mt1006.mocap.mocap.files.RecordingTrimmer;
 import net.mt1006.mocap.mocap.playing.playable.RecordingFile;
 import net.mt1006.mocap.utils.ImpersonateCompat;
 import net.mt1006.mocap.utils.ProfileUtils;
@@ -24,6 +26,7 @@ import net.mt1006.mocap.utils.Utils;
 import java.io.BufferedOutputStream;
 import java.io.FileOutputStream;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 public class RecordingsCommand
@@ -38,6 +41,12 @@ public class RecordingsCommand
 		commandBuilder.then(Commands.literal("info").then(CommandUtils.withInputArgument(RecordingsCommand::info, CommandSuggestions::recording, "name")));
 		commandBuilder.then(Commands.literal("list").executes(CommandUtils.command(RecordingsCommand::list)));
 		commandBuilder.then(Commands.literal("disguise").then(CommandUtils.withInputAndStringArgument(RecordingsCommand::disguise, CommandSuggestions::recording, "name", "new_name")));
+
+		commandBuilder.then(Commands.literal("trim").
+				then(Commands.argument("name", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::recording)).
+				then(Commands.argument("new_name", StringArgument.string()).
+				then(Commands.argument("start", StringArgument.word()).executes(CommandUtils.command(RecordingsCommand::trim)).
+				then(Commands.argument("end", StringArgument.word()).executes(CommandUtils.command(RecordingsCommand::trim)))))));
 
 		return commandBuilder;
 	}
@@ -69,6 +78,29 @@ public class RecordingsCommand
 	public static boolean info(CommandInfo info, String name)
 	{
 		return RecordingFiles.info(info, RecordingFile.get(info, name));
+	}
+
+	public static boolean trim(FullCommandInfo info)
+	{
+		RecordingFile srcFile = RecordingFile.get(info, info.getString("name"));
+		RecordingFile destFile = RecordingFile.get(info, info.getString("new_name"));
+		if (srcFile == null || destFile == null) { return false; }
+		if (!srcFile.exists()) { return info.sendFailure("recordings.failure.not_found"); }
+
+		RecordingData data = new RecordingData();
+		if (!data.load(info, srcFile)) { return info.sendFailure("recordings.info.failed"); }
+		if (!RecordingTrimmer.isSupported(data)) { return info.sendFailure("recordings.trim.not_supported"); }
+
+		String endStr = info.getNullableString("end");
+		long start = CommandUtils.parseDuration(info.getString("start"));
+		long end = endStr != null ? CommandUtils.parseDuration(endStr) : data.tickCount;
+		if (start < 0 || end < 0) { return info.sendFailure("recordings.trim.wrong_time"); }
+
+		end = Math.min(end, data.tickCount);
+		if (start >= end) { return info.sendFailure("recordings.trim.empty", data.tickCount); }
+
+		if (!RecordingFiles.save(info, destFile.getFile(), destFile.getName(), RecordingTrimmer.trim(data, start, end))) { return false; }
+		return info.sendSuccess("recordings.trim.success", destFile.getName(), String.format(Locale.ROOT, "%.2f", (end - start) / 20.0));
 	}
 
 	public static boolean disguise(CommandOutput out, String recordingName, String newName) {

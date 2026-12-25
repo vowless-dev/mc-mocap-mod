@@ -4,8 +4,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.mt1006.mocap.events.BlockInteractionEvent;
 import net.mt1006.mocap.mocap.recording.RecordingManager;
+import net.mt1006.mocap.utils.DoubleBlockUtils;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -23,6 +25,17 @@ public class BlockItemMixin
 
 			BlockInteractionEvent.onBlockPlace(blockPlaceContext.getPlayer(),
 					blockPlaceContext.getLevel().getBlockState(pos), blockState, pos);
+
+			// since 26.4 beds don't have their own item class; the other half is placed by the block itself
+			if (blockState.hasProperty(BlockStateProperties.BED_PART))
+			{
+				DoubleBlockUtils.Half otherHalf = DoubleBlockUtils.getOtherHalf(pos, blockState);
+				if (otherHalf != null)
+				{
+					BlockInteractionEvent.onSilentBlockPlace(blockPlaceContext.getPlayer(),
+							blockPlaceContext.getLevel().getBlockState(otherHalf.pos()), otherHalf.state(), otherHalf.pos());
+				}
+			}
 		}
 	}
 }

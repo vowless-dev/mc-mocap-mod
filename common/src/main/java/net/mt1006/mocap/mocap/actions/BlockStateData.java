@@ -4,7 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.state.BlockState;
 import net.mt1006.mocap.api.v1.extension.MocapBlockState;
 import net.mt1006.mocap.api.v1.extension.MocapRecordingData;
@@ -69,9 +69,9 @@ public class BlockStateData implements MocapBlockState
 		{
 			level.setBlock(blockPos, blockState, 3);
 
-			SoundType soundType = blockState.getSoundType();
-			level.playSound(entity, blockPos, blockState.getSoundType().getPlaceSound(),
-					SoundSource.BLOCKS, (soundType.getVolume() + 1.0f) / 2.0f, soundType.getPitch() * 0.8f);
+			BlockSoundSet sounds = blockState.getSounds(level);
+			sounds.placeSound().ifPresent((sound) -> level.playSound(entity, blockPos, sound.value(),
+					SoundSource.BLOCKS, (sounds.volume() + 1.0f) / 2.0f, sounds.pitch() * 0.8f));
 		}
 	}
 

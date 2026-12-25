@@ -1,0 +1,12 @@
+{
+	"schemaVersion": 1,
+	"id": "mocap-test",
+	"version": "1.0.0",
+	"name": "Motion Capture tests",
+	"environment": "*",
+	"entrypoints":
+	{
+		"fabric-client-gametest": ["net.mt1006.mocap.test.MocapClientTest"]
+	},
+	"depends": { "mocap": "*" }
+}

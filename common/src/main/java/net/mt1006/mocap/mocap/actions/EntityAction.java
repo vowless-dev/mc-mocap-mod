@@ -23,6 +23,16 @@ public class EntityAction implements MocapAction
 		this.action = action != null ? action : DummyAction.INSTANCE;
 	}
 
+	public int getId()
+	{
+		return id;
+	}
+
+	public MocapAction getAction()
+	{
+		return action;
+	}
+
 	@Override public void prepareWrite(MocapRecordingData data)
 	{
 		action.prepareWrite(data);

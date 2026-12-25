@@ -239,6 +239,37 @@ public class Movement implements MocapAction
 		}
 	}
 
+	/** Returns single movement with the same result as executing both of them. */
+	public static Movement merge(Movement older, Movement newer)
+	{
+		Movement ySource = (newer.flags & MASK_Y) != Y_DELTA0 ? newer : older;
+		Movement xzSource = (newer.flags & MASK_XZ) != XZ_DELTA0 ? newer : older;
+		Movement rotSource = (newer.flags & MASK_ROT) != ROT_DELTA0 ? newer : older;
+
+		byte flags = (byte)((ySource.flags & MASK_Y) | (xzSource.flags & MASK_XZ) | (rotSource.flags & MASK_ROT) | (newer.flags & ON_GROUND));
+		return new Movement(flags, new Vec3(xzSource.position.x, ySource.position.y, xzSource.position.z), rotSource.rotation, rotSource.headRot);
+	}
+
+	/** Changes recording start position which this movement is relative to. */
+	public Movement rebase(Vec3 oldStart, Vec3 newStart)
+	{
+		int yFlags = (flags & MASK_Y);
+		boolean yRelative = yFlags == Y_FLOAT || yFlags == Y_DOUBLE;
+		boolean xzRelative = (flags & MASK_XZ) != XZ_DELTA0;
+
+		return new Movement(flags, position.add(
+				xzRelative ? oldStart.x - newStart.x : 0.0,
+				yRelative ? oldStart.y - newStart.y : 0.0,
+				xzRelative ? oldStart.z - newStart.z : 0.0), rotation, headRot);
+	}
+
+	public void copyRotation(float[] startRot)
+	{
+		if ((flags & MASK_ROT) == ROT_DELTA0) { return; }
+		startRot[0] = rotation[1];
+		startRot[1] = rotation[0];
+	}
+
 	public Vec3 getNewPosition(Vec3 startPos, Vec3 oldPos)
 	{
 		boolean xzChanged = (flags & MASK_XZ) != XZ_DELTA0;

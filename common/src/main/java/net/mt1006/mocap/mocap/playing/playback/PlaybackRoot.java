@@ -1,10 +1,13 @@
 package net.mt1006.mocap.mocap.playing.playback;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.mt1006.mocap.api.v1.controller.MocapPlaybackRoot;
 import net.mt1006.mocap.api.v1.controller.config.MocapPlaybackConfig;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 public class PlaybackRoot implements MocapPlaybackRoot
@@ -79,6 +82,20 @@ public class PlaybackRoot implements MocapPlaybackRoot
 	public boolean togglePause() {
 		isPaused = !isPaused;
 		return isPaused;
+	}
+
+	/** Actors stay on their start positions until playback is resumed or stopped. */
+	public void preview()
+	{
+		instance.preview();
+		isPaused = true;
+	}
+
+	public List<Entity> getActors()
+	{
+		List<Entity> actors = new ArrayList<>();
+		instance.collectActors(actors);
+		return actors;
 	}
 
 	public int getCurrentTick() {

@@ -76,6 +76,31 @@ public class EntityUpdate implements MocapAction
 		position = type == UpdateType.ADD ? reader.readVec3() : null;
 	}
 
+	public int getId()
+	{
+		return id;
+	}
+
+	public boolean isHurt()
+	{
+		return type == UpdateType.HURT;
+	}
+
+	public boolean isRemoval()
+	{
+		return type == UpdateType.REMOVE || type == UpdateType.KILL;
+	}
+
+	public boolean isMount()
+	{
+		return type == UpdateType.PLAYER_MOUNT;
+	}
+
+	public boolean isDismount()
+	{
+		return type == UpdateType.PLAYER_DISMOUNT;
+	}
+
 	public static CompoundTag serializeEntityNBT(Entity entity, MocapRecordingConfig config)
 	{
 		TagValueOutput tagOutput = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, entity.registryAccess());
@@ -187,7 +212,7 @@ public class EntityUpdate implements MocapAction
 
 			case KILL:
 				//TODO: fix slime splitting into dummy slimes
-				entity.invulnerableTime = 0; // for sound effect
+				Utils.resetDamageCooldown(entity); // for sound effect
 				entity.kill(ctx.getLevel());
 				return Result.OK;
 
@@ -248,7 +273,7 @@ public class EntityUpdate implements MocapAction
 		entity.setPos(ctx.getTransformer().transformPos(position));
 		entity.setDeltaMovement(0.0, 0.0, 0.0);
 		entity.setNoGravity(true);
-		entity.setInvulnerable(ctx.getConfig().getInvulnerablePlayback());
+		entity.setPermanentlyInvulnerable(ctx.getConfig().getInvulnerablePlayback());
 		entity.addTag(PlaybackManager.MOCAP_ENTITY_TAG);
 		if (entity instanceof Mob) { ((Mob)entity).setNoAi(true); }
 		ctx.getModifiers().getTransformations().applyScaleToEntity(entity);

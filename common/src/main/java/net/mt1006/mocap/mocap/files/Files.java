@@ -138,6 +138,7 @@ public class Files
 			name = name.substring(SLIM_SKIN_PREFIX.length());
 			slimModel = true;
 		}
+		if (name.endsWith(SKIN_EXTENSION)) { name = name.substring(0, name.length() - SKIN_EXTENSION.length()); }
 
 		if (!check(CommandOutput.DUMMY, name)) { return null; }
 		return new File(slimModel ? slimSkinDirectory : skinDirectory, name + SKIN_EXTENSION);

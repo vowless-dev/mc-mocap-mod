@@ -13,5 +13,6 @@ public interface MocapModLoaderInterface
 	void sendPacketToServer(MocapPacketC2S packet);
 	
 	java.io.File getConfigDirectory();
-	boolean hasPermission(net.minecraft.commands.CommandSourceStack source, String permission, int defaultRequireLevel);
+	/** Creates command requirement; it has to be a predicate type known by the game or the loader, custom lambdas aren't allowed since 26.4. */
+	java.util.function.Predicate<net.minecraft.commands.CommandSourceStack> requirePermission(String permission, net.minecraft.server.permissions.PermissionLevel defaultLevel);
 }

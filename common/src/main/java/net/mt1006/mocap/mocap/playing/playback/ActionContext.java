@@ -2,12 +2,14 @@ package net.mt1006.mocap.mocap.playing.playback;
 
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
+import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.mt1006.mocap.MocapMod;
@@ -28,6 +30,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -43,6 +46,7 @@ public class ActionContext implements MocapActionContext
 	private final MocapModifiers modifiers;
 	private final @Nullable FakePlayer ghostPlayer;
 	private final PositionTransformer transformer;
+	private final Knockback knockback;
 	private boolean mainEntityRemoved = false;
 	private @Nullable EntityData currentEntityData = null;
 	private Entity entity;
@@ -66,6 +70,7 @@ public class ActionContext implements MocapActionContext
 		this.modifiers = modifiers;
 		this.ghostPlayer = ghostPlayer;
 		this.transformer = transformer;
+		this.knockback = Knockback.register(entity);
 
 		setMainContextEntity();
 	}
@@ -194,6 +199,23 @@ public class ActionContext implements MocapActionContext
 		}
 	}
 
+	public void tickKnockback()
+	{
+		Entity actor = mainEntityData.entity;
+		boolean moved = Settings.PLAYER_PHYSICS.val
+				? knockback.tickWithPhysics(actor)
+				: knockback.tick(actor, transformer.transformPos(position));
+		if (!moved) { return; }
+
+		fluentMovement(() -> new ClientboundTeleportEntityPacket(actor.getId(),
+				PositionMoveRotation.of(actor), Set.of(), actor.onGround()));
+	}
+
+	public void resetKnockback()
+	{
+		knockback.reset();
+	}
+
 	public void removeAdditionalEntities()
 	{
 		entityDataMap.values().forEach((data) -> removeEntity(data.entity, level));
@@ -204,6 +226,7 @@ public class ActionContext implements MocapActionContext
 	{
 		if (mainEntityRemoved) { return; }
 		mainEntityRemoved = true;
+		Knockback.unregister(mainEntityData.entity);
 
 		FakePlayer playerToRemove;
 		if (entity instanceof Player)
@@ -263,7 +286,7 @@ public class ActionContext implements MocapActionContext
 				entity.setXRot(rotX);
 				entity.setYHeadRot(finRotY);
 			} else {
-				entity.snapTo(finPos, finRotY, rotX);
+				entity.snapTo(entity == mainEntityData.entity ? finPos.add(knockback.getOffset()) : finPos, finRotY, rotX);
 			}
 
 			if (ghostPlayer != null && entity == mainEntityData.entity) { ghostPlayer.snapTo(finPos, finRotY, rotX); }
@@ -355,7 +378,7 @@ public class ActionContext implements MocapActionContext
 				entity.remove(Entity.RemovalReason.KILLED);
 
 			case KILL:
-				entity.invulnerableTime = 0; // for sound effect
+				Utils.resetDamageCooldown(entity); // for sound effect
 				if (entity instanceof FakePlayer) { ((FakePlayer)entity).fakeKill(); }
 				else { entity.kill(level); }
 				break;
@@ -365,7 +388,7 @@ public class ActionContext implements MocapActionContext
 
 			case RELEASE_AS_NORMAL:
 				entity.setNoGravity(false);
-				entity.setInvulnerable(false);
+				entity.setPermanentlyInvulnerable(false);
 				entity.removeTag(PlaybackManager.MOCAP_ENTITY_TAG);
 				if (entity instanceof Mob) { ((Mob)entity).setNoAi(false); }
 				break;

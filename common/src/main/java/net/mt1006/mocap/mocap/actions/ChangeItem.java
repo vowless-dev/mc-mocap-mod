@@ -154,7 +154,8 @@ public class ChangeItem implements MocapStateAction
 		NO_ITEM(0, false, false),
 		ID_ONLY(1, true, false),
 		ID_AND_NBT(2, true, true),
-		ID_AND_COMPONENTS(3, true, true);
+		ID_AND_COMPONENTS(3, true, true),
+		WITH_COUNT(4, true, true); // components (may be empty) and item count, used for stacks bigger than 1
 
 		private static final ItemDataType[] VALUES = values();
 		public final byte id;
@@ -184,6 +185,7 @@ public class ChangeItem implements MocapStateAction
 		public final ItemDataType type;
 		public final Item item;
 		public final String data;
+		public final int count;
 		private int idToWrite = -1;
 
 		private ItemData()
@@ -191,18 +193,20 @@ public class ChangeItem implements MocapStateAction
 			type = ItemDataType.NO_ITEM;
 			item = Items.AIR;
 			data = "";
+			count = 1;
 		}
 
 		private ItemData(ItemStack itemStack, DynamicOps<Tag> ops)
 		{
 			item = itemStack.getItem();
+			count = itemStack.getCount();
 			Tag tag;
 			try { tag = ItemStack.CODEC.encodeStart(ops, itemStack).getOrThrow(); }
 			catch (Exception exception) { tag = null; }
 
 			if (!(tag instanceof CompoundTag) || !((CompoundTag)tag).contains("components"))
 			{
-				type = ItemDataType.ID_ONLY;
+				type = count > 1 ? ItemDataType.WITH_COUNT : ItemDataType.ID_ONLY;
 				data = "";
 				return;
 			}
@@ -210,12 +214,12 @@ public class ChangeItem implements MocapStateAction
 			Tag componentsTag = ((CompoundTag)tag).get("components");
 			if (!(componentsTag instanceof CompoundTag))
 			{
-				type = ItemDataType.ID_ONLY;
+				type = count > 1 ? ItemDataType.WITH_COUNT : ItemDataType.ID_ONLY;
 				data = "";
 				return;
 			}
 
-			type = ItemDataType.ID_AND_COMPONENTS;
+			type = count > 1 ? ItemDataType.WITH_COUNT : ItemDataType.ID_AND_COMPONENTS;
 			data = componentsTag.toString();
 		}
 
@@ -224,6 +228,7 @@ public class ChangeItem implements MocapStateAction
 			type = ItemDataType.get(reader.readByte());
 			int itemId = type.hasId ? reader.readInt() : 0;
 			data = type.hasData ? reader.readString() : "";
+			count = type == ItemDataType.WITH_COUNT ? reader.readPackedInt() : 1;
 
 			if (recordingData == null)
 			{
@@ -241,7 +246,7 @@ public class ChangeItem implements MocapStateAction
 
 		public boolean differs(ItemData itemData)
 		{
-			return type != itemData.type || item != itemData.item || !data.equals(itemData.data);
+			return type != itemData.type || item != itemData.item || count != itemData.count || !data.equals(itemData.data);
 		}
 
 		public void prepareWrite(MocapRecordingData recordingData)
@@ -256,6 +261,7 @@ public class ChangeItem implements MocapStateAction
 			writer.addByte(type.id);
 			if (type.hasId) { writer.addInt(idToWrite); }
 			if (type.hasData) { writer.addString(data); }
+			if (type == ItemDataType.WITH_COUNT) { writer.addPackedInt(count); }
 		}
 
 		public ItemStack getItemStack(DynamicOps<Tag> ops)
@@ -268,6 +274,9 @@ public class ChangeItem implements MocapStateAction
 				case ID_ONLY:
 				case ID_AND_NBT:
 					return new ItemStack(item);
+
+				case WITH_COUNT:
+					if (data.isEmpty()) { return new ItemStack(item, count); }
 
 				case ID_AND_COMPONENTS:
 					CompoundTag tag = tagFromIdAndComponents();
@@ -286,7 +295,7 @@ public class ChangeItem implements MocapStateAction
 			catch (CommandSyntaxException e) { return null; }
 
 			tag.put("id", StringTag.valueOf(BuiltInRegistries.ITEM.getKey(item).toString()));
-			tag.put("count", IntTag.valueOf(1));
+			tag.put("count", IntTag.valueOf(count));
 			return tag;
 		}
 	}

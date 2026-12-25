@@ -1,18 +1,24 @@
 package net.mt1006.mocap.command.commands;
 
 import com.mojang.brigadier.Command;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.mt1006.mocap.api.v1.controller.config.MocapPlaybackConfig;
+import net.mt1006.mocap.api.v1.controller.playable.MocapPlayable;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
+import net.mt1006.mocap.api.v1.modifiers.MocapModifiers;
 import net.mt1006.mocap.command.CommandSuggestions;
 import net.mt1006.mocap.command.CommandUtils;
+import net.mt1006.mocap.command.CommandsContext;
 import net.mt1006.mocap.command.io.FullCommandInfo;
+import net.mt1006.mocap.mocap.playing.modifiers.PlaybackModifiers;
 import net.mt1006.mocap.mocap.playing.playable.RecordingFile;
+import net.mt1006.mocap.mocap.recording.RecordingContext;
 import net.mt1006.mocap.mocap.recording.RecordingManager;
 import net.mt1006.mocap.mocap.recording.RecordingSource;
 import net.mt1006.mocap.mocap.settings.Settings;
@@ -29,17 +35,21 @@ public class RecordingCommand
 		LiteralArgumentBuilder<CommandSourceStack> commandBuilder = Commands.literal("recording");
 
 		commandBuilder.then(Commands.literal("start").executes(COMMAND_START).
-				then(Commands.argument("player", EntityArgument.players()).suggests(CommandSuggestions::onlinePlayers).executes(COMMAND_START).
-						then(Commands.argument("duration", StringArgumentType.string()).executes(COMMAND_START).
-								then(Commands.argument("instant_save", StringArgumentType.string()).executes(COMMAND_START)))));
+				then(Commands.argument("player", EntityArgument.players()).suggests(CommandSuggestions.of(CommandSuggestions::onlinePlayers)).executes(COMMAND_START).
+						then(Commands.argument("duration", StringArgument.string()).executes(COMMAND_START).
+								then(Commands.argument("instant_save", StringArgument.string()).executes(COMMAND_START)))));
+		commandBuilder.then(Commands.literal("start_with").
+				then(Commands.argument("playable", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::playable)).
+						executes(CommandUtils.command(RecordingCommand::startWith))));
+		commandBuilder.then(Commands.literal("toggle").executes(CommandUtils.command(RecordingManager::toggle)));
 		commandBuilder.then(Commands.literal("stop").executes(CommandUtils.command(RecordingCommand::stop)).
-				then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions::currentlyRecorded).executes(CommandUtils.command(RecordingCommand::stop))));
+				then(Commands.argument("id", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::currentlyRecorded)).executes(CommandUtils.command(RecordingCommand::stop))));
 		commandBuilder.then(Commands.literal("discard").executes(CommandUtils.command(RecordingCommand::discard)).
-				then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions::currentlyRecorded).executes(CommandUtils.command(RecordingCommand::discard))));
+				then(Commands.argument("id", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::currentlyRecorded)).executes(CommandUtils.command(RecordingCommand::discard))));
 		commandBuilder.then(Commands.literal("save").then(CommandUtils.withStringArgument(RecordingCommand::saveAuto, "name").
-				then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions::currentlyRecorded).executes(CommandUtils.command(RecordingCommand::saveSpecific)))));
+				then(Commands.argument("id", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::currentlyRecorded)).executes(CommandUtils.command(RecordingCommand::saveSpecific)))));
 		commandBuilder.then(Commands.literal("list").executes(CommandUtils.command(RecordingCommand::list)).
-				then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions::currentlyRecorded).executes(CommandUtils.command(RecordingCommand::list))));
+				then(Commands.argument("id", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::currentlyRecorded)).executes(CommandUtils.command(RecordingCommand::list))));
 
 		return commandBuilder;
 	}
@@ -90,7 +100,7 @@ public class RecordingCommand
 		int maxDurationTicks = 0;
 
 		if (durationStr != null) {
-			int parsed = parseDuration(durationStr);
+			int parsed = CommandUtils.parseDuration(durationStr);
 			if (parsed > 0) {
 				maxDurationTicks = parsed;
 			} else {
@@ -135,25 +145,23 @@ public class RecordingCommand
 		return (successes == players.size());
 	}
 
-	private static int parseDuration(String str) {
-		str = str.toLowerCase(java.util.Locale.ROOT);
-		if (str.matches("^\\d+(\\.\\d+)?[smt]?$")) {
-			try {
-				double multiplier = 20.0;
-				if (str.endsWith("s")) {
-					str = str.substring(0, str.length() - 1);
-				} else if (str.endsWith("m")) {
-					multiplier = 1200.0;
-					str = str.substring(0, str.length() - 1);
-				} else if (str.endsWith("t")) {
-					multiplier = 1.0;
-					str = str.substring(0, str.length() - 1);
-				}
 
-				return (int) Math.round(Double.parseDouble(str) * multiplier);
-			} catch (Exception ignored) {}
-		}
-		return 0;
+	/** Starts recording and playback on the same tick, so new recording is synchronized with already existing ones. */
+	private static boolean startWith(FullCommandInfo info)
+	{
+		MocapPlayable playable = MocapPlayable.get(info, info.getString("playable"));
+		if (playable == null) { return false; }
+
+		RecordingContext ctx = RecordingManager.startNow(info);
+		if (ctx == null) { return false; }
+
+		MocapModifiers modifiers = CommandsContext.getFinalModifiers(info.getSourcePlayer(), PlaybackModifiers.DEFAULT);
+		if (playable.startPlayback(info, modifiers, MocapPlaybackConfig.createFromSettings(), false) != null) { return true; }
+
+		// playback has already sent an error message
+		ctx.stop(CommandOutput.DUMMY);
+		ctx.discard();
+		return false;
 	}
 
 	private static boolean stop(FullCommandInfo info)

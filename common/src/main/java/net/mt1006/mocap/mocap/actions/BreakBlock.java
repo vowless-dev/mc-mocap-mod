@@ -27,6 +27,11 @@ public class BreakBlock implements MocapBlockAction
 		blockPos = reader.readBlockPos();
 	}
 
+	public PlaceBlockSilently toSilentAction()
+	{
+		return new PlaceBlockSilently(previousBlockState.get(), previousBlockState.get().getFluidState().createLegacyBlock(), blockPos);
+	}
+
 	@Override public void prepareWrite(MocapRecordingData data)
 	{
 		previousBlockState.prepareWrite(data);

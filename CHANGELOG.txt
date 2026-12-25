@@ -1,3 +1,22 @@
+-Added GUI for recording, managing recordings and scenes, controlling playbacks and changing settings (opened with M by default).
+-Added keybinds to open GUI, start/stop recording and stop all playbacks.
+-Added command to save part of a recording as a new one - "/mocap recordings trim".
+-Added command to start playback at the given position - "/mocap playback start_at".
+-Added command to show start positions of actors - "/mocap playback preview".
+-Added command to watch playback from actor's point of view - "/mocap playback pov".
+-Added command to start recording and playback at the same time - "/mocap recording start_with".
+-Added command to start or stop recording, intended for keybinds - "/mocap recording toggle".
+-Added "time/speed" playback modifier.
+-Added setting "knockback" which allows actors to receive knockback, after which they return to their path (false by default).
+-Added setting "drop_items_on_death" which makes killed actors drop their items (false by default).
+-Added setting "hide_capes" (false by default).
+-Added setting "show_timer" which displays duration of the current recording (false by default).
+-Item counts are now recorded.
+-Fixed only one half of doors, beds and tall plants being restored on playback start.
+-Fixed killed actors following their path during death animation.
+-Fixed "time" modifiers other than delays being ignored when set with "/mocap playback modifiers".
+-Fixed "track_entities" and "play_entities" settings not being saved properly.
+-Skin file names can now end with ".png", and there is an error message when skin file doesn't exist.
 -It's now possible to record multiple recordings at the same time.
 -It's now possible to start playback of currently recorded recordings.
 -It's now possible to set playback modifiers for "/mocap playback start" command.

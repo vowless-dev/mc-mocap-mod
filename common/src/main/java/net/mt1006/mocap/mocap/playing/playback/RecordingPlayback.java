@@ -25,15 +25,18 @@ import net.mt1006.mocap.api.v1.modifiers.MocapModifiers;
 import net.mt1006.mocap.api.v1.modifiers.MocapPlayerSkin;
 import net.mt1006.mocap.events.PlayerConnectionEvent;
 import net.mt1006.mocap.mocap.actions.Die;
+import net.mt1006.mocap.mocap.files.Files;
 import net.mt1006.mocap.mocap.files.RecordingData;
 import net.mt1006.mocap.mocap.playing.PlaybackDataManager;
 import net.mt1006.mocap.mocap.settings.Settings;
 import net.mt1006.mocap.network.MocapPacketS2C;
-import net.mt1006.mocap.utils.EntityData;
 import net.mt1006.mocap.utils.FakePlayer;
 import net.mt1006.mocap.utils.ProfileUtils;
 import net.mt1006.mocap.utils.Utils;
 import org.jetbrains.annotations.Nullable;
+
+import java.io.File;
+import java.util.List;
 
 public class RecordingPlayback extends Playback
 {
@@ -84,7 +87,7 @@ public class RecordingPlayback extends Playback
 			level.addNewPlayer(fakePlayer);
 
 			recording.preExecute(new PreExecuteContext(recording, entity, level, config, modifiers, transformer));
-			EntityData.PLAYER_SKIN_PARTS.set(fakePlayer, (byte)0b01111111);
+			RecordingData.setSkinParts(fakePlayer);
 
 			if (!config.getCanPushEntities())
 			{
@@ -106,7 +109,7 @@ public class RecordingPlayback extends Playback
 
 			recording.initEntityPosition(entity, transformer, delayedStart);
 			entity.setDeltaMovement(0.0, 0.0, 0.0);
-			entity.setInvulnerable(config.getInvulnerablePlayback());
+			entity.setPermanentlyInvulnerable(config.getInvulnerablePlayback());
 			entity.setNoGravity(true);
 			if (entity instanceof Mob) { ((Mob)entity).setNoAi(true); }
 			modifiers.getTransformations().applyScaleToPlayer(entity);
@@ -202,6 +205,12 @@ public class RecordingPlayback extends Playback
 
 		Property skinProperty = playerSkin.getSkinProperty(info, oldSkinProperty);
 		Property customSkinProperty = playerSkin.getCustomSkinProperty();
+
+		if (playerSkin.getSource() == MocapPlayerSkin.Source.FROM_FILE && playerSkin.getPath() != null)
+		{
+			File skinFile = Files.getSkinFile(playerSkin.getPath());
+			if (skinFile == null || !skinFile.isFile()) { info.sendFailure("playback.start.warning.skin.file_not_found", playerSkin.getPath()); }
+		}
 		return ProfileUtils.createGameProfile(name, skinProperty, customSkinProperty);
 	}
 
@@ -218,10 +227,28 @@ public class RecordingPlayback extends Playback
 			recording.firstExecute(ctx.getEntity());
 			tickInitialActions();
 		}
-		if (startDelay + waitOnStart <= tickCounter) {
-			tickActions();
-			ctx.enforcePositions();
+		if (startDelay + waitOnStart <= tickCounter)
+		{
+			// killed actor shouldn't follow its path during death animation
+			if (!(ctx.getMainEntity() instanceof FakePlayer fakePlayer && fakePlayer.isDying()))
+			{
+				tickActions();
+				ctx.enforcePositions();
+			}
+			ctx.tickKnockback();
 		}
+	}
+
+	@Override public void preview()
+	{
+		recording.initEntityPosition(ctx.getEntity(), ctx.getTransformer(), false);
+		recording.firstExecute(ctx.getEntity());
+		tickInitialActions();
+	}
+
+	@Override public void collectActors(List<Entity> actors)
+	{
+		if (!stopped) { actors.add(ctx.getMainEntity()); }
 	}
 
 	private void tickInitialActions()
@@ -301,6 +328,7 @@ public class RecordingPlayback extends Playback
 		recording.initEntityPosition(ctx.getEntity(), ctx.getTransformer(), delayedStart);
 
 		ctx.removeAdditionalEntities();
+		ctx.resetKnockback();
 		pos = 0;
 		tickCounter = 0;
 		finished = false;

@@ -25,6 +25,7 @@ public class Settings
 	static final SettingFields.BooleanField ASSIGN_DIMENSION = RECORDING.add(fields.add("assign_dimension", true));
 	static final SettingFields.EnumField<MocapAssignProfile> ASSIGN_PROFILE = RECORDING.add(fields.add("assign_profile", MocapAssignProfile.NO));
 	static final SettingFields.BooleanField CHAT_RECORDING = RECORDING.add(fields.add("chat_recording", false));
+	public static final SettingFields.BooleanField SHOW_TIMER = RECORDING.add(fields.add("show_timer", false));
 
 	public static final SettingFields.DoubleField PLAYBACK_SPEED = PLAYBACK.add(fields.add("playback_speed", 1.0));
 	static final SettingFields.EntityFilterField PLAY_ENTITIES = PLAYBACK.add(fields.add("play_entities", EntityFilter.fromString("*")));
@@ -40,6 +41,9 @@ public class Settings
 	public static final SettingFields.EnumField<MocapDimensionSource> DIMENSION_SOURCE = PLAYBACK.add(fields.add("dimension_source", MocapDimensionSource.ASSIGNED_OR_CURRENT));
 	static final SettingFields.EnumField<MocapPlayerNameHandling> PLAYER_NAME_HANDLING = PLAYBACK.add(fields.add("player_name_handling", MocapPlayerNameHandling.IGNORE_CASING));
 	static final SettingFields.DoubleField HIT_RANGE = PLAYBACK.add(fields.add("hit_range", 0.0));
+	public static final SettingFields.BooleanField KNOCKBACK = PLAYBACK.add(fields.add("knockback", false));
+	public static final SettingFields.BooleanField DROP_ITEMS_ON_DEATH = PLAYBACK.add(fields.add("drop_items_on_death", false));
+	public static final SettingFields.BooleanField HIDE_CAPES = PLAYBACK.add(fields.add("hide_capes", false));
 
 	public static final SettingFields.DoubleField FLUENT_MOVEMENTS = ADVANCED.add(fields.add("fluent_movements", 32.0));
 	public static final SettingFields.DoubleField MAX_FLOAT_POS_VALUE = ADVANCED.add(fields.add("max_float_pos_value", 1024.0));
@@ -87,6 +91,11 @@ public class Settings
 	public static Collection<SettingGroups.Group> getGroups()
 	{
 		return groups.groupMap.values();
+	}
+
+	public static @Nullable SettingGroups.Group getGroup(String name)
+	{
+		return groups.groupMap.get(name);
 	}
 
 	public static boolean list(FullCommandInfo info)

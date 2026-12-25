@@ -17,8 +17,11 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.stats.Stat;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.mt1006.mocap.mocap.playing.playback.RecordingPlayback;
+import net.mt1006.mocap.mocap.settings.Settings;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -39,12 +42,12 @@ public class FakePlayer extends ServerPlayer
 		this.connection = new FakePlayerNetHandler(level.getServer(), this, profile);
 		this.isInvulnerable = isInvulnerable;
 
-		this.invulnerableTime = 0;
+		this.damageCooldownTime = 0;
 	}
 
 	@Override public void tick()
 	{
-		if (!isInvulnerable && invulnerableTime > 0) { invulnerableTime--; }
+		if (!isInvulnerable && damageCooldownTime > 0) { damageCooldownTime--; }
 
 		if (dyingTicks >= 0)
 		{
@@ -55,7 +58,7 @@ public class FakePlayer extends ServerPlayer
 		// for attacking other entities when swinging
 		attackStrengthTicker++;
 
-		if (net.mt1006.mocap.mocap.settings.Settings.PLAYER_PHYSICS.val && !this.isFallFlying() && !this.isPassenger()) {
+		if (Settings.PLAYER_PHYSICS.val && !this.isFallFlying() && !this.isPassenger()) {
 			if (!this.isNoGravity()) {
 				if (this.isInWater() || this.isInLava()) {
 					this.setDeltaMovement(this.getDeltaMovement().add(0, -0.02, 0));
@@ -84,7 +87,27 @@ public class FakePlayer extends ServerPlayer
 
 	@Override public void die(@NotNull DamageSource source)
 	{
-		if (!killedByPlayback) { dyingTicks = 20; }
+		if (killedByPlayback || isDying()) { return; }
+		dyingTicks = 20;
+		if (Settings.DROP_ITEMS_ON_DEATH.val) { dropItems(); }
+	}
+
+	/** Returns true if it was killed during playback, but its death wasn't recorded. */
+	public boolean isDying()
+	{
+		return dyingTicks >= 0;
+	}
+
+	private void dropItems()
+	{
+		for (EquipmentSlot slot : EquipmentSlot.values())
+		{
+			ItemStack itemStack = getItemBySlot(slot);
+			if (itemStack.isEmpty()) { continue; }
+
+			spawnAtLocation(level(), itemStack.copy());
+			setItemSlot(slot, ItemStack.EMPTY);
+		}
 	}
 	
 	public void fakeKill()
@@ -106,7 +129,7 @@ public class FakePlayer extends ServerPlayer
 		public FakePlayerNetHandler(MinecraftServer server, ServerPlayer player, GameProfile profile)
 		{
 			//super(server, DUMMY_CONNECTION, player, new CommonListenerCookie(profile, 0, DEFAULT_CLIENT_INFO));
-			super(server, DUMMY_CONNECTION, player, new CommonListenerCookie(profile, 0, DEFAULT_CLIENT_INFO, false));
+			super(server, DUMMY_CONNECTION, player, CommonListenerCookie.createInitial(profile, false));
 		}
 
 		@Override public boolean hasClientLoaded()
@@ -148,7 +171,7 @@ public class FakePlayer extends ServerPlayer
 		@Override public void send(Packet<?> packet, @Nullable ChannelFutureListener sendListener) { }
 		@Override public void handleSetCarriedItem(ServerboundSetCarriedItemPacket packet) { }
 		@Override public void handleChat(ServerboundChatPacket packet) { }
-		@Override public void handleAnimate(ServerboundSwingPacket packet) { }
+		@Override public void handlePunch(ServerboundPunchPacket packet) { }
 		@Override public void handlePlayerCommand(ServerboundPlayerCommandPacket packet) { }
 		@Override public void handleInteract(ServerboundInteractPacket packet) { }
 		@Override public void handleClientCommand(ServerboundClientCommandPacket packet) { }

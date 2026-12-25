@@ -16,5 +16,6 @@ public interface LivingEntityFields
 	@Accessor static @Nullable EntityDataAccessor<Byte> getDATA_LIVING_ENTITY_FLAGS() { return null; }
 	@Accessor static @Nullable EntityDataAccessor<List<ParticleOptions>> getDATA_EFFECT_PARTICLES() { return null; }
 	@Accessor static @Nullable EntityDataAccessor<Boolean> getDATA_EFFECT_AMBIENCE_ID() { return null; }
+	@Accessor LivingEntity.SwingState getSwingState();
 	@Invoker void callDetectEquipmentUpdates();
 }

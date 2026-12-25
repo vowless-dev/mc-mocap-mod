@@ -54,6 +54,39 @@ public class RecordingManager
 		return ctx;
 	}
 
+	/** Starts recording source player without waiting for an action. */
+	public static @Nullable RecordingContext startNow(CommandInfo info)
+	{
+		ServerPlayer player = info.getSourcePlayer();
+		if (player == null)
+		{
+			info.sendFailure("failure.resolve_player");
+			return null;
+		}
+		if (!checkDoubleStart(info, player)) { return null; }
+
+		RecordingContext ctx = start(player, RecordingSource.forCommand(info), MocapRecordingConfig.createFromSettings(), null, true, true, 0);
+		if (ctx == null) { info.sendFailure("recording.start.error"); }
+		return ctx;
+	}
+
+	/** Starts recording or stops the current one, intended to be used with a single key. */
+	public static boolean toggle(CommandInfo info)
+	{
+		ServerPlayer player = info.getSourcePlayer();
+		if (player == null) { return info.sendFailure("failure.resolve_player"); }
+
+		Collection<RecordingContext> playerContexts = bySourcePlayer(player);
+		if (playerContexts.isEmpty()) { return startNow(info) != null; }
+
+		// stopping it once more would discard it, what shouldn't be done by accident
+		if (playerContexts.stream().allMatch((ctx) -> ctx.getState() == RecordingContext.State.WAITING_FOR_DECISION))
+		{
+			return info.sendFailure("recording.toggle.waiting_for_decision");
+		}
+		return stop(info, null);
+	}
+
 	public static @Nullable RecordingContext start(ServerPlayer player, RecordingSource source, MocapRecordingConfig config,
 												   @Nullable String instantSave, boolean startNow, boolean sendMessage, int maxDurationTicks)
 	{

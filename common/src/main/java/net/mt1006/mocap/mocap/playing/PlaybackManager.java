@@ -167,6 +167,7 @@ public class PlaybackManager
 
 	public static void onTick()
 	{
+		PovManager.onTick();
 		if (playbacks.isEmpty())
 		{
 			tickCounter++;

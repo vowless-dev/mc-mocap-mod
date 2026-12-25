@@ -5,6 +5,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
 import net.mt1006.mocap.command.CommandUtils;
@@ -14,7 +15,7 @@ public class MocapCommand
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext buildContext)
 	{
 				LiteralArgumentBuilder<CommandSourceStack> commandBuilder = Commands.literal("mocap")
-				.requires(source -> MocapMod.loaderInterface.hasPermission(source, "mocap.command", 2));
+				.requires(MocapMod.loaderInterface.requirePermission("command", PermissionLevel.GAMEMASTERS));
 
 		commandBuilder.then(RecordingCommand.getArgumentBuilder());
 		commandBuilder.then(PlaybackCommand.getArgumentBuilder(buildContext));

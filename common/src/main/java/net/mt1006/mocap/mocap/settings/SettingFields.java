@@ -1,8 +1,8 @@
 package net.mt1006.mocap.mocap.settings;
 
-import com.mojang.brigadier.arguments.*;
+import com.mojang.brigadier.arguments.ArgumentType;
+import net.minecraft.commands.arguments.*;
 import com.mojang.brigadier.context.CommandContext;
-import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.commands.CommandSourceStack;
@@ -18,10 +18,12 @@ import org.jetbrains.annotations.Nullable;
 import java.io.File;
 import java.io.PrintWriter;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Scanner;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
 
 public class SettingFields
 {
@@ -193,6 +195,17 @@ public class SettingFields
 			}
 		}
 
+		public final boolean isDefault()
+		{
+			return val.equals(defVal);
+		}
+
+		/** Returns list of all allowed values or null if there are too many of them. */
+		public @Nullable List<String> getOptions()
+		{
+			return null;
+		}
+
 		public final String valToString()
 		{
 			return valToString(val);
@@ -203,7 +216,7 @@ public class SettingFields
 			return val.toString();
 		}
 
-		public @Nullable SuggestionProvider<CommandSourceStack> getSuggestionProvider()
+		public @Nullable CommandSuggestions.Provider getSuggestionProvider()
 		{
 			return null;
 		}
@@ -220,6 +233,11 @@ public class SettingFields
 			super(name, val);
 		}
 
+		@Override public List<String> getOptions()
+		{
+			return List.of("true", "false");
+		}
+
 		@Override public Boolean parseFromString(String str)
 		{
 			return Boolean.valueOf(str);
@@ -232,7 +250,7 @@ public class SettingFields
 
 		@Override public ArgumentType<?> getArgumentType()
 		{
-			return BoolArgumentType.bool();
+			return BooleanArgument.bool();
 		}
 	}
 
@@ -255,7 +273,7 @@ public class SettingFields
 
 		@Override public ArgumentType<?> getArgumentType()
 		{
-			return DoubleArgumentType.doubleArg();
+			return DoubleArgument.doubleArg();
 		}
 	}
 
@@ -264,6 +282,11 @@ public class SettingFields
 		public EntityFilterField(String name, EntityFilter val)
 		{
 			super(name, val);
+		}
+
+		@Override protected String valToString(EntityFilter val)
+		{
+			return val.getFilterString();
 		}
 
 		@Override public EntityFilter parseFromString(String str)
@@ -279,7 +302,7 @@ public class SettingFields
 
 		@Override public ArgumentType<?> getArgumentType()
 		{
-			return StringArgumentType.greedyString();
+			return StringArgument.greedyString();
 		}
 
 		@Override public void printValues(CommandInfo info)
@@ -296,7 +319,7 @@ public class SettingFields
 					info.createCopyButton(defValStr));
 		}
 
-		@Override public SuggestionProvider<CommandSourceStack> getSuggestionProvider()
+		@Override public CommandSuggestions.Provider getSuggestionProvider()
 		{
 			return CommandSuggestions::entityFilter;
 		}
@@ -314,6 +337,11 @@ public class SettingFields
 			constants = enumClass.getEnumConstants();
 		}
 
+		@Override public List<String> getOptions()
+		{
+			return Stream.of(constants).map(this::valToString).toList();
+		}
+
 		@Override public T parseFromString(String str)
 		{
 			return Enum.valueOf(enumClass, str.toUpperCase(Locale.ROOT));
@@ -328,7 +356,7 @@ public class SettingFields
 
 		@Override public ArgumentType<?> getArgumentType()
 		{
-			return StringArgumentType.word();
+			return StringArgument.word();
 		}
 
 		@Override protected String valToString(T val)
@@ -336,7 +364,7 @@ public class SettingFields
 			return val.toString().toLowerCase(Locale.ROOT);
 		}
 
-		@Override public SuggestionProvider<CommandSourceStack> getSuggestionProvider()
+		@Override public CommandSuggestions.Provider getSuggestionProvider()
 		{
 			return this::suggestionProvider;
 		}
@@ -372,7 +400,7 @@ public class SettingFields
 
 		@Override public ArgumentType<?> getArgumentType()
 		{
-			return IntegerArgumentType.integer();
+			return IntegerArgument.integer();
 		}
 	}
 
@@ -395,7 +423,7 @@ public class SettingFields
 
 		@Override public ArgumentType<?> getArgumentType()
 		{
-			return StringArgumentType.string();
+			return StringArgument.string();
 		}
 	}
 
@@ -424,7 +452,7 @@ public class SettingFields
 
 		@Override public ArgumentType<?> getArgumentType()
 		{
-			return StringArgumentType.greedyString();
+			return StringArgument.greedyString();
 		}
 
 		@Override protected String valToString(com.mojang.datafixers.util.Pair<Integer, Integer> val)

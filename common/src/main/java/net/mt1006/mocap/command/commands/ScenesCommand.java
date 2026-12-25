@@ -1,8 +1,8 @@
 package net.mt1006.mocap.command.commands;
 
 import com.mojang.brigadier.Command;
-import com.mojang.brigadier.arguments.DoubleArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.DoubleArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.commands.CommandBuildContext;
@@ -41,28 +41,28 @@ public class ScenesCommand
 		commandBuilder.then(Commands.literal("rename").then(CommandUtils.withInputAndStringArgument(ScenesCommand::rename, CommandSuggestions::scene, "old_name", "new_name")));
 		commandBuilder.then(Commands.literal("remove").then(CommandUtils.withInputArgument(ScenesCommand::remove, CommandSuggestions::scene, "name")));
 		commandBuilder.then(Commands.literal("add_to").
-			then(Commands.argument("scene_name", StringArgumentType.string()).suggests(CommandSuggestions::scene).
-			then(Commands.argument("to_add", StringArgumentType.string()).suggests(CommandSuggestions::playable).executes(CommandUtils.command(ScenesCommand::addToWithDefaultModifiers)).
-			then(Commands.argument("wait_on_start", DoubleArgumentType.doubleArg(0.0)).executes(COMMAND_ADD_TO).
+			then(Commands.argument("scene_name", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::scene)).
+			then(Commands.argument("to_add", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::playable)).executes(CommandUtils.command(ScenesCommand::addToWithDefaultModifiers)).
+			then(Commands.argument("wait_on_start", DoubleArgument.doubleArg(0.0)).executes(COMMAND_ADD_TO).
 			then(CommandUtils.playerArguments(buildContext, COMMAND_ADD_TO))))));
 		commandBuilder.then(Commands.literal("remove_from").
 			then(CommandUtils.withTwoInputArguments(SceneFiles::removeElement, CommandSuggestions::scene, CommandSuggestions::sceneElement, "scene_name", "to_remove")));
 		commandBuilder.then(Commands.literal("modify").
-			then(CommandUtils.withModifiers(buildContext, Commands.argument("scene_name", StringArgumentType.string()).suggests(CommandSuggestions::scene), CommandUtils.command(ScenesCommand::modify), true).
-			then(CommandUtils.withModifiers(buildContext, Commands.argument("to_modify", StringArgumentType.string()).
-				suggests(CommandSuggestions::sceneElement), CommandUtils.command(ScenesCommand::modify), true))));
-		commandBuilder.then(Commands.literal("info").then(CommandUtils.withStringArgument(SceneFiles::info, "scene_name").suggests(CommandSuggestions::scene)).
+			then(CommandUtils.withModifiers(buildContext, Commands.argument("scene_name", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::scene)), CommandUtils.command(ScenesCommand::modify), true).
+			then(CommandUtils.withModifiers(buildContext, Commands.argument("to_modify", StringArgument.string()).
+				suggests(CommandSuggestions.of(CommandSuggestions::sceneElement)), CommandUtils.command(ScenesCommand::modify), true))));
+		commandBuilder.then(Commands.literal("info").then(CommandUtils.withStringArgument(SceneFiles::info, "scene_name").suggests(CommandSuggestions.of(CommandSuggestions::scene))).
 			then(CommandUtils.withTwoInputArguments(SceneFiles::elementInfo, CommandSuggestions::scene, CommandSuggestions::sceneElement, "scene_name", "element_pos")));
 		commandBuilder.then(Commands.literal("list").executes(CommandUtils.command(ScenesCommand::list)).
 			then(CommandUtils.withInputArgument(SceneFiles::listElements, CommandSuggestions::scene, "scene_name")));
 		commandBuilder.then(Commands.literal("randomize").
-			then(Commands.argument("scene_name", StringArgumentType.string()).suggests(CommandSuggestions::scene).
+			then(Commands.argument("scene_name", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::scene)).
 				executes(CommandUtils.command(ScenesCommand::randomize)).
-			then(Commands.argument("randomize_kills", com.mojang.brigadier.arguments.BoolArgumentType.bool()).
+			then(Commands.argument("randomize_kills", net.minecraft.commands.arguments.BooleanArgument.bool()).
 				executes(CommandUtils.command(ScenesCommand::randomize)))));
 		commandBuilder.then(Commands.literal("exclude").
-			then(Commands.literal("add").then(Commands.argument("player_name", StringArgumentType.string()).executes(CommandUtils.command(ScenesCommand::excludeAdd)))).
-			then(Commands.literal("remove").then(Commands.argument("player_name", StringArgumentType.string()).executes(CommandUtils.command(ScenesCommand::excludeRemove)))).
+			then(Commands.literal("add").then(Commands.argument("player_name", StringArgument.string()).executes(CommandUtils.command(ScenesCommand::excludeAdd)))).
+			then(Commands.literal("remove").then(Commands.argument("player_name", StringArgument.string()).executes(CommandUtils.command(ScenesCommand::excludeRemove)))).
 			then(Commands.literal("list").executes(CommandUtils.command(ScenesCommand::excludeList))));
 		commandBuilder.then(Commands.literal("copy_full").then(CommandUtils.withInputAndStringArgument(ScenesCommand::copy_full, CommandSuggestions::scene, "src_name", "dest_name")));
 

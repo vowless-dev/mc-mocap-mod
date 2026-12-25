@@ -1,0 +1,118 @@
+package net.mt1006.mocap.gui;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+/** List of named rows with optional details aligned to the right. */
+class SelectionList extends ObjectSelectionList<SelectionList.Row>
+{
+	private static final int ROW_HEIGHT = 14;
+	private static final int DETAILS_COLOR = 0xFFA0A0A0;
+
+	private final Consumer<@Nullable String> onSelect;
+	private final Runnable onDoubleClick;
+	private final Component emptyText;
+	private boolean updating = false;
+
+	SelectionList(Minecraft minecraft, int x, int y, int width, int height, Component emptyText,
+				  Consumer<@Nullable String> onSelect, Runnable onDoubleClick)
+	{
+		super(minecraft, width, height, y, ROW_HEIGHT);
+		setX(x);
+		this.emptyText = emptyText;
+		this.onSelect = onSelect;
+		this.onDoubleClick = onDoubleClick;
+		this.centerListVertically = false;
+	}
+
+	record RowData(String id, String name, String details) {}
+
+	/** Updates rows without losing selection and scroll position. */
+	void setRows(List<RowData> rows, @Nullable String selectedId)
+	{
+		updating = true;
+		double scroll = scrollAmount();
+
+		List<Row> newRows = new ArrayList<>(rows.size());
+		Row newSelected = null;
+		for (RowData data : rows)
+		{
+			Row row = new Row(data);
+			newRows.add(row);
+			if (data.id.equals(selectedId)) { newSelected = row; }
+		}
+
+		replaceEntries(newRows);
+		setSelected(newSelected);
+		setScrollAmount(scroll);
+		updating = false;
+	}
+
+	@Override public void setSelected(@Nullable Row row)
+	{
+		super.setSelected(row);
+		if (!updating) { onSelect.accept(row != null ? row.data.id : null); }
+	}
+
+	@Override public int getRowWidth()
+	{
+		return width - 14;
+	}
+
+	@Override protected int scrollBarX()
+	{
+		return getX() + width - 6;
+	}
+
+	@Override public void extractWidgetRenderState(GuiGraphicsExtractor graphics)
+	{
+		super.extractWidgetRenderState(graphics);
+		if (getItemCount() == 0)
+		{
+			graphics.textWithWordWrap(Minecraft.getInstance().font, emptyText, getX() + 8, getY() + 8, width - 16, DETAILS_COLOR);
+		}
+	}
+
+	class Row extends ObjectSelectionList.Entry<Row>
+	{
+		private final RowData data;
+
+		Row(RowData data)
+		{
+			this.data = data;
+		}
+
+		@Override public Component getNarration()
+		{
+			return Component.literal(data.name + " " + data.details);
+		}
+
+		@Override public void extractContent(GuiGraphicsExtractor graphics, boolean hovered)
+		{
+			Font font = Minecraft.getInstance().font;
+			int detailsWidth = font.width(data.details);
+			String name = font.plainSubstrByWidth(data.name, getContentWidth() - detailsWidth - 6);
+
+			graphics.text(font, name, getContentX() + 1, getContentY() + 1, 0xFFFFFFFF);
+			graphics.text(font, data.details, getContentRight() - detailsWidth - 1, getContentY() + 1, DETAILS_COLOR);
+		}
+
+		@Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick)
+		{
+			if (!super.mouseClicked(event, doubleClick)) { return false; }
+
+			SelectionList.this.setSelected(this);
+			if (doubleClick) { onDoubleClick.run(); }
+			return true;
+		}
+	}
+}

@@ -35,6 +35,7 @@ import net.mt1006.mocap.mocap.playing.playable.RecordingFile;
 import net.mt1006.mocap.mocap.playing.playback.ActionContext;
 import net.mt1006.mocap.mocap.playing.playback.PreExecuteContext;
 import net.mt1006.mocap.mocap.recording.PositionTracker;
+import net.mt1006.mocap.mocap.settings.Settings;
 import net.mt1006.mocap.utils.EntityData;
 import net.mt1006.mocap.utils.Utils;
 import org.jetbrains.annotations.Nullable;
@@ -323,9 +324,14 @@ public class RecordingData implements MocapRecordingData
 	{
 		if (entity instanceof Player)
 		{
-			//TODO: recording skin parts
-			EntityData.PLAYER_SKIN_PARTS.set(entity, (byte)0b01111111);
+			setSkinParts(entity);
 		}
+	}
+
+	public static void setSkinParts(Entity entity)
+	{
+		//TODO: recording skin parts
+		EntityData.PLAYER_SKIN_PARTS.set(entity, (byte)(Settings.HIDE_CAPES.val ? 0b01111110 : 0b01111111));
 	}
 
 	@Override public Vec3 getStartPos()
