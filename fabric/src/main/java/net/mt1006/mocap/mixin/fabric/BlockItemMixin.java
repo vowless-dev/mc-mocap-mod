@@ -26,7 +26,7 @@ public class BlockItemMixin
 			BlockInteractionEvent.onBlockPlace(blockPlaceContext.getPlayer(),
 					blockPlaceContext.getLevel().getBlockState(pos), blockState, pos);
 
-			// since 26.4 beds don't have their own item class; the other half is placed by the block itself
+			// since 26.3 beds don't have their own item class; the other half is placed by the block itself
 			if (blockState.hasProperty(BlockStateProperties.BED_PART))
 			{
 				DoubleBlockUtils.Half otherHalf = DoubleBlockUtils.getOtherHalf(pos, blockState);
