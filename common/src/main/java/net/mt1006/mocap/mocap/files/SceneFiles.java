@@ -171,7 +171,7 @@ public class SceneFiles
 		}
 	}
 
-	public static boolean randomize(FullCommandInfo info, String name, boolean randomizeKills)
+	public static boolean randomize(FullCommandInfo info, String name)
 	{
 		CommandOutput out = info;
 		File listFile = new File(Files.randomizeDirectory, "list.txt");
@@ -213,10 +213,10 @@ public class SceneFiles
 
 		// Track which names have been used if we want, but for now just pass the state to the recursive function.
 		int[] nameIdx = new int[]{0};
-		return randomizeRecursive(out, name, names, excludes, nameIdx, randomizeKills, info.getServer().getScoreboard());
+		return randomizeRecursive(out, name, names, excludes, nameIdx);
 	}
 
-	private static boolean randomizeRecursive(CommandOutput out, String name, List<String> names, Set<String> excludes, int[] nameIdx, boolean randomizeKills, net.minecraft.world.scores.Scoreboard scoreboard)
+	private static boolean randomizeRecursive(CommandOutput out, String name, List<String> names, Set<String> excludes, int[] nameIdx)
 	{
 		SceneFile file = SceneFile.get(out, name);
 		SceneData sceneData = loadSceneData(out, file);
@@ -227,7 +227,7 @@ public class SceneFiles
 
 			if (element.getName().startsWith(".")) {
 				// It's a subscene! Recursively randomize it.
-				randomizeRecursive(out, element.getName(), names, excludes, nameIdx, randomizeKills, scoreboard);
+				randomizeRecursive(out, element.getName(), names, excludes, nameIdx);
 				// We don't apply modifiers to the subscene element itself to avoid overwriting children's properties
 			} else {
 				RecordingFile recFile = RecordingFile.get(out, element.getName());
@@ -244,17 +244,6 @@ public class SceneFiles
 
 											MocapModifiers newModifiers = element.getModifiers().withPlayerName(pickedName).withPlayerSkin(new PlayerSkin(MocapPlayerSkin.Source.FROM_PLAYER, pickedName));
 
-				if (randomizeKills) {
-					net.minecraft.world.scores.Objective killsObj = scoreboard.getObjective("kills");
-					if (killsObj == null) {
-						killsObj = scoreboard.addObjective("kills", net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY, net.minecraft.network.chat.Component.literal("Kills"), net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER, true, null);
-					}
-					int min = net.mt1006.mocap.mocap.settings.Settings.RANDOMIZE_KILLS_RANGE.val.getFirst();
-					int max = net.mt1006.mocap.mocap.settings.Settings.RANDOMIZE_KILLS_RANGE.val.getSecond();
-					int randomKills = min + new java.util.Random().nextInt(max - min + 1);
-					scoreboard.getOrCreatePlayerScore(net.minecraft.world.scores.ScoreHolder.forNameOnly(pickedName), killsObj, true).set(randomKills);
-					newModifiers = newModifiers.withKillsScore(randomKills);
-				}
 
 				sceneData.elements.set(i, new SceneData.Element(element.getName(), newModifiers));
 				nameIdx[0]++;

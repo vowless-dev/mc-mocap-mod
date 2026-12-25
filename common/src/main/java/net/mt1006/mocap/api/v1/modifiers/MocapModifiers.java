@@ -48,10 +48,6 @@ public interface MocapModifiers
 
 	MocapModifiers withHideNametag(boolean hideNametag);
 
-	@Nullable Integer getKillsScore();
-
-	MocapModifiers withKillsScore(@Nullable Integer killsScore);
-
 	@ApiStatus.Internal
 	boolean areDefault();
 

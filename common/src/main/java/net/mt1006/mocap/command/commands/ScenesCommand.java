@@ -57,9 +57,7 @@ public class ScenesCommand
 			then(CommandUtils.withInputArgument(SceneFiles::listElements, CommandSuggestions::scene, "scene_name")));
 		commandBuilder.then(Commands.literal("randomize").
 			then(Commands.argument("scene_name", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::scene)).
-				executes(CommandUtils.command(ScenesCommand::randomize)).
-			then(Commands.argument("randomize_kills", net.minecraft.commands.arguments.BooleanArgument.bool()).
-				executes(CommandUtils.command(ScenesCommand::randomize)))));
+				executes(CommandUtils.command(ScenesCommand::randomize))));
 		commandBuilder.then(Commands.literal("exclude").
 			then(Commands.literal("add").then(Commands.argument("player_name", StringArgument.string()).executes(CommandUtils.command(ScenesCommand::excludeAdd)))).
 			then(Commands.literal("remove").then(Commands.argument("player_name", StringArgument.string()).executes(CommandUtils.command(ScenesCommand::excludeRemove)))).
@@ -72,9 +70,7 @@ public class ScenesCommand
 	public static boolean randomize(FullCommandInfo info)
 	{
 		String sceneName = info.getString("scene_name");
-		boolean randomizeKills = false;
-		try { randomizeKills = info.getBool("randomize_kills"); } catch (IllegalArgumentException ignored) {}
-		return SceneFiles.randomize(info, sceneName, randomizeKills);
+		return SceneFiles.randomize(info, sceneName);
 	}
 
 	public static boolean excludeAdd(FullCommandInfo info)
