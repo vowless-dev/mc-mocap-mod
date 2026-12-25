@@ -113,6 +113,8 @@ public class RecordingTrimmer
 			case Hurt ignored -> {}
 			case Explosion ignored -> {}
 			case Voice ignored -> {}
+			case PickUpItem ignored -> {}
+			case SwingWithoutHit ignored -> {}
 			case ActorMessage ignored -> {}
 			default -> addInitialState(MAIN_ENTITY, action);
 		}

@@ -23,7 +23,7 @@ public class SettingsCommand
 
 	public static LiteralArgumentBuilder<CommandSourceStack> getArgumentBuilder()
 	{
-		LiteralArgumentBuilder<CommandSourceStack> commandBuilder = Commands.literal("settings");
+		LiteralArgumentBuilder<CommandSourceStack> commandBuilder = Commands.literal("settings").requires(MocapCommand::isOperator);
 
 		for (SettingGroups.Group group : Settings.getGroups())
 		{
@@ -37,7 +37,14 @@ public class SettingsCommand
 
 	private static boolean set(FullCommandInfo info)
 	{
-		return Settings.set(info);
+		boolean allowedEveryone = Settings.ALLOW_EVERYONE.val;
+		boolean success = Settings.set(info);
+		if (Settings.ALLOW_EVERYONE.val != allowedEveryone)
+		{
+			// otherwise players would have to rejoin to see the command
+			info.getServer().getPlayerList().getPlayers().forEach((player) -> info.getServer().getCommands().sendCommands(player));
+		}
+		return success;
 	}
 
 	private static void addSettingArguments(LiteralArgumentBuilder<CommandSourceStack> builder, Collection<SettingFields.Field<?>> fields)

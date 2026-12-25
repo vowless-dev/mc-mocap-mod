@@ -23,6 +23,7 @@ public class BlockInteractionEvent
 
 			RecordingManager.byRecordedPlayer(player).forEach((ctx) ->
 			{
+				ctx.blockDataTracker.onRemove(player.level(), pos);
 				ctx.addAction(new BreakBlock(blockState, pos));
 				if (otherHalf != null)
 				{
@@ -37,7 +38,11 @@ public class BlockInteractionEvent
 	{
 		if (RecordingManager.isActive())
 		{
-			RecordingManager.byRecordedPlayer(player).forEach((ctx) -> ctx.addAction(new PlaceBlock(replacedBlock, placedBlock, blockPos)));
+			RecordingManager.byRecordedPlayer(player).forEach((ctx) ->
+			{
+				ctx.addAction(new PlaceBlock(replacedBlock, placedBlock, blockPos));
+				ctx.blockDataTracker.onPlace(player.level(), blockPos, placedBlock);
+			});
 		}
 	}
 

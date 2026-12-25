@@ -30,6 +30,7 @@ public class PlaybackManager
 	public static final Multimap<String, PlaybackRoot> playbacksByOwner = HashMultimap.create();
 	public static final Collection<PlaybackRoot> playbacks = playbacksByOwner.values();
 	private static long tickCounter = 0;
+	private static int worldChangeDepth = 0;
 	private static double timer = 0.0;
 	private static double previousPlaybackSpeed = 0.0;
 	private static int nextPlaybackId = 0;
@@ -174,14 +175,32 @@ public class PlaybackManager
 			out.sendSuccess("playback.list");
 			for (PlaybackRoot playback : playbacks)
 			{
-				out.sendSuccessComponent(Component.literal(String.format("[%s] %s ", playback.getId(), playback.getRootName()))
+				out.sendSuccessComponent(Component.literal(String.format("[%s] %s (tick %d) ", playback.getId(), playback.getRootName(), playback.getCurrentTick()))
 						.append(ChatButtons.run("playback.list.stop", "/mocap playback stop " + playback.getId())));
 			}
 		}
 		return true;
 	}
 
+	/** Changes made by playbacks shouldn't be recorded as made by the surroundings of the recorded player. */
+	public static boolean isChangingWorld()
+	{
+		return worldChangeDepth > 0;
+	}
+
+	public static void changeWorld(Runnable runnable)
+	{
+		worldChangeDepth++;
+		try { runnable.run(); }
+		finally { worldChangeDepth--; }
+	}
+
 	public static void onTick()
+	{
+		changeWorld(PlaybackManager::tickAll);
+	}
+
+	private static void tickAll()
 	{
 		PovManager.onTick();
 		if (playbacks.isEmpty())

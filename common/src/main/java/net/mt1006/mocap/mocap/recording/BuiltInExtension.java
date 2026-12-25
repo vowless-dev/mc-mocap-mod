@@ -23,5 +23,10 @@ public class BuiltInExtension
 		extension.registerStateAction(2, (reader, data) -> new ItemCounts(reader), ItemCounts::fromEntity);
 		extension.registerAction(3, (reader, data) -> new Explosion(reader));
 		extension.registerAction(4, (reader, data) -> new Voice(reader));
+		extension.registerAction(5, (reader, data) -> new PickUpItem(reader));
+		extension.registerAction(6, (reader, data) -> SwingWithoutHit.INSTANCE);
+		extension.registerAction(7, (reader, data) -> new BlockData(reader));
+		extension.registerAction(8, (reader, data) -> new EntityData(reader));
+		extension.registerStateAction(9, (reader, data) -> new PlayerScale(reader), PlayerScale::fromEntity);
 	}
 }
