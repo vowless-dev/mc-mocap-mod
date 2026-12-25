@@ -273,6 +273,9 @@
   "mocap.settings.info.about.play_voice": "Plays recorded voices, only when playback speed is 1 (requires Simple Voice Chat)",
   "mocap.settings.info.about.voice_distance": "Range of recorded voices in blocks (0 - the same as for players)",
   "mocap.settings.info.about.voice_vibrations": "Recorded voices are heard by sculk sensors and wardens (requires Voice Chat Interaction)",
+  "mocap.settings.info.about.voice_vibrations_threshold": "Minimum loudness (in decibels) of voices heard by sculk sensors and wardens",
+  "mocap.settings.info.about.voice_vibrations_cooldown": "Minimum time (in seconds) between vibrations caused by a voice",
+  "mocap.settings.info.about.show_voice_icon": "Shows speaker icon next to names of talking actors",
 
   "mocap.settings.info.about.playback_speed": "Allows you to change speed of played recording or scene",
   "mocap.settings.info.about.can_push_entities": "Makes fake players push other entities",
