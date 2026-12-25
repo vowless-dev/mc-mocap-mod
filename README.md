@@ -1,5 +1,5 @@
 # About
-**Motion Capture** is a Minecraft mod that allows you to record and replay player movements. It is created mainly for people who want to create complex scenes in Minecraft without using real players.
+**Mocap Plus** is a Minecraft mod that allows you to record and replay player movements. It is created mainly for people who want to create complex scenes in Minecraft without using real players.
 
 It records:
 - movements
@@ -10,14 +10,13 @@ It records:
 - states like being on fire, being invisible, or glowing
 - placing, breaking and interacting with blocks
 - nearby entities and riding them
+- items in chests and other containers, text of signs
 - explosions
 - voice chat (with Simple Voice Chat)
 
 After you save recording, you can create a scene, to which you can add multiple recordings or other scenes, with parameters like player name, position offset, or start delay.
 
-CurseForge page: https://www.curseforge.com/minecraft/mc-mods/motion-capture-mod-mocap
-
-Modrinth page: https://modrinth.com/mod/motion-capture
+It is based on [Motion Capture](https://modrinth.com/mod/motion-capture) by mt1006 and replaces it, so don't install both.
 
 # How to use
 Press `K` to open the menu, or use commands:
@@ -51,7 +50,7 @@ Other useful commands:
 /mocap help
 ```
 
-Recordings from the original mod work here. Recordings made here also work in its 1.4 alphas, just without voice and explosions.
+Recordings from the original mod work here. Recordings made here also work in its 1.4 alphas, just without voice, explosions and other things that it doesn't have.
 
 # Example
 
