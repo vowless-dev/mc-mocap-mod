@@ -21,6 +21,7 @@ public class VoiceTestPlugin implements VoicechatPlugin
 {
 	public record Sound(UUID entity, boolean whispering, float distance, double volume, long time) {}
 
+	public static final UUID NO_ENTITY = new UUID(0, 0);
 	public static final List<Sound> SOUNDS = new CopyOnWriteArrayList<>();
 	private static final int FRAME_SIZE = 960, SAMPLE_RATE = 48000;
 	private static VoicechatApi api;
@@ -39,14 +40,18 @@ public class VoiceTestPlugin implements VoicechatPlugin
 	@Override public void registerEvents(EventRegistration registration)
 	{
 		registration.registerEvent(ClientReceiveSoundEvent.EntitySound.class, (event) ->
-		{
-			short[] audio = event.getRawAudio();
-			if (audio == null || audio.length == 0) { return; }
+				onSound(event.getEntityId(), event.isWhispering(), event.getDistance(), event.getRawAudio()));
+		registration.registerEvent(ClientReceiveSoundEvent.LocationalSound.class, (event) ->
+				onSound(NO_ENTITY, false, event.getDistance(), event.getRawAudio()));
+	}
 
-			double sum = 0.0;
-			for (short sample : audio) { sum += (double)sample * sample; }
-			SOUNDS.add(new Sound(event.getEntityId(), event.isWhispering(), event.getDistance(), Math.sqrt(sum / audio.length), System.nanoTime()));
-		});
+	private static void onSound(UUID entity, boolean whispering, float distance, short[] audio)
+	{
+		if (audio == null || audio.length == 0) { return; }
+
+		double sum = 0.0;
+		for (short sample : audio) { sum += (double)sample * sample; }
+		SOUNDS.add(new Sound(entity, whispering, distance, Math.sqrt(sum / audio.length), System.nanoTime()));
 	}
 
 	public static boolean isConnected()

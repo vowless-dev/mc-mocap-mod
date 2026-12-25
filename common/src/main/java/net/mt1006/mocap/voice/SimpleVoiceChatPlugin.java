@@ -1,9 +1,12 @@
 package net.mt1006.mocap.voice;
 
+import de.maxhenkel.voicechat.api.Position;
 import de.maxhenkel.voicechat.api.VoicechatConnection;
 import de.maxhenkel.voicechat.api.VoicechatPlugin;
 import de.maxhenkel.voicechat.api.VoicechatServerApi;
+import de.maxhenkel.voicechat.api.audiochannel.AudioChannel;
 import de.maxhenkel.voicechat.api.audiochannel.EntityAudioChannel;
+import de.maxhenkel.voicechat.api.audiochannel.LocationalAudioChannel;
 import de.maxhenkel.voicechat.api.events.EventRegistration;
 import de.maxhenkel.voicechat.api.events.MicrophonePacketEvent;
 import de.maxhenkel.voicechat.api.events.VoicechatServerStartedEvent;
@@ -53,25 +56,43 @@ public class SimpleVoiceChatPlugin implements VoicechatPlugin
 
 	private static @Nullable VoiceChat.Channel createChannel(VoicechatServerApi api, Entity entity)
 	{
-		EntityAudioChannel channel = api.createEntityAudioChannel(UUID.randomUUID(), api.fromEntity(entity));
-		if (channel == null) { return null; }
-
-		channel.setCategory(CATEGORY);
 		double defaultDistance = api.getVoiceChatDistance();
 		double defaultWhisperDistance = api.getServerConfig().getDouble("whisper_distance", DEFAULT_WHISPER_DISTANCE);
 
 		// whispering range is changed proportionally
 		double distance = Settings.VOICE_DISTANCE.val > 0.0 ? Settings.VOICE_DISTANCE.val : defaultDistance;
 		double whisperDistance = defaultWhisperDistance * (distance / defaultDistance);
-		return new Channel(channel, api.createDecoder(), (float)distance, (float)whisperDistance);
+
+		AudioChannel channel = Settings.SHOW_VOICE_ICON.val
+				? api.createEntityAudioChannel(UUID.randomUUID(), api.fromEntity(entity))
+				: api.createLocationalAudioChannel(UUID.randomUUID(), api.fromServerLevel(entity.level()), getPosition(api, entity));
+		if (channel == null) { return null; }
+
+		channel.setCategory(CATEGORY);
+		return new Channel(api, entity, channel, api.createDecoder(), (float)distance, (float)whisperDistance);
 	}
 
-	private record Channel(EntityAudioChannel channel, OpusDecoder decoder, float distance, float whisperDistance) implements VoiceChat.Channel
+	private static Position getPosition(VoicechatServerApi api, Entity entity)
+	{
+		return api.createPosition(entity.getX(), entity.getEyeY(), entity.getZ());
+	}
+
+	private record Channel(VoicechatServerApi api, Entity entity, AudioChannel channel, OpusDecoder decoder,
+						   float distance, float whisperDistance) implements VoiceChat.Channel
 	{
 		@Override public void send(VoiceFrame frame)
 		{
-			channel.setWhispering(frame.whispering());
-			channel.setDistance(frame.whispering() ? whisperDistance : distance);
+			float currentDistance = frame.whispering() ? whisperDistance : distance;
+			if (channel instanceof EntityAudioChannel entityChannel)
+			{
+				entityChannel.setWhispering(frame.whispering());
+				entityChannel.setDistance(currentDistance);
+			}
+			else if (channel instanceof LocationalAudioChannel locationalChannel)
+			{
+				locationalChannel.updateLocation(getPosition(api, entity));
+				locationalChannel.setDistance(currentDistance);
+			}
 			channel.send(frame.data());
 		}
 
