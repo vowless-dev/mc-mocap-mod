@@ -6,6 +6,7 @@
 -Names of scenes no longer need a dot in "/mocap play" and "/mocap playback start", and there is a hint when the name is misspelled.
 -Playback id is now optional if there is only one playback, name is now optional in "/mocap recording save".
 -Scenes are now created automatically by "/mocap scenes add_to".
+-Command "/mocap playback list" now shows the current tick of every playback.
 -Added command to save part of a recording as a new one - "/mocap recordings trim".
 -Added command to start playback at the given position - "/mocap playback start_at".
 -Added command to show start positions of actors - "/mocap playback preview".
@@ -22,13 +23,19 @@
 -Added setting "actor_health" to change health of actors (0 - default health).
 -Added setting "deduplicate_entities" which prevents entities from appearing multiple times in a scene (false by default).
 -Added setting "hide_nametags" which hides name tags of all actors (false by default).
+-Added animation of picking up items, with setting "pickup_animation" to disable it (true by default).
 -Actors and other played entities now make step sounds, with setting "step_sounds" to disable it (true by default).
 -Actors can now deal damage with spears, if "hit_range" is enabled.
 -Player skins are now saved to a file, so they no longer have to be downloaded after every restart.
 -Starting scenes with a lot of player skins no longer freezes the server.
+-Contents of blocks are now recorded - items in chests, furnaces and other containers, text of signs, etc. It can be disabled with settings "record_block_data" and "play_block_data".
 -Item counts are now recorded.
 -Fixed changes made by using items on blocks (stripping logs, tilling, bone meal, buckets, etc.) not being recorded.
 -Fixed blocks changed by right-clicking (doors, levers, TNT, etc.) not being restored on playback start.
+-Fixed actors hitting entities when placing or breaking blocks, dropping items, etc.
+-Fixed actors being invisible for players who joined during playback.
+-Fixed played items flying away after being inside of a block.
+-Fixed clients without this mod not being able to join NeoForge servers.
 -Fixed fishing bobbers being replaced with cows.
 -Fixed actors hitting wrong entities when there are multiple of them nearby.
 -Fixed a single failed action (e.g. using a furnace or hitting some entities) stopping the entire playback.

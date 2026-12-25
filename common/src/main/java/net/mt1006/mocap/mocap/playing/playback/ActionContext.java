@@ -56,6 +56,7 @@ public class ActionContext implements MocapActionContext
 	private Entity entity;
 	private Vec3 position;
 	private int repeatCounter = 0;
+	public boolean skipNextHit = false;
 	public final VoicePlayer voicePlayer = new VoicePlayer();
 
 	public ActionContext(MocapRecordingData recordingData, ServerPlayer owner, PlayerList packetTargets, Entity entity,

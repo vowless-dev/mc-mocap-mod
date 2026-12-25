@@ -174,7 +174,7 @@ public class PlaybackManager
 			out.sendSuccess("playback.list");
 			for (PlaybackRoot playback : playbacks)
 			{
-				out.sendSuccessComponent(Component.literal(String.format("[%s] %s ", playback.getId(), playback.getRootName()))
+				out.sendSuccessComponent(Component.literal(String.format("[%s] %s (tick %d) ", playback.getId(), playback.getRootName(), playback.getCurrentTick()))
 						.append(ChatButtons.run("playback.list.stop", "/mocap playback stop " + playback.getId())));
 			}
 		}
