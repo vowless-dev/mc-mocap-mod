@@ -1,5 +1,7 @@
 package net.mt1006.mocap.command.commands;
 
+import java.util.Locale;
+import net.mt1006.mocap.mocap.files.RecordingFiles;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -36,7 +38,7 @@ public class RecordingCommand
 
 		commandBuilder.then(Commands.literal("start").executes(COMMAND_START).
 				then(Commands.argument("player", EntityArgument.players()).suggests(CommandSuggestions.of(CommandSuggestions::onlinePlayers)).executes(COMMAND_START).
-						then(Commands.argument("duration", StringArgumentType.string()).executes(COMMAND_START).
+						then(Commands.argument("duration", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::duration)).executes(COMMAND_START).
 								then(Commands.argument("instant_save", StringArgumentType.string()).executes(COMMAND_START)))));
 		commandBuilder.then(Commands.literal("start_with").
 				then(Commands.argument("playable", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::playable)).
@@ -46,7 +48,7 @@ public class RecordingCommand
 				then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::currentlyRecorded)).executes(CommandUtils.command(RecordingCommand::stop))));
 		commandBuilder.then(Commands.literal("discard").executes(CommandUtils.command(RecordingCommand::discard)).
 				then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::currentlyRecorded)).executes(CommandUtils.command(RecordingCommand::discard))));
-		commandBuilder.then(Commands.literal("save").then(CommandUtils.withStringArgument(RecordingCommand::saveAuto, "name").
+		commandBuilder.then(Commands.literal("save").executes(CommandUtils.command(RecordingCommand::saveWithoutName)).then(CommandUtils.withStringArgument(RecordingCommand::saveAuto, "name").
 				then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::currentlyRecorded)).executes(CommandUtils.command(RecordingCommand::saveSpecific)))));
 		commandBuilder.then(Commands.literal("list").executes(CommandUtils.command(RecordingCommand::list)).
 				then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::currentlyRecorded)).executes(CommandUtils.command(RecordingCommand::list))));
@@ -119,19 +121,8 @@ public class RecordingCommand
 		for (ServerPlayer player : players)
 		{
 			String instantSaveName = instantSave;
-			if (maxDurationTicks > 0 && instantSave == null && players.size() == 1) {
-				int i = 1;
-				String baseName = player.getName().getString().toLowerCase(java.util.Locale.ROOT);
-				while (RecordingFile.get(CommandOutput.DUMMY, baseName + i) != null && RecordingFile.get(CommandOutput.DUMMY, baseName + i).exists()) i++;
-				instantSaveName = baseName + i;
-			} else if (players.size() > 1 && instantSave != null) {
-				instantSaveName = instantSave + "_" + player.getName().getString().toLowerCase(java.util.Locale.ROOT);
-			} else if (players.size() > 1 && instantSave == null && maxDurationTicks > 0) {
-				int i = 1;
-				String baseName = player.getName().getString().toLowerCase(java.util.Locale.ROOT);
-				while (RecordingFile.get(CommandOutput.DUMMY, baseName + i) != null && RecordingFile.get(CommandOutput.DUMMY, baseName + i).exists()) i++;
-				instantSaveName = baseName + i;
-			}
+			if (instantSave != null && players.size() > 1) { instantSaveName = instantSave + "_" + player.getName().getString().toLowerCase(Locale.ROOT); }
+			else if (instantSave == null && maxDurationTicks > 0) { instantSaveName = RecordingFiles.getFreeName(player.getName().getString()); }
 
 			successes += (RecordingManager.startOrWait(info, player, source, instantSaveName, players.size() > 1, maxDurationTicks) != null) ? 1 : 0;
 		}
@@ -177,6 +168,32 @@ public class RecordingCommand
 	private static boolean saveAuto(FullCommandInfo info, String name)
 	{
 		return RecordingManager.save(info, null, name);
+	}
+
+	private static boolean saveWithoutName(FullCommandInfo info)
+	{
+		RecordingContext ctx = RecordingManager.resolveSingle(info, null);
+		if (ctx == null) { return false; }
+
+		String name = RecordingFiles.getFreeName(ctx.recordedPlayer.getName().getString());
+		return RecordingManager.saveSingle(info, ctx, name, false) && info.sendSuccess("recording.save.saved_as", name);
+	}
+
+	/** Used by "/mocap record", which is a shorter version of "/mocap recording start" that only records its source. */
+	public static boolean record(FullCommandInfo info)
+	{
+		ServerPlayer player = info.getSourcePlayer();
+		if (player == null) { return info.sendFailure("failure.resolve_player"); }
+
+		String name = info.getNullableString("name");
+		if (name != null)
+		{
+			// it would be a waste to find it out after recording
+			RecordingFile file = RecordingFile.get(info, name);
+			if (file == null) { return false; }
+			if (file.exists()) { return info.sendFailure("recordings.failure.already_exists"); }
+		}
+		return RecordingManager.startOrWait(info, player, RecordingSource.forCommand(info), name, false, 0) != null;
 	}
 
 	private static boolean saveSpecific(FullCommandInfo info)

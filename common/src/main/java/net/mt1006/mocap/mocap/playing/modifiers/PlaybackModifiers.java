@@ -1,11 +1,10 @@
 package net.mt1006.mocap.mocap.playing.modifiers;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.commands.arguments.NbtTagArgument;
 import net.minecraft.commands.arguments.ResourceArgument;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.mt1006.mocap.command.CommandUtils;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
 import net.mt1006.mocap.api.v1.modifiers.*;
 import net.mt1006.mocap.command.io.FullCommandInfo;
@@ -18,7 +17,7 @@ import java.util.Locale;
 public class PlaybackModifiers implements MocapModifiers
 {
 		public static final PlaybackModifiers DEFAULT = new PlaybackModifiers(null, PlayerSkin.DEFAULT,
-			Transformations.EMPTY, PlayerAsEntity.DISABLED, TimeModifiers.DEFAULT, null, false, null);
+			Transformations.EMPTY, PlayerAsEntity.DISABLED, TimeModifiers.DEFAULT, null, false);
 	private final @Nullable String playerName;
 	private final MocapPlayerSkin playerSkin;
 	private final MocapTransformations transformations;
@@ -26,10 +25,9 @@ public class PlaybackModifiers implements MocapModifiers
 	private final MocapTimeModifiers timeModifiers;
 	private final @Nullable MocapEntityFilter entityFilter;
 	private final boolean hideNametag;
-	private final @Nullable Integer killsScore;
 
 	private PlaybackModifiers(@Nullable String playerName, MocapPlayerSkin playerSkin, MocapTransformations transformations,
-							  MocapPlayerAsEntity playerAsEntity, MocapTimeModifiers timeModifiers, @Nullable MocapEntityFilter entityFilter, boolean hideNametag, @Nullable Integer killsScore)
+							  MocapPlayerAsEntity playerAsEntity, MocapTimeModifiers timeModifiers, @Nullable MocapEntityFilter entityFilter, boolean hideNametag)
 	{
 		this.playerName = playerName;
 		this.playerSkin = playerSkin;
@@ -38,7 +36,6 @@ public class PlaybackModifiers implements MocapModifiers
 		this.timeModifiers = timeModifiers;
 		this.entityFilter = entityFilter;
 		this.hideNametag = hideNametag;
-		this.killsScore = killsScore;
 	}
 
 		public PlaybackModifiers(SceneFiles.Reader reader)
@@ -50,11 +47,6 @@ public class PlaybackModifiers implements MocapModifiers
 		this.timeModifiers = TimeModifiers.fromObject(reader.readObject("time"));
 		this.entityFilter = EntityFilter.fromString(reader.readString("entity_filter"));
 		this.hideNametag = reader.readBoolean("hide_nametag", false);
-		if (reader.json().has("kills_score")) {
-			this.killsScore = reader.json().get("kills_score").getAsInt();
-		} else {
-			this.killsScore = null;
-		}
 	}
 
 	@Override public @Nullable String getPlayerName()
@@ -64,7 +56,7 @@ public class PlaybackModifiers implements MocapModifiers
 
 		@Override public MocapModifiers withPlayerName(@Nullable String name)
 	{
-		return new PlaybackModifiers(name, playerSkin, transformations, playerAsEntity, timeModifiers, entityFilter, hideNametag, killsScore);
+		return new PlaybackModifiers(name, playerSkin, transformations, playerAsEntity, timeModifiers, entityFilter, hideNametag);
 	}
 
 	@Override public MocapPlayerSkin getPlayerSkin()
@@ -74,7 +66,7 @@ public class PlaybackModifiers implements MocapModifiers
 
 	@Override public MocapModifiers withPlayerSkin(MocapPlayerSkin skin)
 	{
-		return new PlaybackModifiers(playerName, skin, transformations, playerAsEntity, timeModifiers, entityFilter, hideNametag, killsScore);
+		return new PlaybackModifiers(playerName, skin, transformations, playerAsEntity, timeModifiers, entityFilter, hideNametag);
 	}
 
 	@Override public MocapTransformations getTransformations()
@@ -84,7 +76,7 @@ public class PlaybackModifiers implements MocapModifiers
 
 	@Override public MocapModifiers withTransformations(MocapTransformations transformations)
 	{
-		return new PlaybackModifiers(playerName, playerSkin, transformations, playerAsEntity, timeModifiers, entityFilter, hideNametag, killsScore);
+		return new PlaybackModifiers(playerName, playerSkin, transformations, playerAsEntity, timeModifiers, entityFilter, hideNametag);
 	}
 
 	@Override public MocapPlayerAsEntity getPlayerAsEntity()
@@ -94,7 +86,7 @@ public class PlaybackModifiers implements MocapModifiers
 
 	@Override public MocapModifiers withPlayerAsEntity(MocapPlayerAsEntity playerAsEntity)
 	{
-		return new PlaybackModifiers(playerName, playerSkin, transformations, playerAsEntity, timeModifiers, entityFilter, hideNametag, killsScore);
+		return new PlaybackModifiers(playerName, playerSkin, transformations, playerAsEntity, timeModifiers, entityFilter, hideNametag);
 	}
 
 	@Override public MocapTimeModifiers getTimeModifiers()
@@ -104,7 +96,7 @@ public class PlaybackModifiers implements MocapModifiers
 
 	@Override public MocapModifiers withTimeModifiers(MocapTimeModifiers timeModifiers)
 	{
-		return new PlaybackModifiers(playerName, playerSkin, transformations, playerAsEntity, timeModifiers, entityFilter, hideNametag, killsScore);
+		return new PlaybackModifiers(playerName, playerSkin, transformations, playerAsEntity, timeModifiers, entityFilter, hideNametag);
 	}
 
 	@Override public @Nullable MocapEntityFilter getEntityFilter()
@@ -114,7 +106,7 @@ public class PlaybackModifiers implements MocapModifiers
 
 	@Override public MocapModifiers withEntityFilter(MocapEntityFilter filter)
 	{
-		return new PlaybackModifiers(playerName, playerSkin, transformations, playerAsEntity, timeModifiers, filter, hideNametag, killsScore);
+		return new PlaybackModifiers(playerName, playerSkin, transformations, playerAsEntity, timeModifiers, filter, hideNametag);
 	}
 
 	@Override public boolean getHideNametag()
@@ -124,22 +116,14 @@ public class PlaybackModifiers implements MocapModifiers
 
 	@Override public MocapModifiers withHideNametag(boolean hideNametag)
 	{
-		return new PlaybackModifiers(playerName, playerSkin, transformations, playerAsEntity, timeModifiers, entityFilter, hideNametag, killsScore);
-	}
-
-	@Override public @Nullable Integer getKillsScore() {
-		return killsScore;
-	}
-
-	@Override public MocapModifiers withKillsScore(@Nullable Integer score) {
-		return new PlaybackModifiers(playerName, playerSkin, transformations, playerAsEntity, timeModifiers, entityFilter, hideNametag, score);
+		return new PlaybackModifiers(playerName, playerSkin, transformations, playerAsEntity, timeModifiers, entityFilter, hideNametag);
 	}
 
 	@Override public boolean areDefault()
 	{
 		return playerName == null && playerSkin.getSource() == MocapPlayerSkin.Source.DEFAULT
 				&& transformations.areDefault() && !playerAsEntity.isEnabled() && timeModifiers.areDefault()
-				&& entityFilter == null && !hideNametag && killsScore == null;
+				&& entityFilter == null && !hideNametag;
 	}
 
 	@Override public MocapModifiers mergeWithParent(MocapModifiers parent)
@@ -151,8 +135,7 @@ public class PlaybackModifiers implements MocapModifiers
 				playerAsEntity.isEnabled() ? playerAsEntity : parent.getPlayerAsEntity(),
 				timeModifiers.mergeWithParent(parent.getTimeModifiers()),
 				entityFilter != null ? entityFilter : parent.getEntityFilter(),
-				hideNametag || parent.getHideNametag(),
-				killsScore != null ? killsScore : parent.getKillsScore());
+				hideNametag || parent.getHideNametag());
 	}
 
 		@Override public void save(SceneFiles.Writer writer)
@@ -164,9 +147,6 @@ public class PlaybackModifiers implements MocapModifiers
 		writer.addObject("time", timeModifiers.save());
 		writer.addString("entity_filter", entityFilter != null ? entityFilter.save() : null);
 		writer.addBoolean("hide_nametag", hideNametag, false);
-		if (killsScore != null) {
-			writer.json().add("kills_score", new com.google.gson.JsonPrimitive(killsScore));
-		}
 	}
 
 	@Override public void list(CommandOutput out)
@@ -253,10 +233,7 @@ public class PlaybackModifiers implements MocapModifiers
 				{
 					String playerAsEntityId = ResourceArgument.getSummonableEntityType(info.ctx, "entity").key().identifier().toString();
 
-					Tag tag;
-					try { tag = NbtTagArgument.getNbtTag(info.ctx, "nbt"); }
-					catch (Exception e) { tag = null; }
-					CompoundTag nbt = (tag instanceof CompoundTag) ? (CompoundTag)tag : null;
+					CompoundTag nbt = CommandUtils.getNbtArgument(info.ctx, "nbt");
 
 					return withPlayerAsEntity(new PlayerAsEntity(playerAsEntityId, nbt != null ? nbt.toString() : null));
 				}

@@ -5,8 +5,12 @@ plugins
 
 repositories
 {
-	maven { url = "https://maven.parchmentmc.org/" }
 	maven { url = "https://repo.spongepowered.org/repository/maven-public" }
+	maven
+	{
+		url = "https://maven.maxhenkel.de/repository/public"
+		content { includeGroup "de.maxhenkel.voicechat" }
+	}
 }
 
 dependencies
@@ -16,6 +20,7 @@ dependencies
 
 	compileOnly "net.fabricmc:fabric-loader:${fabric_loader_version}"
 	compileOnly "org.spongepowered:mixin:0.8.5:processor"
+	compileOnly "de.maxhenkel.voicechat:voicechat-api:${voicechat_api_version}"
 }
 
 loom

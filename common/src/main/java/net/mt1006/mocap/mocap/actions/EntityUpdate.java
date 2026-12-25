@@ -1,5 +1,11 @@
 package net.mt1006.mocap.mocap.actions;
 
+import net.mt1006.mocap.mocap.settings.Settings;
+import net.mt1006.mocap.mocap.playing.playback.ActionContext;
+import net.minecraft.world.entity.projectile.FishingHook;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -17,7 +23,6 @@ import net.mt1006.mocap.api.v1.extension.MocapRecordingData;
 import net.mt1006.mocap.api.v1.extension.actions.MocapAction;
 import net.mt1006.mocap.api.v1.extension.actions.MocapActionContext;
 import net.mt1006.mocap.api.v1.modifiers.MocapEntityFilter;
-import net.mt1006.mocap.mixin.fields.EntityIdFields;
 import net.mt1006.mocap.mocap.playing.PlaybackManager;
 import net.mt1006.mocap.utils.Utils;
 import org.jetbrains.annotations.Nullable;
@@ -28,6 +33,7 @@ public class EntityUpdate implements MocapAction
 	private final int id;
 	private final @Nullable String nbtString;
 	private final @Nullable Vec3 position;
+	private static final String SOURCE_UUID_TAG = "MocapSourceUUID";
 
 	public static EntityUpdate addEntity(int id, Entity entity, MocapRecordingConfig config)
 	{
@@ -105,8 +111,8 @@ public class EntityUpdate implements MocapAction
 	{
 		TagValueOutput tagOutput = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, entity.registryAccess());
 
-		String id = ((EntityIdFields)entity).callGetEncodeId();
-		tagOutput.putString("id", id != null ? id : "minecraft:cow");
+		// getEncodeId() can't be used, as it returns null for entities which normally aren't saved (e.g. fishing hooks)
+		tagOutput.putString("id", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
 		if (config.getNbtRecordingMode() != MocapNbtRecordingMode.DISABLED) entity.saveWithoutId(tagOutput);
 
 		CompoundTag nbt = tagOutput.buildResult();
@@ -115,6 +121,8 @@ public class EntityUpdate implements MocapAction
 		nbt.remove("Motion");
 
 				if (config.getNbtRecordingMode() == MocapNbtRecordingMode.FILTERED) { filterEntityNBT(nbt, entity); }
+
+		nbt.putString(SOURCE_UUID_TAG, entity.getStringUUID());
 
 		if (entity instanceof net.minecraft.world.entity.projectile.FireworkRocketEntity) {
 			if (((net.mt1006.mocap.mixin.fields.FireworkRocketEntityFields) entity).callIsAttachedToEntity()) {
@@ -201,7 +209,14 @@ public class EntityUpdate implements MocapAction
 		}
 
 		MocapActionContext.EntityData entityData = ctx.getEntityData(id);
-		if (entityData == null) { return Result.IGNORED; }
+		if (entityData == null)
+		{
+			Entity sharedEntity = ctx instanceof ActionContext actionContext ? actionContext.getSharedEntity(id) : null;
+			if (type != UpdateType.PLAYER_MOUNT || sharedEntity == null || sharedEntity.isRemoved()) { return Result.IGNORED; }
+
+			ctx.getEntity().startRiding(sharedEntity, true, true);
+			return Result.OK;
+		}
 		Entity entity = entityData.entity;
 
 		switch (type)
@@ -211,7 +226,6 @@ public class EntityUpdate implements MocapAction
 				return Result.OK;
 
 			case KILL:
-				//TODO: fix slime splitting into dummy slimes
 				Utils.resetDamageCooldown(entity); // for sound effect
 				entity.kill(ctx.getLevel());
 				return Result.OK;
@@ -241,6 +255,13 @@ public class EntityUpdate implements MocapAction
 		{
 			Utils.exception(e, "Exception occurred when parsing entity NBT data!");
 			return Result.ERROR;
+		}
+
+		String sourceUuid = compoundTag.getStringOr(SOURCE_UUID_TAG, "");
+		if (ctx instanceof ActionContext actionContext && !sourceUuid.isEmpty() && Settings.DEDUPLICATE_ENTITIES.val
+				&& actionContext.useSharedEntity(id, sourceUuid, position))
+		{
+			return Result.IGNORED;
 		}
 
 		java.util.UUID uuid = ctx.getEntity().getUUID();
@@ -276,10 +297,13 @@ public class EntityUpdate implements MocapAction
 		entity.setPermanentlyInvulnerable(ctx.getConfig().getInvulnerablePlayback());
 		entity.addTag(PlaybackManager.MOCAP_ENTITY_TAG);
 		if (entity instanceof Mob) { ((Mob)entity).setNoAi(true); }
+		if (entity instanceof FishingHook hook && ctx.getMainEntity() instanceof Player) { hook.setOwner(ctx.getMainEntity()); }
+		if (entity instanceof PrimedTnt tnt) { tnt.setFuse(tnt.getFuse() + 10000); } // explosion is recorded, so it can't really explode
 		ctx.getModifiers().getTransformations().applyScaleToEntity(entity);
 
 		ctx.getLevel().addFreshEntity(entity);
 		ctx.addEntity(id, entity, position);
+		if (ctx instanceof ActionContext actionContext && !sourceUuid.isEmpty()) { actionContext.shareEntity(entity, sourceUuid, position); }
 		return Result.OK;
 	}
 

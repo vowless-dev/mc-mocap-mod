@@ -20,7 +20,8 @@
 	"entrypoints":
 	{
 		"main": ["net.mt1006.mocap.MocapModFabric"],
-		"client": ["net.mt1006.mocap.fabric.client.MocapClientFabric"]
+		"client": ["net.mt1006.mocap.fabric.client.MocapClientFabric"],
+		"voicechat": ["net.mt1006.mocap.voice.SimpleVoiceChatPlugin"]
 	},
 	"mixins": ["mocap.mixins.json", "mocap.fabric.mixins.json"],
 
@@ -30,5 +31,9 @@
 		"fabricloader": ">=0.16.0",
 		"fabric-api": "*",
 		"java": ">=${java_version}"
+	},
+	"suggests":
+	{
+		"voicechat": ">=2.6.0"
 	}
 }

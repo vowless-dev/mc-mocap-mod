@@ -2,7 +2,6 @@ package net.mt1006.mocap.command;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerPlayer;
-import net.mt1006.mocap.utils.ImpersonateCompat;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
@@ -81,13 +80,30 @@ public class CommandSuggestions
 		String remaining = builder.getRemaining().toLowerCase(java.util.Locale.ROOT);
 		for (ServerPlayer player : MocapMod.server.getPlayerList().getPlayers())
 		{
-			String name = ImpersonateCompat.getShownName(player);
+			String name = player.getGameProfile().name();
 			if (name.toLowerCase(java.util.Locale.ROOT).startsWith(remaining))
 			{
 				builder.suggest(name);
 			}
 		}
 		return builder.buildFuture();
+	}
+
+	public static CompletableFuture<Suggestions> duration(CommandContext<?> ctx, SuggestionsBuilder builder)
+	{
+		String remaining = builder.getRemaining();
+		if (remaining.isEmpty()) { return builder.suggest("5s").suggest("1m").suggest("100t").buildFuture(); }
+		if (Character.isDigit(remaining.charAt(remaining.length() - 1)))
+		{
+			for (String unit : List.of("s", "m", "t")) { builder.suggest(remaining + unit); }
+		}
+		return builder.buildFuture();
+	}
+
+	public static CompletableFuture<Suggestions> durationOrEnd(CommandContext<?> ctx, SuggestionsBuilder builder)
+	{
+		if ("end".startsWith(builder.getRemaining())) { builder.suggest("end"); }
+		return duration(ctx, builder);
 	}
 
 	public static CompletableFuture<Suggestions> recording(CommandContext<?> ctx, SuggestionsBuilder builder)

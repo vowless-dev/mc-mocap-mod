@@ -111,6 +111,9 @@ public class RecordingTrimmer
 			case ChatMessage ignored -> {}
 			case BreakBlockProgress ignored -> {}
 			case Hurt ignored -> {}
+			case Explosion ignored -> {}
+			case Voice ignored -> {}
+			case ActorMessage ignored -> {}
 			default -> addInitialState(MAIN_ENTITY, action);
 		}
 	}

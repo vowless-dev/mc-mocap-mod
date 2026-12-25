@@ -59,11 +59,6 @@ public class SettingFields
 		return addField(name, new StringField(name, val));
 	}
 
-	public RangeField add(String name, int min, int max)
-	{
-		return addField(name, new RangeField(name, min, max));
-	}
-
 	private <T extends Field<?>> T addField(String name, T field)
 	{
 		if (fieldMap.put(name, field) != null) { throw new RuntimeException("Duplicate field names!"); }
@@ -427,37 +422,4 @@ public class SettingFields
 		}
 	}
 
-	public static class RangeField extends Field<com.mojang.datafixers.util.Pair<Integer, Integer>>
-	{
-		public RangeField(String name, int min, int max)
-		{
-			super(name, com.mojang.datafixers.util.Pair.of(min, max));
-		}
-
-		@Override public com.mojang.datafixers.util.Pair<Integer, Integer> parseFromString(String str)
-		{
-			int min = defVal.getFirst();
-			int max = defVal.getSecond();
-			for (String part : str.split(" ")) {
-				if (part.startsWith("min:")) min = Integer.parseInt(part.substring(4));
-				else if (part.startsWith("max:")) max = Integer.parseInt(part.substring(4));
-			}
-			return com.mojang.datafixers.util.Pair.of(min, max);
-		}
-
-		@Override public @Nullable com.mojang.datafixers.util.Pair<Integer, Integer> parseFromCommand(FullCommandInfo info)
-		{
-			return parseFromString(info.getString("new_value"));
-		}
-
-		@Override public ArgumentType<?> getArgumentType()
-		{
-			return StringArgumentType.greedyString();
-		}
-
-		@Override protected String valToString(com.mojang.datafixers.util.Pair<Integer, Integer> val)
-		{
-			return "min:" + val.getFirst() + " max:" + val.getSecond();
-		}
-	}
 }

@@ -1,16 +1,13 @@
 package net.mt1006.mocap.command.io;
 
-import net.mt1006.mocap.utils.ImpersonateCompat;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.arguments.NbtTagArgument;
 import net.minecraft.commands.arguments.ResourceArgument;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -161,31 +158,7 @@ public class FullCommandInfo implements CommandInfo
 	{
 		if (name == null || name.isEmpty()) { return null; }
 
-		// exact match on display name (including Impersonate)
-		for (ServerPlayer player : server.getPlayerList().getPlayers())
-		{
-			if (ImpersonateCompat.getShownName(player).equals(name)) { return player; }
-		}
-
-		// case-insensitive match on display name (including Impersonate)
-		for (ServerPlayer player : server.getPlayerList().getPlayers())
-		{
-			if (ImpersonateCompat.getShownName(player).equalsIgnoreCase(name)) { return player; }
-		}
-
-		// exact match on actual username
-		for (ServerPlayer player : server.getPlayerList().getPlayers())
-		{
-			if (player.getGameProfile().name().equals(name)) { return player; }
-		}
-
-		// case-insensitive match on actual username
-		for (ServerPlayer player : server.getPlayerList().getPlayers())
-		{
-			if (player.getGameProfile().name().equalsIgnoreCase(name)) { return player; }
-		}
-
-		return null;
+		return server.getPlayerList().getPlayerByName(name); // not case-sensitive
 	}
 
 	public @Nullable MocapPlayerSkin getPlayerSkin()
@@ -216,10 +189,7 @@ public class FullCommandInfo implements CommandInfo
 		{
 			String playerAsEntityId = ResourceArgument.getSummonableEntityType(ctx, "entity").key().identifier().toString();
 
-			Tag tag;
-			try { tag = NbtTagArgument.getNbtTag(ctx, "nbt"); }
-			catch (Exception e) { tag = null; }
-			CompoundTag nbt = (tag instanceof CompoundTag) ? (CompoundTag)tag : null;
+			CompoundTag nbt = CommandUtils.getNbtArgument(ctx, "nbt");
 
 			playerAsEntity = new PlayerAsEntity(playerAsEntityId, nbt != null ? nbt.toString() : null);
 		}

@@ -17,6 +17,9 @@
   "mocap.recording.stop.stopped": "Recording stopped - waiting for decision...",
   "mocap.recording.stop.stopped.stop_tip": "Use \"/mocap recording save <recording_name>\" to save it\nor \"/mocap recording stop\" to discard it.",
   "mocap.recording.stop.stopped.discard_tip": "Use \"/mocap recording save <recording_name>\" to save it\nor \"/mocap recording discard\" to discard it.",
+  "mocap.recording.stop.stopped.button.save": "Save as %s",
+  "mocap.recording.stop.stopped.button.save_as": "Save as...",
+  "mocap.recording.stop.stopped.button.discard": "Discard",
   "mocap.recording.stop.canceled": "Recording canceled - no longer waiting for action",
   "mocap.recording.stop.quick_discard.disabled": "Recording already stopped!",
   "mocap.recording.stop.quick_discard.disabled.tip": "Use \"/mocap recording discard\" to discard it\nor change quick discard mode in the settings.",
@@ -31,6 +34,7 @@
   "mocap.recording.discard.quick_discard_tip": "Quick discard is enabled or in safe mode - you could reuse \"stop\" command instead!",
 
   "mocap.recording.save.saved": "Recording successfully saved",
+  "mocap.recording.save.saved_as": "Recording saved as %s",
   "mocap.recording.save.not_stopped": "Recording wasn't stopped, but you're trying to save it!",
   "mocap.recording.save.multiple.saved": "Saved %s as %s",
   "mocap.recording.save.multiple.failed": "Failed to save %s as %s!",
@@ -108,7 +112,6 @@
   "mocap.recordings.failure.already_exists.alternative": "Try \"%s\" instead",
   "mocap.recordings.failure.not_found": "§lError:§r recording not found!",
   "mocap.recordings.failure.failed_to_load": "§lError:§r failed to load the recording!",
-  "mocap.recordings.disguise.success": "Successfully disguised recording \"%s\" as \"%s\"!",
   "mocap.recordings.trim.success": "Trimmed recording saved as \"%s\" (%s s)",
   "mocap.recordings.trim.wrong_time": "Wrong time format! Use e.g. \"2.5s\", \"1m\" or \"30t\" (ticks)",
   "mocap.recordings.trim.empty": "Nothing would be left, as this recording is %s ticks long!",
@@ -140,17 +143,6 @@
 
   "mocap.scenes.modify.error": "§lError:§r unable to modify scene element!",
   "mocap.scenes.modify.success": "Element successfully modified",
-  "mocap.scenes.randomize.list_not_found": "§lError:§r mocap/randomize/list.txt not found!",
-  "mocap.scenes.randomize.read_error": "§lError:§r Failed to read randomize lists!",
-  "mocap.scenes.randomize.no_names": "§lError:§r Randomize list contains no valid names after excluding!",
-  "mocap.scenes.randomize.success": "Successfully randomized element names and skins in the scene!",
-  "mocap.scenes.randomize.error": "§lError:§r failed to randomize elements in scene!",
-  "mocap.scenes.exclude.add.success": "Successfully added %s to the randomize exclusion list.",
-  "mocap.scenes.exclude.remove.success": "Successfully removed %s from the randomize exclusion list.",
-  "mocap.scenes.exclude.remove.not_found": "§lError:§r %s is not in the randomize exclusion list.",
-  "mocap.scenes.exclude.list": "Excluded names: %s",
-  "mocap.scenes.exclude.list.empty": "The randomize exclusion list is currently empty.",
-  "mocap.scenes.exclude.error": "§lError:§r Failed to modify the randomize exclusion list file.",
 
   "mocap.scenes.element_info.info": "§l[SCENE ELEMENT INFORMATION]§r",
   "mocap.scenes.element_info.id": "§lScene/Position:§r %s / %d",
@@ -209,6 +201,8 @@
   "mocap.playback.start.error.loop": "Scene or sub-scenes contain themselves!",
   "mocap.playback.start.error.load": "Failed to load all resources!",
   "mocap.playback.start.error.load.path": "Resource path: %s",
+  "mocap.playback.start.error.not_found": "There is no recording or scene called \"%s\"!",
+  "mocap.playback.start.error.not_found.similar": "There is no recording or scene called \"%s\"! Did you mean \"%s\"?",
   "mocap.playback.start.error.empty_scene": "Root scene is empty!",
   "mocap.playback.start.error.empty_scene.tip": "Use \"/mocap scenes add_to\" to add elements to the scene",
   "mocap.playback.start.error.load_header": "§lError:§r failed to load recording header!",
@@ -220,6 +214,8 @@
   "mocap.playback.start.warning.skin.file_not_found": "Skin file \"%s\" not found! Put it in \"config/mocap/skins\" (or \"config/mocap/skins/slim\") as a PNG with a lowercase name",
   "mocap.playback.start.warning.skin.mineskin": "Failed to load skin from mineskin.org",
   "mocap.playback.start.success": "Playback started...",
+  "mocap.playback.start.loading_profiles": "Loading %s player profiles, playback will start in a moment...",
+  "mocap.playback.teleport_to.success": "Teleported to the actor",
   "mocap.playback.start.success.modifiers": "Playback started... (with modifiers)",
   "mocap.playback.start.success.sync": "Playback started... (with synchronization)",
   "mocap.playback.start.success.modifiers.sync": "Playback started... (with modifiers and synchronization)",
@@ -233,6 +229,10 @@
   "mocap.playback.stop.unable_to_find_playback.tip": "Use \"/mocap playback list\" to get list of all currently played scenes",
   "mocap.playback.stop.wrong_playback_name": "Name of the playback with given id doesn't match expected name!",
   "mocap.playback.stop.success": "Playback stopped",
+  "mocap.playback.stop.multiple_playbacks": "There are multiple playbacks, specify id of one of them:",
+  "mocap.playback.pause.paused": "Playback paused on tick %s",
+  "mocap.playback.pause.resumed": "Playback resumed from tick %s",
+  "mocap.playback.replay.nothing_to_replay": "You haven't played anything yet!",
 
   "mocap.playback.stop_all.own.all": "All playbacks stopped",
   "mocap.playback.stop_all.own.not_all": "All of your playbacks have been stopped, but there are still other playbacks",
@@ -246,6 +246,7 @@
   "mocap.playback.modifiers.reset": "Playback modifiers reset",
 
   "mocap.playback.list": "§lCurrently playing:§r",
+  "mocap.playback.list.stop": "Stop",
   "mocap.playback.list.empty": "There are no active playbacks",
 
 
@@ -267,6 +268,11 @@
   "mocap.settings.info.about.assign_profile": "Assigns recorded player profile to the recording. You also need to enable \"start_as_recorded\" for a recording playback to start as recorded player by default (no - disabled; only_name - assigns only player name and nothing else; full - assigns player name, UUID and skin)",
   "mocap.settings.info.about.chat_recording": "Enables player chat messages recording",
   "mocap.settings.info.about.show_timer": "Displays duration of the current recording above the hotbar",
+  "mocap.settings.info.about.track_explosions": "Records explosions (within entity tracking distance) and blocks destroyed by them",
+  "mocap.settings.info.about.record_voice": "Records voice of recorded players (requires Simple Voice Chat)",
+  "mocap.settings.info.about.play_voice": "Plays recorded voices, only when playback speed is 1 (requires Simple Voice Chat)",
+  "mocap.settings.info.about.voice_distance": "Range of recorded voices in blocks (0 - the same as for players)",
+  "mocap.settings.info.about.voice_vibrations": "Recorded voices are heard by sculk sensors and wardens (requires Voice Chat Interaction)",
 
   "mocap.settings.info.about.playback_speed": "Allows you to change speed of played recording or scene",
   "mocap.settings.info.about.can_push_entities": "Makes fake players push other entities",
@@ -284,6 +290,10 @@
   "mocap.settings.info.about.knockback": "Allows actors to receive knockback, after which they return to their recorded path. Requires \"invulnerable_playback\" to be disabled.",
   "mocap.settings.info.about.drop_items_on_death": "Makes actors drop items from their hands and armor slots when they are killed during playback",
   "mocap.settings.info.about.hide_capes": "Hides capes of actors",
+  "mocap.settings.info.about.hide_nametags": "Hides name tags of all actors",
+  "mocap.settings.info.about.actor_health": "Sets maximum health of actors, 20 is 10 hearts (0 - default health). It only matters with \"invulnerable_playback\" disabled.",
+  "mocap.settings.info.about.step_sounds": "Makes actors and other played entities play step sounds",
+  "mocap.settings.info.about.deduplicate_entities": "Prevents the same entity from appearing multiple times, if it was recorded in more than one recording of a scene",
 
   "mocap.settings.info.about.fluent_movements": "Sets distance to played entity for player to receive additional packets for more fluent movements (>0 - distance in blocks; 0 - disable fluent movements; -1 - no limit)",
   "mocap.settings.info.about.max_float_pos_value": "Sets distance from recording start at which recording should switch position precision from 32-bit floating point numbers (float) to 64-bit floating point numbers (double). Set this to negative value to fully switch to double precision.",
@@ -327,7 +337,7 @@
   "mocap.misc.extensions.info.experimental": "%s (version %d-exp)",
 
 
-  "mocap.help": "%s - §lHelp§r\n  /mocap recording [...] - Recording player movements\n  /mocap recordings [...] - Managing recording files\n  /mocap scenes [...] - Creating and modifying scenes\n  /mocap playback [...] - Playback of scenes and recordings\n  /mocap settings [...] - Shows and modifies settings\n  /mocap info - Displays information about mod\n  /mocap help - Displays this message\n§lHow to use:§r\n- First, you need to start recording using \"/mocap recording start\". It will record all your movements or movements of a player given as an argument. \n- Then, you can stop recording using \"/mocap recording stop\" and save it with \"/mocap recording save <name>\".\n- Use \"/mocap playback start <name>\" to play recording.\n- You can also create scenes to which you can add multiple recordings or other scenes, with parameters like player name, position offset, or start delay.\n- To create scene use \"/mocap scenes add <scene_name>\". Then, add your recording using \"/mocap scenes add_to <scene_name> <recording_name> [player_name] [skin_source_type] [skin_source]\" (you can skip arguments in square brackets if you want).\n- To play scene use \"/mocap playback start .<scene_name>\" - you need to put a dot before the scene name.\n- By putting a dot before name, when using \"/mocap scenes add_to ...\", you can also add scenes to other scenes.",
+  "mocap.help": "%s - §lHelp§r\n§lQuick start:§r\n  /mocap record <name> - Starts recording you\n  /mocap stop - Stops and saves the recording (or stops playbacks)\n  /mocap play <name> - Plays the recording\n§lScenes§r let you play multiple recordings at once:\n  /mocap scenes add_to <scene> <recording> - Adds recording to a scene (and creates it, if needed)\n  /mocap play <scene> - Plays the scene\n§lAll commands:§r\n  /mocap recording [...] - Recording player movements\n  /mocap recordings [...] - Managing recording files\n  /mocap scenes [...] - Creating and modifying scenes\n  /mocap playback [...] - Playback of scenes and recordings\n  /mocap settings [...] - Shows and modifies settings\n  /mocap info - Displays information about mod\nYou can also press K to open the menu, if you have this mod installed on your client.",
 
 
   "mocap.list.empty": "§7§o[empty]§r",
@@ -429,6 +439,7 @@
   "mocap.gui.playing.watch": "Watch actor",
   "mocap.gui.playing.watch.tooltip": "Shows playback from actor's point of view. Click again to switch to the next actor.",
   "mocap.gui.playing.stop_watching": "Stop watching",
+  "mocap.gui.playing.teleport_to": "Teleport to actor",
   "mocap.gui.field.record.name": "Recording name",
   "mocap.gui.field.new_name": "New name",
   "mocap.gui.field.scene_name": "Scene name",

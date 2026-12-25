@@ -25,10 +25,12 @@ import net.mt1006.mocap.mocap.settings.Settings;
 import net.mt1006.mocap.network.MocapPacketS2C;
 import net.mt1006.mocap.utils.FakePlayer;
 import net.mt1006.mocap.utils.Utils;
+import net.mt1006.mocap.voice.VoicePlayer;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -47,14 +49,18 @@ public class ActionContext implements MocapActionContext
 	private final @Nullable FakePlayer ghostPlayer;
 	private final PositionTransformer transformer;
 	private final Knockback knockback;
+	private final Map<String, Entity> sharedEntities; // common for all recordings in a scene
+	private final Map<Integer, Entity> usedSharedEntities = new HashMap<>();
 	private boolean mainEntityRemoved = false;
 	private @Nullable EntityData currentEntityData = null;
 	private Entity entity;
 	private Vec3 position;
 	private int repeatCounter = 0;
+	public final VoicePlayer voicePlayer = new VoicePlayer();
 
 	public ActionContext(MocapRecordingData recordingData, ServerPlayer owner, PlayerList packetTargets, Entity entity,
-						 MocapPlaybackConfig config, MocapModifiers modifiers, @Nullable FakePlayer ghostPlayer, PositionTransformer transformer)
+						 MocapPlaybackConfig config, MocapModifiers modifiers, @Nullable FakePlayer ghostPlayer, PositionTransformer transformer,
+						 Map<String, Entity> sharedEntities)
 	{
 		if (!(entity.level() instanceof ServerLevel))
 		{
@@ -71,6 +77,7 @@ public class ActionContext implements MocapActionContext
 		this.ghostPlayer = ghostPlayer;
 		this.transformer = transformer;
 		this.knockback = Knockback.register(entity);
+		this.sharedEntities = sharedEntities;
 
 		setMainContextEntity();
 	}
@@ -197,6 +204,33 @@ public class ActionContext implements MocapActionContext
 				}
 			}
 		}
+	}
+
+	/** Checks if another recording in the scene already plays the same entity in the same place. */
+	public boolean useSharedEntity(int id, String sourceUuid, Vec3 position)
+	{
+		Entity sharedEntity = sharedEntities.get(getSharedEntityKey(sourceUuid, position));
+		if (sharedEntity == null || sharedEntity.isRemoved()) { return false; }
+
+		usedSharedEntities.put(id, sharedEntity);
+		return true;
+	}
+
+	public void shareEntity(Entity entity, String sourceUuid, Vec3 position)
+	{
+		sharedEntities.put(getSharedEntityKey(sourceUuid, position), entity);
+	}
+
+	public @Nullable Entity getSharedEntity(int id)
+	{
+		return usedSharedEntities.get(id);
+	}
+
+	private String getSharedEntityKey(String sourceUuid, Vec3 position)
+	{
+		// recordings with different offsets are supposed to have separate entities
+		Vec3 offset = transformer.transformPos(position).subtract(position);
+		return String.format(Locale.ROOT, "%s/%.2f/%.2f/%.2f", sourceUuid, offset.x + 0.0, offset.y + 0.0, offset.z + 0.0);
 	}
 
 	public void tickKnockback()

@@ -15,7 +15,7 @@ import net.mt1006.mocap.gui.MocapScreen;
 public class MocapClientFabric implements ClientModInitializer
 {
 	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MocapMod.MOD_ID, "main"));
-	private static final KeyMapping OPEN_GUI = register("open_gui", InputConstants.KEY_M);
+	private static final KeyMapping OPEN_GUI = register("open_gui", InputConstants.KEY_K);
 	private static final KeyMapping TOGGLE_RECORDING = register("toggle_recording", InputConstants.UNKNOWN.getValue());
 	private static final KeyMapping STOP_PLAYBACK = register("stop_playback", InputConstants.UNKNOWN.getValue());
 

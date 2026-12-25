@@ -15,7 +15,8 @@ import java.util.Set;
 @Mixin(Entity.class)
 public abstract class EntityMixin
 {
-		@Shadow public abstract Set<String> entityTags();
+	@Shadow
+	public abstract Set<String> entityTags();
 
 	@Inject(method = "save", at = @At(value = "HEAD"), cancellable = true)
 	private void atSave(ValueOutput nbt, CallbackInfoReturnable<Boolean> cir)

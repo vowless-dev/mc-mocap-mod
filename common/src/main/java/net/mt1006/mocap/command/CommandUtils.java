@@ -1,5 +1,7 @@
 package net.mt1006.mocap.command;
 
+import org.apache.commons.lang3.StringUtils;
+import net.mt1006.mocap.api.v1.io.CommandOutput;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
@@ -14,7 +16,12 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.NbtTagArgument;
 import net.minecraft.commands.arguments.ResourceArgument;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.mt1006.mocap.utils.Utils;
 import net.mt1006.mocap.command.io.FullCommandInfo;
 import org.jetbrains.annotations.Nullable;
 
@@ -243,12 +250,55 @@ public class CommandUtils
 		return (int)Math.round(Double.parseDouble(matcher.group(1)) * ticksPerUnit);
 	}
 
+	/** Finds existing recording or scene. Dot before name of a scene may be omitted, if there is no recording with the same name. */
+	public static @Nullable String findPlayable(CommandOutput out, String name)
+	{
+		// names of extension playables aren't known
+		if (name.startsWith("+") || CommandSuggestions.inputSet.contains(name)) { return name; }
+		if (CommandSuggestions.inputSet.contains("." + name)) { return "." + name; }
+
+		String similarName = findSimilarName(name);
+		if (similarName == null) { out.sendFailure("playback.start.error.not_found", name); }
+		else { out.sendFailure("playback.start.error.not_found.similar", name, similarName); }
+		return null;
+	}
+
+	private static @Nullable String findSimilarName(String name)
+	{
+		String withoutDot = name.startsWith(".") ? name.substring(1) : name;
+		String bestName = null;
+		int bestDistance = Math.max(withoutDot.length() / 3, 1) + 1;
+
+		for (String input : CommandSuggestions.inputSet)
+		{
+			if (input.startsWith("-") || input.startsWith("+")) { continue; }
+			int distance = StringUtils.getLevenshteinDistance(withoutDot, input.startsWith(".") ? input.substring(1) : input);
+			if (distance < bestDistance)
+			{
+				bestDistance = distance;
+				bestName = input;
+			}
+		}
+		return bestName;
+	}
+
 	public static @Nullable String getNode(List<? extends ParsedCommandNode<?>> nodes, int pos)
 	{
 		int size = nodes.size();
 		if (pos < 0) { pos += size; }
 		if (pos >= size || pos < 0) { return null; }
 		return nodes.get(pos).getNode().getName();
+	}
+
+	/** NBT is often passed in quotes, in such case it's parsed as a string and has to be parsed once more. */
+	public static @Nullable CompoundTag getNbtArgument(CommandContext<CommandSourceStack> ctx, String name) throws CommandSyntaxException
+	{
+		Tag tag;
+		try { tag = NbtTagArgument.getNbtTag(ctx, name); }
+		catch (IllegalArgumentException e) { return null; }
+
+		if (tag instanceof StringTag stringTag) { return Utils.nbtFromString(stringTag.value()); }
+		return tag instanceof CompoundTag compoundTag ? compoundTag : null;
 	}
 
 	public static @Nullable String getRawArgument(CommandContext<?> ctx, String name)
