@@ -54,11 +54,19 @@ abstract class MocapTestBase implements FabricClientGameTest
 	protected ClientGameTestContext ctx;
 	protected TestSingleplayerContext world;
 	private final List<String> failures = new ArrayList<>();
+	private boolean countingTests = false;
+	private int testCount = 0;
 
 	protected abstract void runTests();
 
 	@Override public void runTest(ClientGameTestContext context)
 	{
+		// creating a world takes a while, so it's skipped if there is nothing to do in it
+		countingTests = true;
+		runTests();
+		countingTests = false;
+		if (testCount == 0) { return; }
+
 		ctx = context;
 		ctx.runOnClient((minecraft) -> minecraft.options.pauseOnLostFocus = false);
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().adjustSettings((state) -> state.setAllowCommands(true)).create())
@@ -77,6 +85,11 @@ abstract class MocapTestBase implements FabricClientGameTest
 	protected void test(String name, Runnable test)
 	{
 		if (!name.matches(FILTER)) { return; }
+		if (countingTests)
+		{
+			testCount++;
+			return;
+		}
 		System.out.println("TEST: " + name);
 
 		try { test.run(); }
@@ -96,6 +109,7 @@ abstract class MocapTestBase implements FabricClientGameTest
 
 	protected void command(String command)
 	{
+		if (countingTests) { return; }
 		run((server) -> server.getCommands().performPrefixedCommand(player(server).createCommandSourceStack()
 				.withPermission(net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS), command));
 		ctx.waitTick();
