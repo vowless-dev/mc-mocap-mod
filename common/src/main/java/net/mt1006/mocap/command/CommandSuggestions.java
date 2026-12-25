@@ -1,11 +1,15 @@
 package net.mt1006.mocap.command;
 
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.server.level.ServerPlayer;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
 import net.mt1006.mocap.api.v1.modifiers.MocapEntityFilterBuilder;
 import net.mt1006.mocap.mocap.files.Files;
@@ -33,6 +37,17 @@ public class CommandSuggestions
 	public static final Set<String> skinFileSet = new HashSet<>();
 	public static final Map<String, List<String>> sceneElementCache = new HashMap<>();
 
+	@FunctionalInterface
+	public interface Provider
+	{
+		CompletableFuture<Suggestions> getSuggestions(CommandContext<?> ctx, SuggestionsBuilder builder);
+	}
+
+	public static SuggestionProvider<CommandSourceStack> of(Provider provider)
+	{
+		return provider::getSuggestions;
+	}
+
 	private static CompletableFuture<Suggestions> inputSuggestions(SuggestionsBuilder builder, int suggestionFlags)
 	{
 		String remaining = builder.getRemaining();
@@ -57,6 +72,38 @@ public class CommandSuggestions
 			}
 		}
 		return builder.buildFuture();
+	}
+
+	public static CompletableFuture<Suggestions> onlinePlayers(CommandContext<?> ctx, SuggestionsBuilder builder)
+	{
+		if (MocapMod.server == null) { return builder.buildFuture(); }
+		String remaining = builder.getRemaining().toLowerCase(java.util.Locale.ROOT);
+		for (ServerPlayer player : MocapMod.server.getPlayerList().getPlayers())
+		{
+			String name = player.getGameProfile().name();
+			if (name.toLowerCase(java.util.Locale.ROOT).startsWith(remaining))
+			{
+				builder.suggest(name);
+			}
+		}
+		return builder.buildFuture();
+	}
+
+	public static CompletableFuture<Suggestions> duration(CommandContext<?> ctx, SuggestionsBuilder builder)
+	{
+		String remaining = builder.getRemaining();
+		if (remaining.isEmpty()) { return builder.suggest("5s").suggest("1m").suggest("100t").buildFuture(); }
+		if (Character.isDigit(remaining.charAt(remaining.length() - 1)))
+		{
+			for (String unit : List.of("s", "m", "t")) { builder.suggest(remaining + unit); }
+		}
+		return builder.buildFuture();
+	}
+
+	public static CompletableFuture<Suggestions> durationOrEnd(CommandContext<?> ctx, SuggestionsBuilder builder)
+	{
+		if ("end".startsWith(builder.getRemaining())) { builder.suggest("end"); }
+		return duration(ctx, builder);
 	}
 
 	public static CompletableFuture<Suggestions> recording(CommandContext<?> ctx, SuggestionsBuilder builder)
@@ -102,7 +149,7 @@ public class CommandSuggestions
 		if (elements == null)
 		{
 			SceneData sceneData = new SceneData();
-			if (!sceneData.load(CommandOutput.LOGS, SceneFile.get(CommandOutput.LOGS, sceneName))) { builder.buildFuture(); }
+			if (!sceneData.load(CommandOutput.LOGS, SceneFile.get(CommandOutput.LOGS, sceneName))) { return builder.buildFuture(); }
 			elements = sceneData.saveToSceneElementCache(sceneName);
 		}
 		if (elements == null) { return builder.buildFuture(); }

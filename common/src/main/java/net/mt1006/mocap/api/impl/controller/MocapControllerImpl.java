@@ -7,6 +7,7 @@ import net.mt1006.mocap.api.v1.controller.MocapController;
 import net.mt1006.mocap.api.v1.controller.MocapPlaybackRoot;
 import net.mt1006.mocap.api.v1.controller.config.MocapRecordingConfig;
 import net.mt1006.mocap.api.v1.controller.playable.MocapActiveRecording;
+import net.mt1006.mocap.api.v1.controller.playable.MocapPlayable;
 import net.mt1006.mocap.api.v1.io.CommandInfo;
 import net.mt1006.mocap.command.io.APICommandInfo;
 import net.mt1006.mocap.mocap.playing.PlaybackManager;
@@ -41,6 +42,11 @@ public class MocapControllerImpl implements MocapController
 		return new APICommandInfo(level.getServer(), level, commandInfo.getSourceName());
 	}
 
+	@Override public @Nullable MocapPlayable getPlayable(String name)
+	{
+		return MocapPlayable.get(commandInfo, name);
+	}
+
 	@Override public @Nullable MocapPlaybackRoot findPlayback(String id)
 	{
 		return PlaybackManager.findPlayback(commandInfo, id, null);
@@ -58,7 +64,7 @@ public class MocapControllerImpl implements MocapController
 
 	@Override public @Nullable MocapActiveRecording startRecording(ServerPlayer player, MocapRecordingConfig config, boolean startInstantly)
 	{
-		return ActiveRecording.get(RecordingManager.start(player, recordingSource, config, null, startInstantly, false));
+		return ActiveRecording.get(RecordingManager.start(player, recordingSource, config, null, startInstantly, false, 0));
 	}
 
 	@Override public @Nullable String getSetting(String name)

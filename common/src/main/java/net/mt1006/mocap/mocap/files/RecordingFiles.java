@@ -59,17 +59,17 @@ public class RecordingFiles
 		return true;
 	}
 
-	public static boolean info(CommandInfo out, @Nullable RecordingFile file) //TODO: rename out
+	public static boolean info(CommandInfo out, @Nullable RecordingFile file)
 	{
 		MocapRecordingFile.Info info = RecordingFile.Info.load(out, file);
 		if (file == null || info == null) { return false; }
 
 		out.sendSuccess("recordings.info.info");
 		out.sendSuccess("file.info.name", file.getName());
-		if (!Files.printVersionInfo(out, VERSION, info.version(), info.experimental(), info.experimentalSubversion())) { return true; }
+		if (!Files.printVersionInfo(out, info.version() > VERSION ? MocapMod.RECORDING_FORMAT_MAX_READABLE_VERSION : VERSION, info.version(), info.experimental(), info.experimentalSubversion())) { return true; }
 
 		out.sendSuccess("recordings.info.length", String.format(Locale.ROOT, "%.2f", info.lengthInTicks() / 20.0), info.lengthInTicks());
-		out.sendSuccess("recordings.info.size", String.format(Locale.ROOT, "%.2f", info.sizeInBytes() / 1024.0), info.sizeInOps());
+		out.sendSuccess("recordings.info.size", String.format(Locale.ROOT, "%.2f", info.sizeInBytes() / 1024.0), info.sizeInActionCount());
 
 		printPosInfo(out, info);
 
@@ -82,7 +82,7 @@ public class RecordingFiles
 		return true;
 	}
 
-	private static void printPosInfo(CommandInfo out, MocapRecordingFile.Info info) //TODO: rename out
+	private static void printPosInfo(CommandInfo out, MocapRecordingFile.Info info)
 	{
 		ResourceLocation dimensionId = info.assignedDimensionId();
 		boolean anotherDimension = (dimensionId != null && out.getLevel().dimension() != ResourceKey.create(Registries.DIMENSION, dimensionId)
@@ -148,6 +148,21 @@ public class RecordingFiles
 
 		Collections.sort(recordings);
 		return recordings;
+	}
+
+	/** Returns given name with the first number that isn't used yet, characters that can't be used in a filename are removed. */
+	public static String getFreeName(String prefix)
+	{
+		StringBuilder builder = new StringBuilder();
+		for (char ch : prefix.toLowerCase(Locale.ROOT).toCharArray())
+		{
+			if (Files.isAllowedInInputName(ch) && (!builder.isEmpty() || (ch != '.' && ch != '-'))) { builder.append(ch); }
+		}
+		if (builder.isEmpty()) { builder.append("recording"); }
+
+		int number = 1;
+		while (new File(Files.recordingsDirectory, builder.toString() + number + Files.RECORDING_EXTENSION).exists()) { number++; }
+		return builder.toString() + number;
 	}
 
 	public static @Nullable String findAlternativeName(String name)
@@ -310,7 +325,6 @@ public class RecordingFiles
 		private final byte[] recording;
 		private boolean legacyString;
 		public int offset = 0;
-		public boolean convertStrings = false; //TODO: [CONVERTER] remove
 
 		public FileReader(byte[] recording, boolean legacyString)
 		{
@@ -369,8 +383,6 @@ public class RecordingFiles
 
 		@Override public String readString()
 		{
-			if (convertStrings && !legacyString) { return readAlphaString(); } //TODO: [CONVERTER] remove
-
 			int len = legacyString ? readInt() : readPackedInt();
 			String str = new String(recording, offset, len, StandardCharsets.UTF_8);
 			offset += len;
@@ -380,25 +392,6 @@ public class RecordingFiles
 		@Override public UUID readUUID()
 		{
 			return new UUID(readLong(), readLong());
-		}
-
-		//TODO: [CONVERTER] remove
-		private String readAlphaString()
-		{
-			int termPos = -1;
-			for (int i = offset; i < recording.length; i++)
-			{
-				if (recording[i] == 0)
-				{
-					termPos = i;
-					break;
-				}
-			}
-
-			int len = termPos - offset;
-			String str = new String(recording, offset, len, StandardCharsets.UTF_8);
-			offset += len + 1;
-			return str;
 		}
 
 		@Override public Vec3 readVec3()

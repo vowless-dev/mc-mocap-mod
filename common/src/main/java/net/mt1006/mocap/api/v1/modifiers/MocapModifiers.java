@@ -40,9 +40,13 @@ public interface MocapModifiers
 
 	MocapModifiers withTimeModifiers(MocapTimeModifiers timeModifiers);
 
-	MocapEntityFilter getEntityFilter();
+	@Nullable MocapEntityFilter getEntityFilter();
 
-	MocapModifiers withEntityFilter(MocapEntityFilter filter);
+	MocapModifiers withEntityFilter(@Nullable MocapEntityFilter filter);
+
+		boolean getHideNametag();
+
+	MocapModifiers withHideNametag(boolean hideNametag);
 
 	@ApiStatus.Internal
 	boolean areDefault();

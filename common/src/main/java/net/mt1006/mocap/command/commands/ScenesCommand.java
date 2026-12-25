@@ -1,5 +1,6 @@
 package net.mt1006.mocap.command.commands;
 
+import net.mt1006.mocap.command.ChatButtons;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -11,6 +12,7 @@ import net.minecraft.commands.Commands;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
 import net.mt1006.mocap.api.v1.modifiers.MocapModifiers;
 import net.mt1006.mocap.api.v1.modifiers.MocapTime;
+import net.mt1006.mocap.api.v1.controller.playable.MocapSceneElement;
 import net.mt1006.mocap.api.v1.modifiers.MocapTimeModifiers;
 import net.mt1006.mocap.command.CommandSuggestions;
 import net.mt1006.mocap.command.CommandUtils;
@@ -19,6 +21,7 @@ import net.mt1006.mocap.mocap.files.RecordingFiles;
 import net.mt1006.mocap.mocap.files.SceneData;
 import net.mt1006.mocap.mocap.files.SceneFiles;
 import net.mt1006.mocap.mocap.playing.modifiers.PlaybackModifiers;
+import net.mt1006.mocap.mocap.playing.playable.RecordingFile;
 import net.mt1006.mocap.mocap.playing.playable.SceneFile;
 import net.mt1006.mocap.mocap.recording.RecordingManager;
 import net.mt1006.mocap.utils.Utils;
@@ -35,21 +38,23 @@ public class ScenesCommand
 		LiteralArgumentBuilder<CommandSourceStack> commandBuilder = Commands.literal("scenes");
 
 		commandBuilder.then(Commands.literal("add").then(CommandUtils.withStringArgument(SceneFiles::add, "name")));
+		commandBuilder.then(Commands.literal("create").then(CommandUtils.withStringArgument(SceneFiles::add, "name")));
 		commandBuilder.then(Commands.literal("copy").then(CommandUtils.withInputAndStringArgument(ScenesCommand::copy, CommandSuggestions::scene, "src_name", "dest_name")));
 		commandBuilder.then(Commands.literal("rename").then(CommandUtils.withInputAndStringArgument(ScenesCommand::rename, CommandSuggestions::scene, "old_name", "new_name")));
 		commandBuilder.then(Commands.literal("remove").then(CommandUtils.withInputArgument(ScenesCommand::remove, CommandSuggestions::scene, "name")));
+		commandBuilder.then(Commands.literal("delete").then(CommandUtils.withInputArgument(ScenesCommand::remove, CommandSuggestions::scene, "name")));
 		commandBuilder.then(Commands.literal("add_to").
-			then(Commands.argument("scene_name", StringArgumentType.string()).suggests(CommandSuggestions::scene).
-			then(Commands.argument("to_add", StringArgumentType.string()).suggests(CommandSuggestions::playable).executes(CommandUtils.command(ScenesCommand::addToWithDefaultModifiers)).
+			then(Commands.argument("scene_name", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::scene)).
+			then(Commands.argument("to_add", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::playable)).executes(CommandUtils.command(ScenesCommand::addToWithDefaultModifiers)).
 			then(Commands.argument("wait_on_start", DoubleArgumentType.doubleArg(0.0)).executes(COMMAND_ADD_TO).
 			then(CommandUtils.playerArguments(buildContext, COMMAND_ADD_TO))))));
 		commandBuilder.then(Commands.literal("remove_from").
 			then(CommandUtils.withTwoInputArguments(SceneFiles::removeElement, CommandSuggestions::scene, CommandSuggestions::sceneElement, "scene_name", "to_remove")));
 		commandBuilder.then(Commands.literal("modify").
-			then(Commands.argument("scene_name", StringArgumentType.string()).suggests(CommandSuggestions::scene).
+			then(CommandUtils.withModifiers(buildContext, Commands.argument("scene_name", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::scene)), CommandUtils.command(ScenesCommand::modify), true).
 			then(CommandUtils.withModifiers(buildContext, Commands.argument("to_modify", StringArgumentType.string()).
-				suggests(CommandSuggestions::sceneElement), CommandUtils.command(ScenesCommand::modify), true))));
-		commandBuilder.then(Commands.literal("info").then(CommandUtils.withStringArgument(SceneFiles::info, "scene_name").suggests(CommandSuggestions::scene)).
+				suggests(CommandSuggestions.of(CommandSuggestions::sceneElement)), CommandUtils.command(ScenesCommand::modify), true))));
+		commandBuilder.then(Commands.literal("info").then(CommandUtils.withStringArgument(SceneFiles::info, "scene_name").suggests(CommandSuggestions.of(CommandSuggestions::scene))).
 			then(CommandUtils.withTwoInputArguments(SceneFiles::elementInfo, CommandSuggestions::scene, CommandSuggestions::sceneElement, "scene_name", "element_pos")));
 		commandBuilder.then(Commands.literal("list").executes(CommandUtils.command(ScenesCommand::list)).
 			then(CommandUtils.withInputArgument(SceneFiles::listElements, CommandSuggestions::scene, "scene_name")));
@@ -175,8 +180,14 @@ public class ScenesCommand
 		try
 		{
 			String name = info.getString("scene_name");
-			Pair<Integer, String> posPair = CommandUtils.splitPosStr(info.getString("to_modify"));
-			return SceneFiles.modify(info, name, posPair.getFirst(), posPair.getSecond());
+			String toModify = info.getNullableString("to_modify");
+
+			if (toModify == null) {
+				return SceneFiles.modifyAll(info, name);
+			} else {
+				Pair<Integer, String> posPair = CommandUtils.splitPosStr(toModify);
+				return SceneFiles.modify(info, name, posPair.getFirst(), posPair.getSecond());
+			}
 		}
 		catch (IllegalArgumentException e)
 		{
@@ -187,22 +198,9 @@ public class ScenesCommand
 
 	public static boolean list(CommandOutput out)
 	{
-		StringBuilder scenesListStr = new StringBuilder();
-		List<String> scenesList = SceneFiles.list();
-
-		if (scenesList == null)
-		{
-			scenesListStr.append(" ").append(Utils.stringFromComponent("list.error"));
-		}
-		else if (!scenesList.isEmpty())
-		{
-			scenesList.forEach((name) -> scenesListStr.append(" ").append(name));
-		}
-		else
-		{
-			scenesListStr.append(" ").append(Utils.stringFromComponent("list.empty"));
-		}
-
-		return out.sendSuccess("scenes.list", new String(scenesListStr));
+		List<String> names = SceneFiles.list();
+		if (names == null) { return out.sendSuccess("scenes.list", " " + Utils.stringFromComponent("list.error")); }
+		if (names.isEmpty()) { return out.sendSuccess("scenes.list", " " + Utils.stringFromComponent("list.empty")); }
+		return out.sendSuccess("scenes.list", ChatButtons.playableList(names));
 	}
 }

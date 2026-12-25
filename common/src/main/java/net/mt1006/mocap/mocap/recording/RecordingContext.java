@@ -1,53 +1,60 @@
 package net.mt1006.mocap.mocap.recording;
 
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.mt1006.mocap.api.v1.controller.config.*;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import net.mt1006.mocap.api.v1.controller.config.MocapOnChangeDimension;
-import net.mt1006.mocap.api.v1.controller.config.MocapOnDeath;
-import net.mt1006.mocap.api.v1.controller.config.MocapRecordingConfig;
-import net.mt1006.mocap.api.v1.extension.MocapActiveRecordingActions;
+import net.mt1006.mocap.api.v1.controller.playable.MocapActiveRecording;
+import net.mt1006.mocap.api.v1.events.MocapEvents;
+import net.mt1006.mocap.api.v1.extension.MocapRecordingContext;
 import net.mt1006.mocap.api.v1.extension.actions.MocapAction;
 import net.mt1006.mocap.api.v1.extension.actions.MocapBlockAction;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
 import net.mt1006.mocap.mocap.actions.*;
 import net.mt1006.mocap.mocap.files.RecordingData;
 import net.mt1006.mocap.mocap.files.RecordingFiles;
-import net.mt1006.mocap.mocap.playing.modifiers.EntityFilter;
+import net.mt1006.mocap.mocap.playing.playable.ActiveRecording;
+import net.mt1006.mocap.mocap.settings.Settings;
 import net.mt1006.mocap.utils.Utils;
+import net.mt1006.mocap.voice.VoiceRecorder;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.util.Collection;
+import java.util.Locale;
 
-public class RecordingContext implements MocapActiveRecordingActions
+public class RecordingContext implements MocapRecordingContext
 {
 	public final RecordingId id;
 	public ServerPlayer recordedPlayer;
 	public final RecordingSource source;
 	public final MocapRecordingConfig config;
 	public final RecordingData data = RecordingData.forWriting();
-	public State state = State.WAITING_FOR_ACTION;
+	private State state = State.WAITING_FOR_ACTION;
 	private @Nullable RecordedEntityState entityState = null;
 	private final PositionTracker positionTracker;
 	private final EntityTracker entityTracker = new EntityTracker(this);
-	public final EntityFilter entityFilter;
 	public final @Nullable String instantSave;
 	private int tick = 0, diedOnTick = 0;
 	private boolean died = false;
 	private ResourceKey<Level> lastDimension;
 	public boolean requiresSafeDiscard = false;
+	private final int maxDurationTicks;
+	private final VoiceRecorder voiceRecorder;
 
 	public RecordingContext(RecordingId id, ServerPlayer recordedPlayer, RecordingSource source,
-							MocapRecordingConfig config, @Nullable String instantSave)
+							MocapRecordingConfig config, @Nullable String instantSave, int maxDurationTicks)
 	{
 		this.id = id;
+		this.maxDurationTicks = maxDurationTicks;
 		this.recordedPlayer = recordedPlayer;
+		this.voiceRecorder = new VoiceRecorder(recordedPlayer.getUUID());
 		this.source = source;
 		this.config = config;
 		this.positionTracker = new PositionTracker(recordedPlayer, false, recordedPlayer.position());
-		this.entityFilter = EntityFilter.FOR_RECORDING;
 		this.instantSave = instantSave;
 		this.lastDimension = recordedPlayer.level().dimension();
 
@@ -60,18 +67,21 @@ public class RecordingContext implements MocapActiveRecordingActions
 	public void start(boolean sendMessage)
 	{
 		entityState = null;
-		state = State.RECORDING;
+		setState(State.RECORDING);
+
+		MocapEvents.RECORDING_START_NOW.invoker.onRecordingStartNow(ActiveRecording.get(this));
 		if (sendMessage) { Utils.sendMessage(source.player, "recording.start.recording_started"); }
 	}
 
 	public void stop(CommandOutput out)
 	{
-		state = switch (state)
+		State newState = switch (state)
 		{
 			case WAITING_FOR_ACTION -> State.CANCELED;
 			case RECORDING, WAITING_FOR_DECISION -> State.WAITING_FOR_DECISION;
 			default -> State.UNDEFINED;
 		};
+		setState(newState);
 
 		if (state == State.WAITING_FOR_DECISION && instantSave != null)
 		{
@@ -83,12 +93,13 @@ public class RecordingContext implements MocapActiveRecordingActions
 
 	public void discard()
 	{
-		state = switch (state)
+		State newState = switch (state)
 		{
 			case WAITING_FOR_ACTION -> State.CANCELED;
 			case WAITING_FOR_DECISION -> State.DISCARDED;
 			default -> State.UNDEFINED;
 		};
+		setState(newState);
 
 		if (state.removed) { RecordingManager.removeContext(this); }
 	}
@@ -98,11 +109,11 @@ public class RecordingContext implements MocapActiveRecordingActions
 		if (state == State.WAITING_FOR_DECISION)
 		{
 			if (!RecordingFiles.save(CommandOutput.LOGS, recordingFile, name, data)) { return; }
-			state = State.SAVED;
+			setState(State.SAVED);
 		}
 		else
 		{
-			state = State.UNDEFINED;
+			setState(State.UNDEFINED);
 		}
 
 		if (state.removed) { RecordingManager.removeContext(this); }
@@ -128,6 +139,28 @@ public class RecordingContext implements MocapActiveRecordingActions
 	private void onTickRecording()
 	{
 		tick++;
+		if (Settings.SHOW_TIMER.val && source.player != null) { source.player.sendSystemMessage(getTimerComponent(), true); }
+		if (maxDurationTicks > 0 && tick >= maxDurationTicks) {
+			selfStop(false);
+			return;
+		}
+
+		if (recordedPlayer.isRemoved())
+		{
+			boolean isFakePlayer = recordedPlayer instanceof net.mt1006.mocap.utils.FakePlayer;
+			boolean isInPlayerList = recordedPlayer.level().getServer().getPlayerList().getPlayer(recordedPlayer.getUUID()) != null;
+
+			// If it's a real player and their UUID is still in the PlayerList, they just died (on death screen) or changed dimension.
+			// Only trigger the disconnect/leave sequence if it's a FakePlayer ending, or a real player actually logging off.
+			if (isFakePlayer || !isInPlayerList)
+			{
+				addMessage(Component.translatable("multiplayer.player.left", recordedPlayer.getDisplayName()).withStyle(ChatFormatting.YELLOW));
+				addAction(Leave.INSTANCE);
+				selfStop(false);
+				return;
+			}
+		}
+
 		if (died)
 		{
 			int tickDiff = tick - diedOnTick;
@@ -157,23 +190,22 @@ public class RecordingContext implements MocapActiveRecordingActions
 
 		if (recordedPlayer.isDeadOrDying())
 		{
-			addAction(Die.INSTANCE);
-			died = true;
-			diedOnTick = tick;
-
-			if (config.getOnDeath() != MocapOnDeath.END_RECORDING) { RecordingManager.waitingForRespawn.put(recordedPlayer, this); }
+			if (!died) {
+				recordDeath(recordedPlayer.getCombatTracker().getDeathMessage());
+			}
 		}
 		else if (recordedPlayer.level().dimension() != lastDimension)
 		{
 			onDimensionChange();
 			lastDimension = recordedPlayer.level().dimension();
 		}
-		else if (recordedPlayer.isRemoved())
-		{
-			selfStop(false);
-		}
 
 		addTickAction();
+	}
+
+	private Component getTimerComponent()
+	{
+		return Component.literal(String.format(Locale.ROOT, "● %d:%05.2f (%d)", tick / 1200, (tick % 1200) / 20.0, tick)).withStyle(ChatFormatting.RED);
 	}
 
 	private void onDimensionChange()
@@ -203,24 +235,30 @@ public class RecordingContext implements MocapActiveRecordingActions
 		died = false;
 		recordedPlayer = newPlayer;
 		positionTracker.setEntity(newPlayer);
+		voiceRecorder.clear();
 		addAction(Respawn.INSTANCE);
 	}
 
 	private void selfStop(boolean requiresSafeDiscard)
 	{
 		this.requiresSafeDiscard = requiresSafeDiscard;
-		this.state = State.WAITING_FOR_DECISION;
+		setState(State.WAITING_FOR_DECISION);
 
 		RecordingManager.sendStopMessage((msg) -> Utils.sendMessage(source.player, msg), this, source.player);
 	}
 
 	public void splitRecording(ServerPlayer newPlayer)
 	{
-		state = State.WAITING_FOR_DECISION;
+		setState(State.WAITING_FOR_DECISION);
 		Utils.sendMessage(source.player, "recording.stop.split");
 
-		boolean success = (RecordingManager.start(newPlayer, source, config, null, true, false) != null);
+		boolean success = (RecordingManager.start(newPlayer, source, config, null, true, false, maxDurationTicks) != null);
 		if (!success) { Utils.sendMessage(source.player, "recording.stop.split.error"); }
+	}
+
+	@Override public MocapActiveRecording asActiveRecording()
+	{
+		return ActiveRecording.get(this);
 	}
 
 	@Override public void addAction(MocapAction action)
@@ -245,8 +283,48 @@ public class RecordingContext implements MocapActiveRecordingActions
 		return entityTracker.getAll();
 	}
 
+	@Override public @Nullable EntityTracker.TrackedEntity getTrackedEntity(Entity entity)
+	{
+		return entityTracker.get(entity);
+	}
+
+	@Override public State getState()
+	{
+		return state;
+	}
+
+	@Override public int getTick()
+	{
+		return tick;
+	}
+
+	@Override public RecordingData getRecordingData()
+	{
+		return data;
+	}
+
+	private void addMessage(@Nullable Component component)
+	{
+		ActorMessage message = ActorMessage.create(component, recordedPlayer.getName().getString());
+		if (message != null) { addAction(message); }
+	}
+
+	public void recordDeath(Component msg)
+	{
+		if (died) return;
+
+		addMessage(msg);
+		addAction(Die.INSTANCE);
+		died = true;
+		diedOnTick = tick;
+
+		if (config.getOnDeath() != MocapOnDeath.END_RECORDING) { RecordingManager.waitingForRespawn.put(recordedPlayer, this); }
+	}
+
 	public void addTickAction()
 	{
+		voiceRecorder.collect((frame) -> addAction(new Voice(frame)));
+
 		int lastElementPos = data.actions.size() - 1;
 		if (lastElementPos < 0)
 		{
@@ -270,36 +348,11 @@ public class RecordingContext implements MocapActiveRecordingActions
 		}
 	}
 
-	public @Nullable EntityTracker.TrackedEntity getTrackedEntity(Entity entity)
+	private void setState(State state)
 	{
-		return entityTracker.get(entity);
-	}
-
-	public int getTick()
-	{
-		return tick;
-	}
-
-	public boolean isRemoved()
-	{
-		return state.removed;
-	}
-
-	public enum State
-	{
-		WAITING_FOR_ACTION(false),
-		RECORDING(false),
-		WAITING_FOR_DECISION(false),
-		CANCELED(true),
-		DISCARDED(true),
-		SAVED(true),
-		UNDEFINED(true);
-
-		public final boolean removed;
-
-		State(boolean removed)
-		{
-			this.removed = removed;
-		}
+		State prevState = this.state;
+		this.state = state;
+		voiceRecorder.setActive(state == State.RECORDING && config.getRecordVoice());
+		MocapEvents.RECORDING_CHANGE_STATE.invoker.onRecordingChangeState(ActiveRecording.get(this), prevState);
 	}
 }
