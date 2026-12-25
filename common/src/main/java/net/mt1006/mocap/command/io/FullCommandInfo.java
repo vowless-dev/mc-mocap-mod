@@ -1,10 +1,10 @@
 package net.mt1006.mocap.command.io;
 
 import net.mt1006.mocap.utils.ImpersonateCompat;
-import net.minecraft.commands.arguments.BooleanArgument;
-import net.minecraft.commands.arguments.DoubleArgument;
-import net.minecraft.commands.arguments.IntegerArgument;
-import net.minecraft.commands.arguments.StringArgument;
+import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.NbtTagArgument;
@@ -133,27 +133,27 @@ public class FullCommandInfo implements CommandInfo
 
 	public int getInteger(String name)
 	{
-		return IntegerArgument.getInteger(ctx, name);
+		return IntegerArgumentType.getInteger(ctx, name);
 	}
 
 	public double getDouble(String name)
 	{
-		return DoubleArgument.getDouble(ctx, name);
+		return DoubleArgumentType.getDouble(ctx, name);
 	}
 
 	public boolean getBool(String name)
 	{
-		return BooleanArgument.getBool(ctx, name);
+		return BoolArgumentType.getBool(ctx, name);
 	}
 
 	public String getString(String name)
 	{
-		return StringArgument.getString(ctx, name);
+		return StringArgumentType.getString(ctx, name);
 	}
 
 	public @Nullable String getNullableString(String name)
 	{
-		try { return StringArgument.getString(ctx, name); }
+		try { return StringArgumentType.getString(ctx, name); }
 		catch (Exception e) { return null; }
 	}
 

@@ -1,10 +1,9 @@
 package net.mt1006.mocap.command;
 
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.server.level.ServerPlayer;
 import net.mt1006.mocap.utils.ImpersonateCompat;
-import net.minecraft.commands.arguments.StringArgument;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
@@ -45,10 +44,9 @@ public class CommandSuggestions
 		CompletableFuture<Suggestions> getSuggestions(CommandContext<?> ctx, SuggestionsBuilder builder);
 	}
 
-	/** Every provider needs to be wrapped with it, as the game rejects plain Brigadier lambdas since 26.4. */
 	public static SuggestionProvider<CommandSourceStack> of(Provider provider)
 	{
-		return SuggestionProviders.serverOnly((server, ctx, builder) -> provider.getSuggestions(ctx, builder));
+		return provider::getSuggestions;
 	}
 
 	private static CompletableFuture<Suggestions> inputSuggestions(SuggestionsBuilder builder, int suggestionFlags)
@@ -125,7 +123,7 @@ public class CommandSuggestions
 
 	public static CompletableFuture<Suggestions> sceneElement(CommandContext<?> ctx, SuggestionsBuilder builder)
 	{
-		String sceneName = StringArgument.getString(ctx, "scene_name");
+		String sceneName = StringArgumentType.getString(ctx, "scene_name");
 		if (sceneName.isEmpty()) { return builder.buildFuture(); }
 		if (sceneName.charAt(0) != '.') { sceneName = "." + sceneName; }
 

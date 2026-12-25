@@ -13,7 +13,6 @@ import com.mojang.authlib.services.ProfileResult;
 import com.mojang.authlib.services.response.MinecraftProfilePropertiesResponse;
 import com.mojang.authlib.services.response.NameAndId;
 import com.mojang.util.UndashedUuid;
-import net.minecraft.SharedConstants;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.Services;
 import net.minecraft.util.StringUtil;
@@ -30,7 +29,7 @@ import java.util.UUID;
 
 public class ProfileUtils
 {
-	private static final MinecraftClient client = MinecraftClient.unauthenticated(Proxy.NO_PROXY, SharedConstants.getCurrentVersion().name());
+	private static final MinecraftClient client = MinecraftClient.unauthenticated(Proxy.NO_PROXY);
 	private static final Cache<String, Profile> cache = new Cache<>("profiles - case sensitive", 4096);
 	private static final Cache<String, Profile> cacheInsensitive = new Cache<>("profiles - case insensitive", 4096);
 

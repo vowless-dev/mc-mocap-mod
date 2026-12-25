@@ -1,6 +1,6 @@
 package net.mt1006.mocap.events;
 
-import net.minecraft.commands.CommandPermissionLevels;
+import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -59,7 +59,7 @@ public class PlayerConnectionEvent
 		//TODO: remove completely?
 		if (MocapMod.EXPERIMENTAL
 				&& MocapMod.SHOW_EXPERIMENTAL_WARNING
-				&& CommandPermissionLevels.LEVEL_GAMEMASTERS.check(player.permissions())
+				&& Commands.LEVEL_GAMEMASTERS.check(player.permissions())
 				&& Settings.EXPERIMENTAL_RELEASE_WARNING.val)
 		{
 			Utils.sendComponent(player, Utils.getTranslatableComponent(player, "warning.experimental")

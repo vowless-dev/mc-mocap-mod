@@ -87,7 +87,7 @@ class SettingsList extends ContainerObjectSelectionList<SettingsList.Row>
 			this.name = name;
 		}
 
-		@Override public void extractContent(GuiGraphicsExtractor graphics, boolean hovered)
+		@Override public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float partialTick)
 		{
 			graphics.centeredText(Minecraft.getInstance().font, name, getContentXMiddle(), getContentYMiddle() - 4, 0xFFFFD75E);
 		}
@@ -119,7 +119,7 @@ class SettingsList extends ContainerObjectSelectionList<SettingsList.Row>
 			}
 		}
 
-		@Override public void extractContent(GuiGraphicsExtractor graphics, boolean hovered)
+		@Override public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float partialTick)
 		{
 			int color = setting.isDefault() ? 0xFFFFFFFF : 0xFF8CE99A;
 			graphics.text(Minecraft.getInstance().font, setting.name(), getContentX() + 2, getContentYMiddle() - 4, color);
@@ -128,14 +128,14 @@ class SettingsList extends ContainerObjectSelectionList<SettingsList.Row>
 			for (AbstractWidget widget : widgets)
 			{
 				widget.setPosition(x, getContentY());
-				widget.extractRenderState(graphics);
+				widget.extractRenderState(graphics, mouseX, mouseY, partialTick);
 				x += widget.getWidth() + 2;
 			}
 
-			if (hovered && graphics.mouseX() < getContentRight() - WIDGET_WIDTH)
+			if (hovered && mouseX < getContentRight() - WIDGET_WIDTH)
 			{
 				graphics.setTooltipForNextFrame(Minecraft.getInstance().font.split(getDescription(setting.name()), 220),
-						graphics.mouseX(), graphics.mouseY());
+						mouseX, mouseY);
 			}
 		}
 	}

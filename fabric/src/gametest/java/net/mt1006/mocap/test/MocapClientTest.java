@@ -5,16 +5,22 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.mt1006.mocap.api.v1.extension.actions.MocapAction;
 import net.mt1006.mocap.api.v1.extension.actions.MocapTickAction;
@@ -56,6 +62,7 @@ public class MocapClientTest implements FabricClientGameTest
 
 			testRecordingAndPlayback();
 			testDoubleBlocks();
+			testPlacingBed();
 			testTrimAndSpeed();
 			testStartAtAndPreview();
 			testKnockbackAndDrops();
@@ -108,6 +115,37 @@ public class MocapClientTest implements FabricClientGameTest
 		check(server((server) -> player(server).level().getBlockState(pos.above()).is(Blocks.OAK_DOOR)), "upper half should be restored");
 		ctx.waitTicks(40);
 		check(server((server) -> player(server).level().getBlockState(pos.above()).isAir()), "door should be broken again");
+	}
+
+	private void testPlacingBed()
+	{
+		Item bed = BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace("red_bed"));
+		BlockPos pos = server((server) -> player(server).blockPosition().offset(-3, 0, 0));
+		command("mocap recording start");
+		ctx.waitTicks(5);
+		run((server) ->
+		{
+			ItemStack itemStack = new ItemStack(bed);
+			player(server).setItemInHand(InteractionHand.MAIN_HAND, itemStack);
+			player(server).gameMode.useItemOn(player(server), player(server).level(), itemStack, InteractionHand.MAIN_HAND,
+					new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos.below(), false));
+			player(server).setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+		});
+		ctx.waitTicks(10);
+		command("mocap recording stop");
+		command("mocap recording save bed");
+		check(countBedBlocks(pos) == 2, "bed should be placed while recording");
+
+		command("mocap playback start bed");
+		check(countBedBlocks(pos) == 0, "bed should disappear on playback start");
+		ctx.waitTicks(30);
+		check(countBedBlocks(pos) == 2, "both halves of the bed should be placed, got " + countBedBlocks(pos));
+	}
+
+	private long countBedBlocks(BlockPos pos)
+	{
+		return server((server) -> BlockPos.betweenClosedStream(pos.offset(-1, 0, -1), pos.offset(1, 0, 1))
+				.filter((p) -> player(server).level().getBlockState(p).getBlock() instanceof BedBlock).count());
 	}
 
 	private void testTrimAndSpeed()

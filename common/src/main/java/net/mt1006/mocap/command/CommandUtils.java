@@ -1,9 +1,9 @@
 package net.mt1006.mocap.command;
 
 import com.mojang.brigadier.Command;
-import net.minecraft.commands.arguments.BooleanArgument;
-import net.minecraft.commands.arguments.DoubleArgument;
-import net.minecraft.commands.arguments.StringArgument;
+import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -31,7 +31,7 @@ public class CommandUtils
 
 	public static ArgumentBuilder<CommandSourceStack, ?> playerNameArgument(Command<CommandSourceStack> command)
 	{
-		return Commands.argument("player_name", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::onlinePlayers)).executes(command);
+		return Commands.argument("player_name", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::onlinePlayers)).executes(command);
 	}
 
 	public static ArgumentBuilder<CommandSourceStack, ?> playerArguments(CommandBuildContext buildContext, Command<CommandSourceStack> command)
@@ -44,10 +44,10 @@ public class CommandUtils
 	{
 		String prefix = simpleModifiersMode ? "skin_" : "";
 
-		builder.then(Commands.literal(prefix + "from_player").then(Commands.argument("skin_player_name", StringArgument.greedyString()).suggests(CommandSuggestions.of(CommandSuggestions::onlinePlayers)).executes(command)));
+		builder.then(Commands.literal(prefix + "from_player").then(Commands.argument("skin_player_name", StringArgumentType.greedyString()).suggests(CommandSuggestions.of(CommandSuggestions::onlinePlayers)).executes(command)));
 		builder.then(Commands.literal(prefix + "from_file").
-			then(Commands.argument("skin_filename", StringArgument.greedyString()).suggests(CommandSuggestions.of(CommandSuggestions::skinFile)).executes(command)));
-		builder.then(Commands.literal(prefix + "from_mineskin").then(Commands.argument("mineskin_url", StringArgument.greedyString()).executes(command)));
+			then(Commands.argument("skin_filename", StringArgumentType.greedyString()).suggests(CommandSuggestions.of(CommandSuggestions::skinFile)).executes(command)));
+		builder.then(Commands.literal(prefix + "from_mineskin").then(Commands.argument("mineskin_url", StringArgumentType.greedyString()).executes(command)));
 
 		if (!simpleModifiersMode)
 		{
@@ -56,7 +56,7 @@ public class CommandUtils
 		else
 		{
 			builder.then(Commands.literal("player_as_entity").
-				then(Commands.argument("entity", ResourceArgument.resource(Registries.ENTITY_TYPE)).executes(command).
+				then(Commands.argument("entity", ResourceArgument.resource(buildContext, Registries.ENTITY_TYPE)).executes(command).
 				then(Commands.argument("nbt", NbtTagArgument.nbtTag()).executes(command))));
 		}
 		return builder;
@@ -67,18 +67,18 @@ public class CommandUtils
 																	   Command<CommandSourceStack> command, boolean isScene)
 	{
 		builder.then(Commands.literal("time").
-			then(Commands.literal("start_delay").then(Commands.argument("seconds", DoubleArgument.doubleArg(0.0)).executes(command))).
-			then(Commands.literal("wait_on_start").then(Commands.argument("seconds", DoubleArgument.doubleArg(0.0)).executes(command))).
-			then(Commands.literal("wait_on_end").then(Commands.argument("seconds", DoubleArgument.doubleArg(0.0)).executes(command))).
+			then(Commands.literal("start_delay").then(Commands.argument("seconds", DoubleArgumentType.doubleArg(0.0)).executes(command))).
+			then(Commands.literal("wait_on_start").then(Commands.argument("seconds", DoubleArgumentType.doubleArg(0.0)).executes(command))).
+			then(Commands.literal("wait_on_end").then(Commands.argument("seconds", DoubleArgumentType.doubleArg(0.0)).executes(command))).
 			then(Commands.literal("wait_for_parent_end").
-				then(Commands.argument("wait_for_parent_end", BooleanArgument.bool()).executes(command))).
+				then(Commands.argument("wait_for_parent_end", BoolArgumentType.bool()).executes(command))).
 			then(Commands.literal("loop").
-				then(Commands.argument("loop", BooleanArgument.bool()).executes(command))).
+				then(Commands.argument("loop", BoolArgumentType.bool()).executes(command))).
 			then(Commands.literal("speed").
-				then(Commands.argument("speed", DoubleArgument.doubleArg(0.01, 20.0)).executes(command))));
+				then(Commands.argument("speed", DoubleArgumentType.doubleArg(0.01, 20.0)).executes(command))));
 		builder.then(Commands.literal("transformations").
 			then(Commands.literal("rotation").
-				then(Commands.argument("deg", DoubleArgument.doubleArg()).executes(command))).
+				then(Commands.argument("deg", DoubleArgumentType.doubleArg()).executes(command))).
 			then(Commands.literal("mirror").
 				then(Commands.literal("none").executes(command)).
 				then(Commands.literal("x").executes(command)).
@@ -86,16 +86,16 @@ public class CommandUtils
 				then(Commands.literal("xz").executes(command))).
 			then(Commands.literal("scale").
 				then(Commands.literal("of_player").
-					then(Commands.argument("scale", DoubleArgument.doubleArg(0.0)).executes(command))).
+					then(Commands.argument("scale", DoubleArgumentType.doubleArg(0.0)).executes(command))).
 				then(Commands.literal("of_scene").
-					then(Commands.argument("scale", DoubleArgument.doubleArg(0.0)).executes(command)))).
+					then(Commands.argument("scale", DoubleArgumentType.doubleArg(0.0)).executes(command)))).
 			then(Commands.literal("offset").
-				then(Commands.argument("offset_x", DoubleArgument.doubleArg()).
-				then(Commands.argument("offset_y", DoubleArgument.doubleArg()).
-				then(Commands.argument("offset_z", DoubleArgument.doubleArg()).executes(command))))).
+				then(Commands.argument("offset_x", DoubleArgumentType.doubleArg()).
+				then(Commands.argument("offset_y", DoubleArgumentType.doubleArg()).
+				then(Commands.argument("offset_z", DoubleArgumentType.doubleArg()).executes(command))))).
 			then(Commands.literal("config").
 				then(Commands.literal("round_block_pos").
-					then(Commands.argument("round", BooleanArgument.bool()).executes(command))).
+					then(Commands.argument("round", BoolArgumentType.bool()).executes(command))).
 				then(Commands.literal("recording_center").
 					then(Commands.literal("auto").executes(command)).
 					then(Commands.literal("block_center").executes(command)).
@@ -105,12 +105,12 @@ public class CommandUtils
 					then(Commands.literal("common_first").executes(command)).
 					then(Commands.literal("common_last").executes(command)).
 					then(Commands.literal("common_specific").
-						then(Commands.argument("specific_scene_element", StringArgument.string()).executes(command))). //TODO: add suggestions
+						then(Commands.argument("specific_scene_element", StringArgumentType.string()).executes(command))). //TODO: add suggestions
 					then(Commands.literal("individual").executes(command))).
 				then(Commands.literal("center_offset").
-					then(Commands.argument("offset_x", DoubleArgument.doubleArg()).
-					then(Commands.argument("offset_y", DoubleArgument.doubleArg()).
-					then(Commands.argument("offset_z", DoubleArgument.doubleArg()).executes(command)))))));
+					then(Commands.argument("offset_x", DoubleArgumentType.doubleArg()).
+					then(Commands.argument("offset_y", DoubleArgumentType.doubleArg()).
+					then(Commands.argument("offset_z", DoubleArgumentType.doubleArg()).executes(command)))))));
 		builder.then(Commands.literal("player_name").
 			then(Commands.literal("inherited").executes(command)).
 			then(Commands.literal("blank").executes(command)).
@@ -119,20 +119,20 @@ public class CommandUtils
 		builder.then(Commands.literal("player_as_entity").
 			then(Commands.literal("disabled").executes(command)).
 			then(Commands.literal("enabled").
-				then(Commands.argument("entity", ResourceArgument.resource(Registries.ENTITY_TYPE)).executes(command).
+				then(Commands.argument("entity", ResourceArgument.resource(buildContext, Registries.ENTITY_TYPE)).executes(command).
 				then(Commands.argument("nbt", NbtTagArgument.nbtTag()).executes(command)))));
 		builder.then(Commands.literal("entity_filter").
 			then(Commands.literal("disabled").executes(command)).
 			then(Commands.literal("enabled").
-				then(Commands.argument("entity_filter", StringArgument.greedyString()).
+				then(Commands.argument("entity_filter", StringArgumentType.greedyString()).
 					suggests(CommandSuggestions.of(CommandSuggestions::entityFilter)).executes(command))));
 		builder.then(Commands.literal("hide_nametag").
-			then(Commands.argument("hide_nametag", BooleanArgument.bool()).executes(command)));
+			then(Commands.argument("hide_nametag", BoolArgumentType.bool()).executes(command)));
 
 		if (isScene)
 		{
 			builder.then(Commands.literal("subscene_name").
-				then(Commands.argument("new_name", StringArgument.string()).
+				then(Commands.argument("new_name", StringArgumentType.string()).
 					suggests(CommandSuggestions.of(CommandSuggestions::playable)).executes(command)));
 		}
 		return builder;
@@ -145,7 +145,7 @@ public class CommandUtils
 
 	public static RequiredArgumentBuilder<CommandSourceStack, String> withStringArgument(BiFunction<FullCommandInfo, String, Boolean> function, String arg)
 	{
-		return Commands.argument(arg, StringArgument.string()).executes((ctx) -> stringCommand(function, ctx, arg, false));
+		return Commands.argument(arg, StringArgumentType.string()).executes((ctx) -> stringCommand(function, ctx, arg, false));
 	}
 
 	public static RequiredArgumentBuilder<CommandSourceStack, String> withInputArgument(BiFunction<FullCommandInfo, String, Boolean> function, CommandSuggestions.Provider suggestions, String arg)
@@ -156,9 +156,9 @@ public class CommandUtils
 	public static RequiredArgumentBuilder<CommandSourceStack, String> withInputAndStringArgument(TriFunction<FullCommandInfo, String, String, Boolean> function,
 																								 CommandSuggestions.Provider suggestions, String arg1, String arg2)
 	{
-		return Commands.argument(arg1, StringArgument.string())
+		return Commands.argument(arg1, StringArgumentType.string())
 				.suggests(CommandSuggestions.of(suggestions))
-				.then(Commands.argument(arg2, StringArgument.string())
+				.then(Commands.argument(arg2, StringArgumentType.string())
 				.executes((ctx) -> twoStringCommand(function, ctx, arg1, arg2)));
 	}
 
@@ -167,9 +167,9 @@ public class CommandUtils
 																							CommandSuggestions.Provider suggestions2,
 																							String arg1, String arg2)
 	{
-		return Commands.argument(arg1, StringArgument.string())
+		return Commands.argument(arg1, StringArgumentType.string())
 				.suggests(CommandSuggestions.of(suggestions1))
-				.then(Commands.argument(arg2, StringArgument.string())
+				.then(Commands.argument(arg2, StringArgumentType.string())
 				.suggests(CommandSuggestions.of(suggestions2))
 				.executes((ctx) -> twoStringCommand(function, ctx, arg1, arg2)));
 	}

@@ -1,7 +1,7 @@
 package net.mt1006.mocap.command.commands;
 
 import com.mojang.brigadier.Command;
-import net.minecraft.commands.arguments.StringArgument;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -36,20 +36,20 @@ public class RecordingCommand
 
 		commandBuilder.then(Commands.literal("start").executes(COMMAND_START).
 				then(Commands.argument("player", EntityArgument.players()).suggests(CommandSuggestions.of(CommandSuggestions::onlinePlayers)).executes(COMMAND_START).
-						then(Commands.argument("duration", StringArgument.string()).executes(COMMAND_START).
-								then(Commands.argument("instant_save", StringArgument.string()).executes(COMMAND_START)))));
+						then(Commands.argument("duration", StringArgumentType.string()).executes(COMMAND_START).
+								then(Commands.argument("instant_save", StringArgumentType.string()).executes(COMMAND_START)))));
 		commandBuilder.then(Commands.literal("start_with").
-				then(Commands.argument("playable", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::playable)).
+				then(Commands.argument("playable", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::playable)).
 						executes(CommandUtils.command(RecordingCommand::startWith))));
 		commandBuilder.then(Commands.literal("toggle").executes(CommandUtils.command(RecordingManager::toggle)));
 		commandBuilder.then(Commands.literal("stop").executes(CommandUtils.command(RecordingCommand::stop)).
-				then(Commands.argument("id", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::currentlyRecorded)).executes(CommandUtils.command(RecordingCommand::stop))));
+				then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::currentlyRecorded)).executes(CommandUtils.command(RecordingCommand::stop))));
 		commandBuilder.then(Commands.literal("discard").executes(CommandUtils.command(RecordingCommand::discard)).
-				then(Commands.argument("id", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::currentlyRecorded)).executes(CommandUtils.command(RecordingCommand::discard))));
+				then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::currentlyRecorded)).executes(CommandUtils.command(RecordingCommand::discard))));
 		commandBuilder.then(Commands.literal("save").then(CommandUtils.withStringArgument(RecordingCommand::saveAuto, "name").
-				then(Commands.argument("id", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::currentlyRecorded)).executes(CommandUtils.command(RecordingCommand::saveSpecific)))));
+				then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::currentlyRecorded)).executes(CommandUtils.command(RecordingCommand::saveSpecific)))));
 		commandBuilder.then(Commands.literal("list").executes(CommandUtils.command(RecordingCommand::list)).
-				then(Commands.argument("id", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::currentlyRecorded)).executes(CommandUtils.command(RecordingCommand::list))));
+				then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::currentlyRecorded)).executes(CommandUtils.command(RecordingCommand::list))));
 
 		return commandBuilder;
 	}

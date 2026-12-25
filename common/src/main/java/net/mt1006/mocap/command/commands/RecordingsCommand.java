@@ -6,7 +6,7 @@ import com.mojang.authlib.properties.Property;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.StringArgument;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.mt1006.mocap.api.v1.controller.config.MocapPlayerNameHandling;
@@ -43,10 +43,10 @@ public class RecordingsCommand
 		commandBuilder.then(Commands.literal("disguise").then(CommandUtils.withInputAndStringArgument(RecordingsCommand::disguise, CommandSuggestions::recording, "name", "new_name")));
 
 		commandBuilder.then(Commands.literal("trim").
-				then(Commands.argument("name", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::recording)).
-				then(Commands.argument("new_name", StringArgument.string()).
-				then(Commands.argument("start", StringArgument.word()).executes(CommandUtils.command(RecordingsCommand::trim)).
-				then(Commands.argument("end", StringArgument.word()).executes(CommandUtils.command(RecordingsCommand::trim)))))));
+				then(Commands.argument("name", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::recording)).
+				then(Commands.argument("new_name", StringArgumentType.string()).
+				then(Commands.argument("start", StringArgumentType.word()).executes(CommandUtils.command(RecordingsCommand::trim)).
+				then(Commands.argument("end", StringArgumentType.word()).executes(CommandUtils.command(RecordingsCommand::trim)))))));
 
 		return commandBuilder;
 	}

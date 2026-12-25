@@ -1,6 +1,6 @@
 package net.mt1006.mocap.command.commands;
 
-import net.minecraft.commands.arguments.StringArgument;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.commands.CommandBuildContext;
@@ -47,68 +47,68 @@ public class PlaybackCommand
 		LiteralArgumentBuilder<CommandSourceStack> commandBuilder = Commands.literal("playback");
 
 		commandBuilder.then(Commands.literal("start").
-			then(Commands.argument("name", StringArgument.string()).
+			then(Commands.argument("name", StringArgumentType.string()).
 				suggests(CommandSuggestions.of(CommandSuggestions::playable)).executes(CommandUtils.command(PlaybackCommand::start)).
-			then(Commands.argument("start_tick", net.minecraft.commands.arguments.IntegerArgument.integer()).
+			then(Commands.argument("start_tick", com.mojang.brigadier.arguments.IntegerArgumentType.integer()).
 				executes(CommandUtils.command(PlaybackCommand::start))).
 			then(CommandUtils.playerArguments(buildContext, CommandUtils.command(PlaybackCommand::start)))));
 		commandBuilder.then(Commands.literal("start_at").
-			then(Commands.argument("name", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::playable)).
+			then(Commands.argument("name", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::playable)).
 			then(Commands.argument("pos", Vec3Argument.vec3(false)).executes(CommandUtils.command(PlaybackCommand::startAt)))));
 		commandBuilder.then(Commands.literal("preview").
-			then(Commands.argument("name", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::playable)).
+			then(Commands.argument("name", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::playable)).
 				executes(CommandUtils.command(PlaybackCommand::preview))));
 		commandBuilder.then(Commands.literal("pov").
 			then(Commands.literal("start").
-				then(Commands.argument("id", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::playbackId)).
+				then(Commands.argument("id", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::playbackId)).
 					executes(CommandUtils.command(PlaybackCommand::startPov)).
-				then(Commands.argument("actor", net.minecraft.commands.arguments.IntegerArgument.integer(1)).
+				then(Commands.argument("actor", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1)).
 					executes(CommandUtils.command(PlaybackCommand::startPov))))).
 			then(Commands.literal("stop").executes(CommandUtils.command(PovManager::stop))));
 		commandBuilder.then(Commands.literal("pause").
-			then(Commands.argument("id", StringArgument.string()).
+			then(Commands.argument("id", StringArgumentType.string()).
 				suggests(CommandSuggestions.of(CommandSuggestions::playbackId)).executes(CommandUtils.command(PlaybackCommand::pause))));
 		commandBuilder.then(Commands.literal("stop").
-			then(Commands.argument("id", StringArgument.string()).
+			then(Commands.argument("id", StringArgumentType.string()).
 				suggests(CommandSuggestions.of(CommandSuggestions::playbackId)).executes(CommandUtils.command(PlaybackCommand::stop))));
 		commandBuilder.then(Commands.literal("stop_all").executes(CommandUtils.command((info) -> PlaybackCommand.stopAll(info, false))).
 			then(Commands.literal("including_others").executes(CommandUtils.command((info) -> PlaybackCommand.stopAll(info, true)))).
 			then(Commands.literal("excluding_others").executes(CommandUtils.command((info) -> PlaybackCommand.stopAll(info, false)))));
 		commandBuilder.then(Commands.literal("loop").
-			then(Commands.argument("name", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::playable)).
-				then(Commands.argument("loops", net.minecraft.commands.arguments.IntegerArgument.integer(1)).
-					then(Commands.argument("interval", StringArgument.string()).
+			then(Commands.argument("name", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::playable)).
+				then(Commands.argument("loops", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1)).
+					then(Commands.argument("interval", StringArgumentType.string()).
 						executes(CommandUtils.command(PlaybackCommand::loop)).
-						then(Commands.argument("randomize_skin", net.minecraft.commands.arguments.BooleanArgument.bool()).
+						then(Commands.argument("randomize_skin", com.mojang.brigadier.arguments.BoolArgumentType.bool()).
 							executes(CommandUtils.command(PlaybackCommand::loop)).
-							then(Commands.argument("randomize_area_radius", net.minecraft.commands.arguments.IntegerArgument.integer(0)).
+							then(Commands.argument("randomize_area_radius", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0)).
 								executes(CommandUtils.command(PlaybackCommand::loop)).
-																then(Commands.argument("strict_y", net.minecraft.commands.arguments.BooleanArgument.bool()).
+																then(Commands.argument("strict_y", com.mojang.brigadier.arguments.BoolArgumentType.bool()).
 									executes(CommandUtils.command(PlaybackCommand::loop)).
-									then(Commands.argument("randomize_kills", net.minecraft.commands.arguments.BooleanArgument.bool()).
+									then(Commands.argument("randomize_kills", com.mojang.brigadier.arguments.BoolArgumentType.bool()).
 										executes(CommandUtils.command(PlaybackCommand::loop)).
-										then(Commands.argument("start_delay", net.minecraft.commands.arguments.IntegerArgument.integer()).
+										then(Commands.argument("start_delay", com.mojang.brigadier.arguments.IntegerArgumentType.integer()).
 												executes(CommandUtils.command(PlaybackCommand::loop)).
 											// each loop copy i is moved i x (offset_x, offset_y, offset_z); jitter = random x/z shift per mocap, up to that many blocks
-											then(Commands.argument("offset_x", net.minecraft.commands.arguments.DoubleArgument.doubleArg()).
-												then(Commands.argument("offset_y", net.minecraft.commands.arguments.DoubleArgument.doubleArg()).
-													then(Commands.argument("offset_z", net.minecraft.commands.arguments.DoubleArgument.doubleArg()).
+											then(Commands.argument("offset_x", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg()).
+												then(Commands.argument("offset_y", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg()).
+													then(Commands.argument("offset_z", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg()).
 														executes(CommandUtils.command(PlaybackCommand::loop)).
-														then(Commands.argument("jitter", net.minecraft.commands.arguments.DoubleArgument.doubleArg(0.0)).
+														then(Commands.argument("jitter", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0.0)).
 															executes(CommandUtils.command(PlaybackCommand::loop)))))))))))))));
 		commandBuilder.then(Commands.literal("replay").executes(CommandUtils.command(PlaybackCommand::replay))
-			.then(Commands.literal("save").then(Commands.argument("scene_name", StringArgument.string()).executes(CommandUtils.command(PlaybackCommand::replaySave)))));
+			.then(Commands.literal("save").then(Commands.argument("scene_name", StringArgumentType.string()).executes(CommandUtils.command(PlaybackCommand::replaySave)))));
 		commandBuilder.then(Commands.literal("modifiers").
 			then(CommandUtils.withModifiers(buildContext, Commands.literal("set"), CommandUtils.command(PlaybackManager::modifiersSet), false)).
 			then(Commands.literal("list").executes(CommandUtils.command(PlaybackManager::modifiersList))).
 			then(Commands.literal("reset").executes(CommandUtils.command(PlaybackManager::modifiersReset))).
 			then(Commands.literal("add_to").
-				then(Commands.argument("scene_name", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::scene)).
-				then(Commands.argument("to_add", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::playable)).
+				then(Commands.argument("scene_name", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::scene)).
+				then(Commands.argument("to_add", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::playable)).
 					executes(CommandUtils.command(PlaybackCommand::modifiersAddTo))))));
 		commandBuilder.then(Commands.literal("list").executes(CommandUtils.command(PlaybackManager::list)));
 		commandBuilder.then(Commands.literal("re_randomize_scene").
-				then(Commands.argument("scene_name", StringArgument.string()).suggests(CommandSuggestions.of(CommandSuggestions::scene)).
+				then(Commands.argument("scene_name", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::scene)).
 				executes(CommandUtils.command(PlaybackCommand::reRandomizeScene))));
 
 		return commandBuilder;

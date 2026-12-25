@@ -440,9 +440,9 @@ public class MocapScreen extends Screen
 
 	private Button addButton(String key, int x, int y, int width, Runnable action)
 	{
-		Button.Builder<?> builder = Button.builder(Component.translatable("mocap.gui." + key), (b) -> action.run()).bounds(x, y, width, BUTTON_HEIGHT);
+		Button.Builder builder = Button.builder(Component.translatable("mocap.gui." + key), (b) -> action.run()).bounds(x, y, width, BUTTON_HEIGHT);
 		String tooltipKey = "mocap.gui." + key + ".tooltip";
-		if (net.minecraft.locale.Language.getInstance().has(tooltipKey)) { builder.tooltip(Component.translatable(tooltipKey)); }
+		if (net.minecraft.locale.Language.getInstance().has(tooltipKey)) { builder.tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable(tooltipKey))); }
 		return addRenderableWidget(builder.build());
 	}
 
@@ -591,9 +591,9 @@ public class MocapScreen extends Screen
 		updateButtons();
 	}
 
-	@Override public void extractRenderState(GuiGraphicsExtractor graphics)
+	@Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick)
 	{
-		super.extractRenderState(graphics);
+		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 
 		if (!GuiClientData.received || !GuiClientData.allowed)
 		{

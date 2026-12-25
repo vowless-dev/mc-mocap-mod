@@ -1,7 +1,7 @@
 package net.mt1006.mocap.mocap.settings;
 
 import com.mojang.brigadier.arguments.ArgumentType;
-import net.minecraft.commands.arguments.*;
+import com.mojang.brigadier.arguments.*;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
@@ -250,7 +250,7 @@ public class SettingFields
 
 		@Override public ArgumentType<?> getArgumentType()
 		{
-			return BooleanArgument.bool();
+			return BoolArgumentType.bool();
 		}
 	}
 
@@ -273,7 +273,7 @@ public class SettingFields
 
 		@Override public ArgumentType<?> getArgumentType()
 		{
-			return DoubleArgument.doubleArg();
+			return DoubleArgumentType.doubleArg();
 		}
 	}
 
@@ -302,7 +302,7 @@ public class SettingFields
 
 		@Override public ArgumentType<?> getArgumentType()
 		{
-			return StringArgument.greedyString();
+			return StringArgumentType.greedyString();
 		}
 
 		@Override public void printValues(CommandInfo info)
@@ -356,7 +356,7 @@ public class SettingFields
 
 		@Override public ArgumentType<?> getArgumentType()
 		{
-			return StringArgument.word();
+			return StringArgumentType.word();
 		}
 
 		@Override protected String valToString(T val)
@@ -400,7 +400,7 @@ public class SettingFields
 
 		@Override public ArgumentType<?> getArgumentType()
 		{
-			return IntegerArgument.integer();
+			return IntegerArgumentType.integer();
 		}
 	}
 
@@ -423,7 +423,7 @@ public class SettingFields
 
 		@Override public ArgumentType<?> getArgumentType()
 		{
-			return StringArgument.string();
+			return StringArgumentType.string();
 		}
 	}
 
@@ -452,7 +452,7 @@ public class SettingFields
 
 		@Override public ArgumentType<?> getArgumentType()
 		{
-			return StringArgument.greedyString();
+			return StringArgumentType.greedyString();
 		}
 
 		@Override protected String valToString(com.mojang.datafixers.util.Pair<Integer, Integer> val)

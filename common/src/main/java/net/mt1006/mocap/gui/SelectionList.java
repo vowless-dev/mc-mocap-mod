@@ -73,9 +73,9 @@ class SelectionList extends ObjectSelectionList<SelectionList.Row>
 		return getX() + width - 6;
 	}
 
-	@Override public void extractWidgetRenderState(GuiGraphicsExtractor graphics)
+	@Override public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick)
 	{
-		super.extractWidgetRenderState(graphics);
+		super.extractWidgetRenderState(graphics, mouseX, mouseY, partialTick);
 		if (getItemCount() == 0)
 		{
 			graphics.textWithWordWrap(Minecraft.getInstance().font, emptyText, getX() + 8, getY() + 8, width - 16, DETAILS_COLOR);
@@ -96,7 +96,7 @@ class SelectionList extends ObjectSelectionList<SelectionList.Row>
 			return Component.literal(data.name + " " + data.details);
 		}
 
-		@Override public void extractContent(GuiGraphicsExtractor graphics, boolean hovered)
+		@Override public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float partialTick)
 		{
 			Font font = Minecraft.getInstance().font;
 			int detailsWidth = font.width(data.details);
