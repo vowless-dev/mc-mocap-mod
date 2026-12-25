@@ -1,5 +1,6 @@
 package net.mt1006.mocap.mocap.playing.playback;
 
+import net.mt1006.mocap.mocap.playing.HiddenEntities;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
@@ -253,6 +254,7 @@ public class ActionContext implements MocapActionContext
 
 	public void removeAdditionalEntities()
 	{
+		HiddenEntities.showAll(this);
 		entityDataMap.values().forEach((data) -> removeEntity(data.entity, level));
 		entityDataMap.clear();
 	}

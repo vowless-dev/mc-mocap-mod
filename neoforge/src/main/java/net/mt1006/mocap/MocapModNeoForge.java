@@ -3,6 +3,9 @@ package net.mt1006.mocap;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permission;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.PermissionProviderCheck;
+import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.server.permissions.PermissionLevel;
 import net.mt1006.mocap.neoforge.client.MocapClientNeoForge;
 import net.mt1006.mocap.network.MocapPacketC2S;
@@ -55,6 +58,24 @@ public class MocapModNeoForge implements MocapModLoaderInterface
 
 	@Override public Predicate<CommandSourceStack> requirePermission(String permission, PermissionLevel defaultLevel)
 	{
-		return (source) -> source.permissions().hasPermission(new Permission.HasCommandLevel(defaultLevel));
+		return requirePermissionOr(permission, defaultLevel, () -> false);
+	}
+
+	@Override public Predicate<CommandSourceStack> requirePermissionOr(String permission, PermissionLevel defaultLevel, java.util.function.BooleanSupplier allowAnyway)
+	{
+		return new PermissionProviderCheck<>(new LevelCheck(new Permission.HasCommandLevel(defaultLevel), allowAnyway));
+	}
+
+	private record LevelCheck(Permission permission, java.util.function.BooleanSupplier allowAnyway) implements PermissionCheck
+	{
+		@Override public boolean check(PermissionSet permissions)
+		{
+			return allowAnyway.getAsBoolean() || permissions.hasPermission(permission);
+		}
+
+		@Override public com.mojang.serialization.MapCodec<? extends PermissionCheck> codec()
+		{
+			return new PermissionCheck.Require(permission).codec(); // only used to describe commands
+		}
 	}
 }

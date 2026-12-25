@@ -27,7 +27,8 @@ public class MocapScreen extends Screen
 	private static @Nullable String selectedRecording = null, selectedScene = null, selectedElement = null, selectedPlayback = null;
 
 	private final Map<String, String> fieldValues = new HashMap<>();
-	private @Nullable SelectionList mainList = null, elementList = null;
+	private @Nullable SelectionList mainList = null;
+	private @Nullable SceneTimeline elementList = null;
 	private @Nullable SettingsList settingsList = null;
 	private final List<Button> selectionButtons = new ArrayList<>(), elementButtons = new ArrayList<>();
 	private @Nullable Button deleteButton = null;
@@ -285,12 +286,13 @@ public class MocapScreen extends Screen
 			updateLists();
 		}, () -> onSelected(selectedScene, (name) -> command("playback start %s", name)));
 
-		elementList = addList(middle + 2, contentBottom(), "scenes.no_elements", (id) ->
+		elementList = addRenderableWidget(new SceneTimeline(mainList.getX(), middle + 2, mainList.getWidth(), contentBottom() - middle - 2,
+				Component.translatable("mocap.gui.scenes.no_elements"), (id) ->
 		{
 			selectedElement = id;
 			onSelectionChange();
 			loadElementFields();
-		}, () -> {});
+		}, this::moveElement));
 
 		int x = rightColumn(), w = rightWidth(), half = (w - GAP) / 2, x2 = x + half + GAP, y = CONTENT_TOP;
 		addPlayableButtons(x, x2, y, half, () -> selectedScene);
@@ -331,6 +333,13 @@ public class MocapScreen extends Screen
 			}
 		}));
 		loadElementFields();
+	}
+
+	private void moveElement(String id, double start)
+	{
+		String delay = String.format(Locale.ROOT, "%.2f", start);
+		command("%s", "scenes modify " + quote(selectedScene) + " " + quote(id) + " time wait_on_start " + delay);
+		if (fields.containsKey("element.delay")) { fields.get("element.delay").setValue(delay); }
 	}
 
 	private void applyToElement(EditBox playerBox, EditBox delayBox, EditBox speedBox)
@@ -540,7 +549,7 @@ public class MocapScreen extends Screen
 	private void updateButtons()
 	{
 		boolean hasSelection = mainList != null && mainList.getSelected() != null;
-		boolean hasElement = elementList != null && elementList.getSelected() != null;
+		boolean hasElement = elementList != null && elementList.getSelectedId() != null;
 		selectionButtons.forEach((b) -> b.active = hasSelection);
 		elementButtons.forEach((b) -> b.active = hasElement);
 	}
@@ -579,16 +588,17 @@ public class MocapScreen extends Screen
 
 		if (elementList != null)
 		{
-			List<SelectionList.RowData> elementRows = new ArrayList<>();
+			List<SceneTimeline.Element> timeline = new ArrayList<>();
 			List<GuiClientData.SceneElement> elements = getSelectedSceneElements();
 			for (int i = 0; i < elements.size(); i++)
 			{
 				GuiClientData.SceneElement element = elements.get(i);
-				String details = element.player() + (element.delay() != 0.0 ? " +" + element.delay() + "s" : "")
-						+ (element.speed() != 1.0 ? " x" + element.speed() : "");
-				elementRows.add(new SelectionList.RowData(getElementId(i, element), (i + 1) + ". " + element.name(), details.trim()));
+				String details = element.player() + (element.speed() != 1.0 ? " x" + element.speed() : "");
+				double length = GuiClientData.getLength(element.name(), 0);
+				timeline.add(new SceneTimeline.Element(getElementId(i, element), (i + 1) + ". " + element.name(), details.trim(),
+						element.delay(), length >= 0.0 ? length / element.speed() : -1.0));
 			}
-			elementList.setRows(elementRows, selectedElement);
+			elementList.setElements(timeline, selectedElement);
 		}
 		updateButtons();
 	}

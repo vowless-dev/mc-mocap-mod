@@ -11,6 +11,7 @@ neoForge
 	{
 		client { client() }
 		server { server() }
+		gameTestServer { type = "gameTestServer" }
 	}
 
 	mods

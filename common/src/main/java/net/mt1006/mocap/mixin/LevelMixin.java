@@ -3,6 +3,7 @@ package net.mt1006.mocap.mixin;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.mt1006.mocap.mocap.recording.BlockAreaTracker;
 import net.mt1006.mocap.mocap.recording.BlockUseTracker;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -17,6 +18,7 @@ public class LevelMixin
 	@Inject(method = SET_BLOCK, at = @At("HEAD"))
 	private void atSetBlock(BlockPos pos, BlockState state, int flags, int limit, CallbackInfoReturnable<Boolean> cir)
 	{
+		BlockAreaTracker.beforeSetBlock((Level)(Object)this, pos);
 		BlockUseTracker.beforeSetBlock((Level)(Object)this, pos);
 	}
 

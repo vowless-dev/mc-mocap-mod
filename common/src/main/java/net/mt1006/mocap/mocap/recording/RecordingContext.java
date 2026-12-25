@@ -38,10 +38,12 @@ public class RecordingContext implements MocapRecordingContext
 	private final PositionTracker positionTracker;
 	private final EntityTracker entityTracker = new EntityTracker(this);
 	public final BlockDataTracker blockDataTracker = new BlockDataTracker(this);
+	public final BlockAreaTracker blockAreaTracker = new BlockAreaTracker(this);
 	public final @Nullable String instantSave;
 	private int tick = 0, diedOnTick = 0;
 	private boolean died = false;
 	private int lastHandUse = Integer.MIN_VALUE / 2;
+	private int lastEntityUse = Integer.MIN_VALUE / 2;
 	private boolean isMining = false;
 	private ResourceKey<Level> lastDimension;
 	public boolean requiresSafeDiscard = false;
@@ -186,6 +188,7 @@ public class RecordingContext implements MocapRecordingContext
 		newEntityState.saveDifference(data.actions, entityState);
 		markSwing(actionCount);
 		entityState = newEntityState;
+		blockAreaTracker.onTick();
 		blockDataTracker.onTick(recordedPlayer);
 
 		if (recordedPlayer.level().dimension() == lastDimension || config.getOnChangeDimension() == MocapOnChangeDimension.NOTHING)
@@ -235,6 +238,18 @@ public class RecordingContext implements MocapRecordingContext
 		isMining = startedMining;
 	}
 
+	public void onEntityUsed()
+	{
+		lastEntityUse = tick;
+	}
+
+	/** Used or carrying a menu opened by the player, so its data might have been changed. */
+	public boolean isUsingEntity(Entity entity)
+	{
+		boolean isMenuOpen = recordedPlayer.containerMenu != recordedPlayer.inventoryMenu;
+		return (isMenuOpen || tick - lastEntityUse <= 2) && recordedPlayer.distanceToSqr(entity) < 16.0 * 16.0;
+	}
+
 	private void onDimensionChange()
 	{
 		if (config.getOnChangeDimension() != MocapOnChangeDimension.NOTHING)
@@ -262,6 +277,7 @@ public class RecordingContext implements MocapRecordingContext
 		died = false;
 		recordedPlayer = newPlayer;
 		positionTracker.setEntity(newPlayer);
+		positionTracker.onTick(data.actions, null); // moved before respawning, otherwise actor would be seen falling from the sky
 		voiceRecorder.clear();
 		addAction(Respawn.INSTANCE);
 	}

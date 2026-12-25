@@ -26,5 +26,7 @@ public class BuiltInExtension
 		extension.registerAction(5, (reader, data) -> new PickUpItem(reader));
 		extension.registerAction(6, (reader, data) -> SwingWithoutHit.INSTANCE);
 		extension.registerAction(7, (reader, data) -> new BlockData(reader));
+		extension.registerAction(8, (reader, data) -> new EntityData(reader));
+		extension.registerStateAction(9, (reader, data) -> new PlayerScale(reader), PlayerScale::fromEntity);
 	}
 }

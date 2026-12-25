@@ -79,6 +79,12 @@ public class MocapModFabric implements ModInitializer, MocapModLoaderInterface
 		ClientPlayNetworking.send(packet);
 	}
 	
+	@Override public Predicate<CommandSourceStack> requirePermissionOr(String permission, PermissionLevel defaultLevel, java.util.function.BooleanSupplier allowAnyway)
+	{
+		Identifier id = Identifier.fromNamespaceAndPath(MocapMod.MOD_ID, permission);
+		return PermissionPredicates.custom((context) -> allowAnyway.getAsBoolean() || context.checkPermission(id, defaultLevel), true);
+	}
+
 	@Override public Predicate<CommandSourceStack> requirePermission(String permission, PermissionLevel defaultLevel)
 	{
 		return PermissionPredicates.require(Identifier.fromNamespaceAndPath(MocapMod.MOD_ID, permission), defaultLevel);
