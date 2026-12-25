@@ -19,8 +19,7 @@ public class PacketHandler
 	@SubscribeEvent
 	public static void register(RegisterPayloadHandlersEvent event)
 	{
-		//TODO: add .optional()?
-		PayloadRegistrar registrar = event.registrar("1");
+		PayloadRegistrar registrar = event.registrar("1").optional(); // allows joining without this mod
 		registrar.playToServer(MocapPacketC2S.TYPE, MocapPacketC2S.CODEC, PacketHandler::serverReceiver);
 		registrar.playToClient(MocapPacketS2C.TYPE, MocapPacketS2C.CODEC, PacketHandler::clientReceiver);
 	}
@@ -57,7 +56,7 @@ public class PacketHandler
 
 		@Override public void respond(MocapPacketS2C packet)
 		{
-			if (player == null) { return; }
+			if (player == null || !player.connection.hasChannel(MocapPacketS2C.TYPE)) { return; }
 			PacketDistributor.sendToPlayer(player, packet);
 		}
 	}

@@ -24,9 +24,16 @@ public class BlockUseTracker
 	public static void onUseStart(ServerPlayer player, Item usedItem)
 	{
 		if (!RecordingManager.isRecordedPlayer(player)) { return; }
+		RecordingManager.byRecordedPlayer(player).forEach((ctx) -> ctx.onHandUsed(false));
 		user = player;
 		item = usedItem;
 		setBlockDepth = 0;
+	}
+
+	public static void onBlockUse(ServerPlayer player, Level level, BlockPos pos)
+	{
+		if (!RecordingManager.isRecordedPlayer(player)) { return; }
+		RecordingManager.byRecordedPlayer(player).forEach((ctx) -> ctx.blockDataTracker.onUse(level, pos));
 	}
 
 	public static void onUseEnd()
