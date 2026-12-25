@@ -25,6 +25,9 @@ public class Settings
 	static final SettingFields.BooleanField ASSIGN_DIMENSION = RECORDING.add(fields.add("assign_dimension", true));
 	static final SettingFields.EnumField<MocapAssignProfile> ASSIGN_PROFILE = RECORDING.add(fields.add("assign_profile", MocapAssignProfile.NO));
 	static final SettingFields.BooleanField CHAT_RECORDING = RECORDING.add(fields.add("chat_recording", false));
+	public static final SettingFields.BooleanField TRACK_EXPLOSIONS = RECORDING.add(fields.add("track_explosions", true));
+	public static final SettingFields.BooleanField RECORD_VOICE = RECORDING.add(fields.add("record_voice", true));
+	public static final SettingFields.BooleanField SHOW_TIMER = RECORDING.add(fields.add("show_timer", false));
 
 	public static final SettingFields.DoubleField PLAYBACK_SPEED = PLAYBACK.add(fields.add("playback_speed", 1.0));
 	static final SettingFields.EntityFilterField PLAY_ENTITIES = PLAYBACK.add(fields.add("play_entities", EntityFilter.fromString("*")));
@@ -40,6 +43,19 @@ public class Settings
 	public static final SettingFields.EnumField<MocapDimensionSource> DIMENSION_SOURCE = PLAYBACK.add(fields.add("dimension_source", MocapDimensionSource.ASSIGNED_OR_CURRENT));
 	static final SettingFields.EnumField<MocapPlayerNameHandling> PLAYER_NAME_HANDLING = PLAYBACK.add(fields.add("player_name_handling", MocapPlayerNameHandling.IGNORE_CASING));
 	static final SettingFields.DoubleField HIT_RANGE = PLAYBACK.add(fields.add("hit_range", 0.0));
+	public static final SettingFields.BooleanField KNOCKBACK = PLAYBACK.add(fields.add("knockback", false));
+	public static final SettingFields.BooleanField DROP_ITEMS_ON_DEATH = PLAYBACK.add(fields.add("drop_items_on_death", false));
+	public static final SettingFields.DoubleField ACTOR_HEALTH = PLAYBACK.add(fields.add("actor_health", 0.0));
+	public static final SettingFields.BooleanField STEP_SOUNDS = PLAYBACK.add(fields.add("step_sounds", true));
+	public static final SettingFields.BooleanField PLAY_VOICE = PLAYBACK.add(fields.add("play_voice", true));
+	public static final SettingFields.DoubleField VOICE_DISTANCE = PLAYBACK.add(fields.add("voice_distance", 0.0));
+	public static final SettingFields.BooleanField SHOW_VOICE_ICON = PLAYBACK.add(fields.add("show_voice_icon", true));
+	public static final SettingFields.BooleanField VOICE_VIBRATIONS = PLAYBACK.add(fields.add("voice_vibrations", true));
+	public static final SettingFields.DoubleField VOICE_VIBRATIONS_THRESHOLD = PLAYBACK.add(fields.add("voice_vibrations_threshold", -50.0));
+	public static final SettingFields.DoubleField VOICE_VIBRATIONS_COOLDOWN = PLAYBACK.add(fields.add("voice_vibrations_cooldown", 1.0));
+	public static final SettingFields.BooleanField DEDUPLICATE_ENTITIES = PLAYBACK.add(fields.add("deduplicate_entities", false));
+	public static final SettingFields.BooleanField HIDE_NAMETAGS = PLAYBACK.add(fields.add("hide_nametags", false));
+	public static final SettingFields.BooleanField HIDE_CAPES = PLAYBACK.add(fields.add("hide_capes", false));
 
 	public static final SettingFields.DoubleField FLUENT_MOVEMENTS = ADVANCED.add(fields.add("fluent_movements", 32.0));
 	public static final SettingFields.DoubleField MAX_FLOAT_POS_VALUE = ADVANCED.add(fields.add("max_float_pos_value", 1024.0));
@@ -48,6 +64,7 @@ public class Settings
 	public static final SettingFields.BooleanField ALLOW_MINESKIN_REQUESTS = ADVANCED.add(fields.add("allow_mineskin_requests", true));
 	public static final SettingFields.BooleanField PREVENT_SAVING_ENTITIES = ADVANCED.add(fields.add("prevent_saving_entities", true));
 	public static final SettingFields.BooleanField USE_CREATIVE_GAME_MODE = ADVANCED.add(fields.add("use_creative_game_mode", false));
+	public static final SettingFields.BooleanField PLAYER_PHYSICS = ADVANCED.add(fields.add("player_physics", false));
 	public static final SettingFields.BooleanField ALLOW_GHOSTS = ADVANCED.add(fields.add("allow_ghosts", true));
 	public static final SettingFields.BooleanField EXPERIMENTAL_RELEASE_WARNING = ADVANCED.add(fields.add("experimental_release_warning", true));
 	public static final SettingFields.BooleanField PRETTY_SCENE_FILES = ADVANCED.add(fields.add("pretty_scene_files", true));
@@ -85,6 +102,11 @@ public class Settings
 	public static Collection<SettingGroups.Group> getGroups()
 	{
 		return groups.groupMap.values();
+	}
+
+	public static @Nullable SettingGroups.Group getGroup(String name)
+	{
+		return groups.groupMap.get(name);
 	}
 
 	public static boolean list(FullCommandInfo info)

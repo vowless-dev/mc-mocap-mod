@@ -42,7 +42,7 @@ public class MocapControllerImpl implements MocapController
 		return new APICommandInfo(level.getServer(), level, commandInfo.getSourceName());
 	}
 
-	@Override public MocapPlayable getPlayable(String name)
+	@Override public @Nullable MocapPlayable getPlayable(String name)
 	{
 		return MocapPlayable.get(commandInfo, name);
 	}
@@ -64,7 +64,7 @@ public class MocapControllerImpl implements MocapController
 
 	@Override public @Nullable MocapActiveRecording startRecording(ServerPlayer player, MocapRecordingConfig config, boolean startInstantly)
 	{
-		return ActiveRecording.get(RecordingManager.start(player, recordingSource, config, null, startInstantly, false));
+		return ActiveRecording.get(RecordingManager.start(player, recordingSource, config, null, startInstantly, false, 0));
 	}
 
 	@Override public @Nullable String getSetting(String name)

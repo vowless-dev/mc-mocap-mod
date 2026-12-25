@@ -15,7 +15,10 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permission;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.mt1006.mocap.command.commands.MocapCommand;
 import net.mt1006.mocap.events.LifecycleEvent;
 import net.mt1006.mocap.events.ServerTickEvent;
@@ -25,6 +28,7 @@ import net.mt1006.mocap.network.MocapPacketC2S;
 import net.mt1006.mocap.network.MocapPacketS2C;
 
 import java.util.Optional;
+import java.util.function.Predicate;
 
 public class MocapModFabric implements ModInitializer, MocapModLoaderInterface
 {
@@ -42,12 +46,13 @@ public class MocapModFabric implements ModInitializer, MocapModLoaderInterface
 		ServerPlayerEvents.AFTER_RESPAWN.register(EntityFabricEvent::onPlayerRespawn);
 		ServerTickEvents.END_SERVER_TICK.register((server) -> ServerTickEvent.onEndTick());
 		ServerLifecycleEvents.SERVER_STARTED.register(LifecycleEvent::onServerStart);
-		ServerLifecycleEvents.SERVER_STOPPING.register((server) -> LifecycleEvent.onServerStop());
+		ServerLifecycleEvents.SERVER_STOPPING.register(LifecycleEvent::onServerStop);
 		ServerPlayConnectionEvents.JOIN.register(PlayerConnectionFabricEvent::onPlayerJoin);
 		ServerPlayConnectionEvents.DISCONNECT.register(PlayerConnectionFabricEvent::onPlayerLeave);
 		ServerMessageEvents.CHAT_MESSAGE.register(ChatFabricEvent::onChatMessage);
 
-		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> MocapCommand.register(dispatcher, registryAccess));
+		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment)
+				-> MocapCommand.register(dispatcher, registryAccess));
 		PacketHandler.register();
 		MocapMod.postInit();
 	}
@@ -68,8 +73,13 @@ public class MocapModFabric implements ModInitializer, MocapModLoaderInterface
 		ServerPlayNetworking.send(player, packet);
 	}
 
-	@Override public void sendPacketToServer(MocapPacketC2S packet)
+		@Override public void sendPacketToServer(MocapPacketC2S packet)
 	{
 		ClientPlayNetworking.send(packet);
+	}
+	
+	@Override public Predicate<CommandSourceStack> requirePermission(String permission, PermissionLevel defaultLevel)
+	{
+		return (source) -> source.permissions().hasPermission(new Permission.HasCommandLevel(defaultLevel));
 	}
 }

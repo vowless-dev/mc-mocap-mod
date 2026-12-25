@@ -70,18 +70,13 @@ public class ActiveRecording extends Playable implements MocapActiveRecording
 		return ctx;
 	}
 
-	@Override public boolean isValid()
+	@Override public boolean accessible()
 	{
 		return !ctx.getState().removed;
 	}
 
 	@Override public @Nullable MocapPlaybackRoot startPlayback(CommandInfo info, MocapModifiers modifiers, MocapPlaybackConfig config, boolean isHidden)
 	{
-		if (config.getStartAsRecorded() && modifiers.getPlayerName() == null)
-		{
-			modifiers = modifiers.withPlayerName(ctx.recordedPlayer.getName().getString());
-		}
-
 		RecordingPlayback playback = RecordingPlayback.start(info, true, new PlaybackDataManager(), ctx.data, config, modifiers, null);
 		return playback != null ? PlaybackManager.onStart(this, playback, isHidden) : null;
 	}

@@ -23,3 +23,17 @@ neoForge
 		"${mod_id}" { sourceSet sourceSets.main }
 	}
 }
+
+repositories
+{
+	maven
+	{
+		url = "https://maven.maxhenkel.de/repository/public"
+		content { includeGroup "de.maxhenkel.voicechat" }
+	}
+}
+
+dependencies
+{
+	compileOnly "de.maxhenkel.voicechat:voicechat-api:${voicechat_api_version}"
+}

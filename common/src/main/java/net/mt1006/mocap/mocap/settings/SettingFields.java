@@ -1,11 +1,8 @@
 package net.mt1006.mocap.mocap.settings;
 
 import com.mojang.brigadier.arguments.ArgumentType;
-import com.mojang.brigadier.arguments.BoolArgumentType;
-import com.mojang.brigadier.arguments.DoubleArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.arguments.*;
 import com.mojang.brigadier.context.CommandContext;
-import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.commands.CommandSourceStack;
@@ -21,10 +18,12 @@ import org.jetbrains.annotations.Nullable;
 import java.io.File;
 import java.io.PrintWriter;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Scanner;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
 
 public class SettingFields
 {
@@ -48,6 +47,16 @@ public class SettingFields
 	public EntityFilterField add(String name, EntityFilter val)
 	{
 		return addField(name, new EntityFilterField(name, val));
+	}
+
+	public IntegerField add(String name, int val)
+	{
+		return addField(name, new IntegerField(name, val));
+	}
+
+	public StringField add(String name, String val)
+	{
+		return addField(name, new StringField(name, val));
 	}
 
 	private <T extends Field<?>> T addField(String name, T field)
@@ -181,6 +190,17 @@ public class SettingFields
 			}
 		}
 
+		public final boolean isDefault()
+		{
+			return val.equals(defVal);
+		}
+
+		/** Returns list of all allowed values or null if there are too many of them. */
+		public @Nullable List<String> getOptions()
+		{
+			return null;
+		}
+
 		public final String valToString()
 		{
 			return valToString(val);
@@ -191,7 +211,7 @@ public class SettingFields
 			return val.toString();
 		}
 
-		public @Nullable SuggestionProvider<CommandSourceStack> getSuggestionProvider()
+		public @Nullable CommandSuggestions.Provider getSuggestionProvider()
 		{
 			return null;
 		}
@@ -206,6 +226,11 @@ public class SettingFields
 		public BooleanField(String name, Boolean val)
 		{
 			super(name, val);
+		}
+
+		@Override public List<String> getOptions()
+		{
+			return List.of("true", "false");
 		}
 
 		@Override public Boolean parseFromString(String str)
@@ -254,6 +279,11 @@ public class SettingFields
 			super(name, val);
 		}
 
+		@Override protected String valToString(EntityFilter val)
+		{
+			return val.getFilterString();
+		}
+
 		@Override public EntityFilter parseFromString(String str)
 		{
 			EntityFilter filter = EntityFilter.fromString(str);
@@ -284,7 +314,7 @@ public class SettingFields
 					info.createCopyButton(defValStr));
 		}
 
-		@Override public SuggestionProvider<CommandSourceStack> getSuggestionProvider()
+		@Override public CommandSuggestions.Provider getSuggestionProvider()
 		{
 			return CommandSuggestions::entityFilter;
 		}
@@ -300,6 +330,11 @@ public class SettingFields
 			super(name, val);
 			enumClass = (Class<T>)val.getClass();
 			constants = enumClass.getEnumConstants();
+		}
+
+		@Override public List<String> getOptions()
+		{
+			return Stream.of(constants).map(this::valToString).toList();
 		}
 
 		@Override public T parseFromString(String str)
@@ -324,7 +359,7 @@ public class SettingFields
 			return val.toString().toLowerCase(Locale.ROOT);
 		}
 
-		@Override public SuggestionProvider<CommandSourceStack> getSuggestionProvider()
+		@Override public CommandSuggestions.Provider getSuggestionProvider()
 		{
 			return this::suggestionProvider;
 		}
@@ -340,4 +375,51 @@ public class SettingFields
 			return builder.buildFuture();
 		}
 	}
+
+	public static class IntegerField extends Field<Integer>
+	{
+		public IntegerField(String name, int val)
+		{
+			super(name, val);
+		}
+
+		@Override public Integer parseFromString(String str)
+		{
+			return Integer.parseInt(str);
+		}
+
+		@Override public Integer parseFromCommand(FullCommandInfo info)
+		{
+			return info.getInteger("new_value");
+		}
+
+		@Override public ArgumentType<?> getArgumentType()
+		{
+			return IntegerArgumentType.integer();
+		}
+	}
+
+	public static class StringField extends Field<String>
+	{
+		public StringField(String name, String val)
+		{
+			super(name, val);
+		}
+
+		@Override public String parseFromString(String str)
+		{
+			return str;
+		}
+
+		@Override public String parseFromCommand(FullCommandInfo info)
+		{
+			return info.getString("new_value");
+		}
+
+		@Override public ArgumentType<?> getArgumentType()
+		{
+			return StringArgumentType.string();
+		}
+	}
+
 }
