@@ -16,7 +16,7 @@ It records:
 
 After you save recording, you can create a scene, to which you can add multiple recordings or other scenes, with parameters like player name, position offset, or start delay.
 
-This is a fork of [Motion Capture](https://modrinth.com/mod/motion-capture) by mt1006. Install one or the other, not both.
+Fork of [Motion Capture](https://modrinth.com/mod/motion-capture) by mt1006. Don't install both.
 
 # How to use
 Press `K` to open the menu, or use commands:
@@ -50,7 +50,7 @@ Other useful commands:
 /mocap help
 ```
 
-Your recordings from the original mod still work. It goes the other way too (1.4 alphas), you just lose voice and other new stuff.
+Recordings from the original mod still work.
 
 # Example
 
