@@ -263,7 +263,7 @@
   "mocap.settings.info.about.prevent_saving_entities": "Zapobiega zapisaniu odtwarzanych bytów np. w przypadku wyjścia z gry",
   "mocap.settings.info.about.use_creative_game_mode": "Ustawia tryb gry odtwarzaynych graczy na kreatywny (potwory będą ich ignorować)",
   "mocap.settings.info.about.allow_ghosts": "Zezwala na użycie duchów (niewidzialny graczy, istniejących tylko po stronie serwer) gdy został użyty modyfikator \"player_as_entity\". Są one tworzone w celu wykonywania akcji niemożliwych do wykonania przez byty nie będące graczami.",
-  "mocap.settings.info.about.experimental_release_warning": "Ostrzega graczy, gdy serwer używa eksperymentalnego (alfa lub beta) wydania Motion Capture",
+  "mocap.settings.info.about.experimental_release_warning": "Ostrzega graczy, gdy serwer używa eksperymentalnego (alfa lub beta) wydania Mocap Plus",
   "mocap.settings.info.about.pretty_scene_files": "Sprawia, że pliki JSON scen są bardziej czytelne dla ludzi, kosztem lekko większych plików (pliki scen i tak są bardzo małe, więc nie powinno to stanowić problemu, chyba że używasz kart perforowanych do ich przechowywania)",
   "mocap.settings.info.about.show_tips": "Daje wskazówki które mogą pomóc w korzystaniu z moda",
   "mocap.settings.info.about.quick_discard": "Pozwala na szybkie odrzucenie pojedyńczego nagrania przez ponowne użycie polecenia \"stop\"",
@@ -327,7 +327,7 @@
 
   "mocap.warning.custom_skin_cache_limit": "§lUwaga:§r osiągnięto limit rozmiaru pamięci podręcznej własnych skórek!",
   "mocap.warning.custom_skin_cache_limit.tip": "Dołącz ponownie do świata, aby ją wyczyścić",
-  "mocap.warning.experimental": "§lUWAGA!§r\nUżywasz eksperymentalnej wersji moda Motion Capture!\nMusisz wiedzieć, że:\n -zapewne ma dużo błędów\n -wiele z nowych funkcji jest tylko częściowo zaimplementowana i mogą one ulec zmianie\n -wersja ta nie powinna być używana w publicznych paczkach modów\n -przyszłe wydania MOGĄ NIE BYĆ KOMPATYBILNE z nagraniami i scenami z tej wersji!\nJeśli tworzysz dłuższy projekt, lub jeśli oczekujesz stabilniejszej wersji moda, ",
+  "mocap.warning.experimental": "§lUWAGA!§r\nUżywasz eksperymentalnej wersji moda Mocap Plus!\nMusisz wiedzieć, że:\n -zapewne ma dużo błędów\n -wiele z nowych funkcji jest tylko częściowo zaimplementowana i mogą one ulec zmianie\n -wersja ta nie powinna być używana w publicznych paczkach modów\n -przyszłe wydania MOGĄ NIE BYĆ KOMPATYBILNE z nagraniami i scenami z tej wersji!\nJeśli tworzysz dłuższy projekt, lub jeśli oczekujesz stabilniejszej wersji moda, ",
   "mocap.warning.experimental.stable_download": "§npobierz stabilne wydanie§r!\n",
   "mocap.warning.experimental.disable_message": "§n[Wyłącz tę wiadomość]",
 

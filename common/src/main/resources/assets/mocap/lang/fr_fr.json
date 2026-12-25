@@ -252,7 +252,7 @@
   "mocap.settings.info.about.prevent_saving_entities": "Empêche le jeu d'enregistrer les entités jouées, par exemple en cas de déconnexion",
   "mocap.settings.info.about.use_creative_game_mode": "Place les faux joueurs en mode créatif (les monstres les ignorent)",
   "mocap.settings.info.about.allow_ghosts": "Autorise l'utilisation de fantômes (joueurs invisibles uniquement côté serveur) avec le modificateur \"player_as_entity\". Ils servent à exécuter des actions impossibles pour une entité non-joueur.",
-  "mocap.settings.info.about.experimental_release_warning": "Avertit les joueurs lorsqu'un serveur utilise une version expérimentale (alpha ou bêta) du mod Motion Capture",
+  "mocap.settings.info.about.experimental_release_warning": "Avertit les joueurs lorsqu'un serveur utilise une version expérimentale (alpha ou bêta) du mod Mocap Plus",
   "mocap.settings.info.about.pretty_scene_files": "Rend les fichiers JSON de scène plus lisibles, au prix d'une taille légèrement supérieure (les fichiers restent très petits, sauf si vous utilisez des cartes perforées pour les stocker)",
   "mocap.settings.info.about.show_tips": "Affiche des conseils utiles pour l'utilisation du mod",
   "mocap.settings.info.about.quick_discard": "Permet de supprimer rapidement un enregistrement en réutilisant la commande \"stop\"",
@@ -311,7 +311,7 @@
 
   "mocap.warning.custom_skin_cache_limit": "§lAttention:§r la limite du cache des skins personnalisées est atteinte !",
   "mocap.warning.custom_skin_cache_limit.tip": "Reconnectez-vous pour le vider",
-  "mocap.warning.experimental": "§lATTENTION !§r\nVous exécutez une version expérimentale du mod Motion Capture !\nVous devez savoir que :\n - elle contient probablement de nombreux problèmes\n - plusieurs nouvelles fonctionnalités sont partiellement terminées et susceptibles de changer\n - elle ne devrait pas être utilisée dans des modpacks publics\n - les futures versions POURRAIENT NE PAS ÊTRE COMPATIBLES avec les enregistrements et scènes de cette version !\nSi vous prévoyez un projet sur la durée ou si vous attendez de la stabilité, ",
+  "mocap.warning.experimental": "§lATTENTION !§r\nVous exécutez une version expérimentale du mod Mocap Plus !\nVous devez savoir que :\n - elle contient probablement de nombreux problèmes\n - plusieurs nouvelles fonctionnalités sont partiellement terminées et susceptibles de changer\n - elle ne devrait pas être utilisée dans des modpacks publics\n - les futures versions POURRAIENT NE PAS ÊTRE COMPATIBLES avec les enregistrements et scènes de cette version !\nSi vous prévoyez un projet sur la durée ou si vous attendez de la stabilité, ",
   "mocap.warning.experimental.stable_download": "§ntéléchargez une version stable§r !\n",
   "mocap.warning.experimental.disable_message": "§n[Désactiver ce message]",
 
