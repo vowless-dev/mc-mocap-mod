@@ -46,6 +46,7 @@ public class FakePlayer extends ServerPlayer
 		this.isInvulnerable = isInvulnerable;
 
 		((ServerPlayerFields)this).setSpawnInvulnerableTime(0);
+		setMaxUpStep(0.6f); // on the server it's 1 for players, so they would slide over blocks
 	}
 
 	@Override public void tick()
