@@ -10,10 +10,14 @@ import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.api.v1.controller.playable.MocapSceneElement;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
 import net.mt1006.mocap.api.v1.modifiers.MocapModifiers;
+import net.mt1006.mocap.api.v1.modifiers.MocapOffset;
 import net.mt1006.mocap.api.v1.modifiers.MocapPlayerSkin;
+import net.mt1006.mocap.api.v1.modifiers.MocapTime;
+import net.mt1006.mocap.api.v1.modifiers.MocapTransformations;
 import net.mt1006.mocap.command.CommandSuggestions;
 import net.mt1006.mocap.command.CommandUtils;
 import net.mt1006.mocap.command.io.FullCommandInfo;
+import net.mt1006.mocap.mocap.playing.modifiers.PlaybackModifiers;
 import net.mt1006.mocap.mocap.playing.modifiers.PlayerSkin;
 import net.mt1006.mocap.mocap.playing.playable.RecordingFile;
 import net.mt1006.mocap.mocap.playing.playable.SceneFile;
@@ -48,6 +52,40 @@ public class SceneFiles
 		if (file == null) { return false; }
 		if (!file.exists() && !add(out, name)) { return false; }
 		return file.add(out, element);
+	}
+
+	/** Rows go along the X axis, the next row is placed further along the Z axis. */
+	public static boolean addMany(CommandOutput out, String name, String toAdd, int count, double spacing, int perRow, double minDelay, double maxDelay)
+	{
+		SceneFile file = SceneFile.get(out, name);
+		if (file == null || (!file.exists() && !add(out, name))) { return false; }
+		SceneData sceneData = loadSceneData(out, file);
+		if (sceneData == null) { return false; }
+
+		Random random = new Random();
+		for (int i = 0; i < count; i++)
+		{
+			MocapModifiers modifiers = PlaybackModifiers.DEFAULT;
+			MocapOffset offset = new MocapOffset((i % perRow) * spacing, 0.0, (i / perRow) * spacing);
+			MocapTransformations transformations = modifiers.getTransformations().withOffset(offset);
+			if (!offset.isInt)
+			{
+				// without it blocks aren't placed when the position isn't aligned to the block grid
+				transformations = transformations.withConfig(transformations.getConfig().withRoundBlockPos(true));
+			}
+			modifiers = modifiers.withTransformations(transformations);
+
+			if (maxDelay > 0.0) // everybody is there from the beginning, but starts moving at a different time
+			{
+				double delay = minDelay + random.nextDouble() * (maxDelay - minDelay);
+				delay = Math.round(delay * 20.0) / 20.0; // full ticks
+				modifiers = modifiers.withTimeModifiers(modifiers.getTimeModifiers().withWaitOnStart(MocapTime.fromSeconds(delay)));
+			}
+			sceneData.elements.add(new SceneData.Element(toAdd, modifiers));
+		}
+
+		if (!sceneData.save(CommandOutput.LOGS, file, name, "scenes.add_to.success", "scenes.add_to.error")) { return out.sendFailure("scenes.add_to.error"); }
+		return out.sendSuccess("scenes.add_many.success", count, toAdd, name);
 	}
 
 	public static boolean removeElement(CommandOutput out, String name, String posStr)
@@ -108,7 +146,8 @@ public class SceneFiles
 			return null;
 		}
 
-		String propertyName = info.getNode(5);
+		int propertyPos = "to_modify".equals(info.getNode(4)) ? 5 : 4; // without it all elements are modified
+		String propertyName = info.getNode(propertyPos);
 		if (propertyName == null)
 		{
 			rootCommandInfo.sendFailure("error.unable_to_get_argument");
@@ -123,7 +162,7 @@ public class SceneFiles
 			}
 			else
 			{
-				MocapModifiers newModifiers = element.getModifiers().modify(info, propertyName, 5);
+				MocapModifiers newModifiers = element.getModifiers().modify(info, propertyName, propertyPos);
 				if (newModifiers == null)
 				{
 					rootCommandInfo.sendFailure("error.generic");

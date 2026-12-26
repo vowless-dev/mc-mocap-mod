@@ -79,7 +79,7 @@ abstract class MocapTestBase implements FabricClientGameTest
 			command("gamemode creative @a");
 			command("time set noon");
 			command("mocap settings recording start_instantly true");
-			command("mocap settings recording track_entities @vehicles;@projectiles;@items"); // settings are shared between worlds
+			command("mocap settings recording track_entities @vehicles;@projectiles;@items");
 			runTests();
 			if (ONLY_CLASS != null)
 			{
