@@ -26,7 +26,7 @@ public abstract class ServerPacketListenerMixin
 	{
 		if (!RecordingManager.isActive()) { return; }
 		boolean startedMining = packet.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK
-				&& !player.hasInfiniteMaterials();
+				&& !player.getAbilities().instabuild;
 		RecordingManager.byRecordedPlayer(player).forEach((ctx) -> ctx.onHandUsed(startedMining));
 	}
 

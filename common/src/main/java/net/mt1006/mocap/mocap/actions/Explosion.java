@@ -37,7 +37,7 @@ public class Explosion implements MocapAction
 		Vec3 finPos = ctx.getTransformer().transformPos(pos);
 		ctx.getLevel().sendParticles(radius >= 2.0f ? ParticleTypes.EXPLOSION_EMITTER : ParticleTypes.EXPLOSION,
 				finPos.x, finPos.y, finPos.z, 1, 0.0, 0.0, 0.0, 0.0);
-		ctx.getLevel().playSound(null, finPos.x, finPos.y, finPos.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 4.0f, 0.7f);
+		ctx.getLevel().playSound(null, finPos.x, finPos.y, finPos.z, SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 4.0f, 0.7f);
 		return Result.OK;
 	}
 }

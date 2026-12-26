@@ -9,7 +9,7 @@ import net.mt1006.mocap.gui.MocapScreen;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.event.TickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -50,10 +50,10 @@ public class MocapClientNeoForge
 		if (!event.isOverlay() && Minecraft.getInstance().screen instanceof MocapScreen screen) { screen.onMessage(event.getMessage()); }
 	}
 
-	private static void onTick(ClientTickEvent.Post event)
+	private static void onTick(TickEvent.ClientTickEvent event)
 	{
 		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft.player == null) { return; }
+		if (event.phase != TickEvent.Phase.END || minecraft.player == null) { return; }
 
 		while (OPEN_GUI.consumeClick()) { minecraft.setScreen(new MocapScreen()); }
 		while (STOP_PLAYBACK.consumeClick()) { minecraft.player.connection.sendCommand("mocap playback stop_all"); }

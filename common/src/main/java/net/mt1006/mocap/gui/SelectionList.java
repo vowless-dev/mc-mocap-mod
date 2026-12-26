@@ -124,7 +124,7 @@ class SelectionList extends ObjectSelectionList<SelectionList.Row>
 
 		@Override public boolean mouseClicked(double mouseX, double mouseY, int button)
 		{
-			if (!super.mouseClicked(mouseX, mouseY, button)) { return false; }
+			if (button != 0) { return false; }
 
 			long time = Util.getMillis();
 			boolean doubleClick = (time - lastClickTime < DOUBLE_CLICK_MS);

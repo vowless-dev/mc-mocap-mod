@@ -152,7 +152,7 @@ public class EntityUpdate implements MocapAction
 		else { nbt.putInt("Age", -9); } // -9 is short in string form and is enough time for playback to set IS_BABY flag
 
 		ListTag listTag;
-		try { listTag = nbt.getList("attributes", Tag.TAG_COMPOUND); }
+		try { listTag = nbt.getList("Attributes", Tag.TAG_COMPOUND); }
 		catch (Exception e) { listTag = null; }
 		if (listTag != null && !listTag.isEmpty())
 		{
@@ -160,7 +160,7 @@ public class EntityUpdate implements MocapAction
 			for (Tag tag : listTag)
 			{
 				CompoundTag attribute = (CompoundTag)tag;
-				String attributeIdStr = attribute != null ? attribute.getString("id") : null;
+				String attributeIdStr = attribute != null ? attribute.getString("Name") : null;
 				ResourceLocation attributeId = attributeIdStr != null ? ResourceLocation.tryParse(attributeIdStr) : null;
 
 				if (attributeId == null)
@@ -170,15 +170,13 @@ public class EntityUpdate implements MocapAction
 					continue;
 				}
 
-				if (Attributes.FOLLOW_RANGE.is(attributeId)) { continue; }
-				if (Attributes.ATTACK_DAMAGE.is(attributeId)) { continue; }
-				if (Attributes.FALL_DAMAGE_MULTIPLIER.is(attributeId)) { continue; }
-				if (Attributes.SAFE_FALL_DISTANCE.is(attributeId)) { continue; }
+				if (attributeId.equals(BuiltInRegistries.ATTRIBUTE.getKey(Attributes.FOLLOW_RANGE))) { continue; }
+				if (attributeId.equals(BuiltInRegistries.ATTRIBUTE.getKey(Attributes.ATTACK_DAMAGE))) { continue; }
 				newListTag.add(tag);
 			}
 
-			if (newListTag.isEmpty()) { nbt.remove("attributes"); }
-			else { nbt.put("attributes", newListTag); }
+			if (newListTag.isEmpty()) { nbt.remove("Attributes"); }
+			else { nbt.put("Attributes", newListTag); }
 		}
 	}
 

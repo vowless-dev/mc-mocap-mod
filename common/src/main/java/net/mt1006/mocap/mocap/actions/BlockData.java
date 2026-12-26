@@ -96,7 +96,7 @@ public class BlockData implements MocapBlockAction
 		try
 		{
 			CompoundTag tag = Utils.nbtFromString(nbt);
-			blockEntity.loadWithComponents(tag, level.registryAccess());
+			blockEntity.load(tag);
 		}
 		catch (Exception e)
 		{

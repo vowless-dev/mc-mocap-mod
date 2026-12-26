@@ -156,7 +156,9 @@ public class TimeModifiers implements MocapTimeModifiers
 
 	@Override public @Nullable MocapTimeModifiers modify(FullCommandInfo info, int propertyNodePos)
 	{
-		switch (info.getNode(propertyNodePos))
+		String modifierName = info.getNode(propertyNodePos);
+		if (modifierName == null) { return null; }
+		switch (modifierName)
 		{
 			case "start_delay":
 				return withStartDelay(MocapTime.fromSeconds(info.getDouble("seconds")));
@@ -176,7 +178,7 @@ public class TimeModifiers implements MocapTimeModifiers
 			case "speed":
 				return withSpeed(info.getDouble("speed"));
 
-			case null, default:
+			default:
 				return null;
 		}
 	}

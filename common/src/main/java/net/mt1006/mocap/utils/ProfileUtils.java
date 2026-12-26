@@ -13,7 +13,6 @@ import com.mojang.authlib.yggdrasil.ProfileResult;
 import com.mojang.authlib.yggdrasil.response.MinecraftProfilePropertiesResponse;
 import com.mojang.util.UndashedUuid;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.StringUtil;
 import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.api.v1.controller.config.MocapPlayerNameHandling;
 import net.mt1006.mocap.mocap.settings.Settings;
@@ -34,13 +33,18 @@ public class ProfileUtils
 	private static final Cache<String, Profile> cache = new Cache<>("profiles - case sensitive", 4096);
 	private static final Cache<String, Profile> cacheInsensitive = new Cache<>("profiles - case insensitive", 4096);
 
+	private static boolean isValidPlayerName(String name)
+	{
+		return name.length() <= 16 && name.chars().noneMatch((c) -> c <= 32 || c >= 127);
+	}
+
 	public static Profile getProfile(MinecraftServer server, MocapPlayerNameHandling mode, String name, boolean withSkin)
 	{
 		if (mode == MocapPlayerNameHandling.DISABLE_LOADING_PROFILES) { return Profile.withoutSkin(name); }
 
 		Profile cachedProfile = getFromCache(mode, name, withSkin);
 		if (cachedProfile != null) { return cachedProfile; }
-		if (!StringUtil.isValidPlayerName(name)) { return cacheAndReturn(Profile.withoutSkin(name)); }
+		if (!isValidPlayerName(name)) { return cacheAndReturn(Profile.withoutSkin(name)); }
 
 		ProfileDiskCache.Entry savedProfile = diskCache.get(name, false);
 		if (savedProfile != null && (mode != MocapPlayerNameHandling.MATCH_EXACT_NAME || name.equals(savedProfile.name())))
@@ -82,7 +86,7 @@ public class ProfileUtils
 	/** Returns true if getting this profile requires downloading it, which blocks the thread. */
 	public static boolean requiresDownload(String name)
 	{
-		return StringUtil.isValidPlayerName(name) && getFromCache(MocapPlayerNameHandling.IGNORE_CASING, name, true) == null
+		return isValidPlayerName(name) && getFromCache(MocapPlayerNameHandling.IGNORE_CASING, name, true) == null
 				&& diskCache.get(name, false) == null;
 	}
 

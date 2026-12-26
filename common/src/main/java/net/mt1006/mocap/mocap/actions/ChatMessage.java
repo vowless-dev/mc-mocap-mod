@@ -22,8 +22,8 @@ public class ChatMessage implements MocapAction
 	public ChatMessage(Component component)
 	{
 		String message;
-		try { message = ComponentSerialization.CODEC.encodeStart(JsonOps.INSTANCE, component).getOrThrow().toString(); }
-		catch (IllegalStateException e) { message = "{}"; }
+		try { message = ComponentSerialization.CODEC.encodeStart(JsonOps.INSTANCE, component).getOrThrow(false, (error) -> {}).toString(); }
+		catch (RuntimeException e) { message = "{}"; }
 		this.messageJson = message;
 	}
 
@@ -47,7 +47,7 @@ public class ChatMessage implements MocapAction
 
 		MinecraftServer server = ctx.getLevel().getServer();
 		Component message;
-		try { message = ComponentSerialization.CODEC.decode(JsonOps.INSTANCE, new JsonParser().parse(messageJson)).getOrThrow().getFirst(); }
+		try { message = ComponentSerialization.CODEC.decode(JsonOps.INSTANCE, new JsonParser().parse(messageJson)).getOrThrow(false, (error) -> {}).getFirst(); }
 		catch (Exception e) { return Result.IGNORED; }
 		if (message == null) { return Result.IGNORED; }
 

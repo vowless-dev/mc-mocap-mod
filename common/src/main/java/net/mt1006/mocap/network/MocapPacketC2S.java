@@ -1,7 +1,6 @@
 package net.mt1006.mocap.network;
 
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,8 +16,7 @@ import java.util.Locale;
 public class MocapPacketC2S implements CustomPacketPayload
 {
 	private static final String TYPE_ID = MocapMod.loaderInterface.getLoaderName().toLowerCase(Locale.ROOT) + "_c2s";
-	public static final Type<MocapPacketC2S> TYPE = new Type<>(new ResourceLocation(MocapMod.MOD_ID, TYPE_ID));
-	public static final StreamCodec<FriendlyByteBuf, MocapPacketC2S> CODEC = StreamCodec.of((b, p) -> p.encode(b), MocapPacketC2S::new);
+	public static final ResourceLocation ID = new ResourceLocation(MocapMod.MOD_ID, TYPE_ID);
 
 	public static final int ACCEPT_SERVER = 0;
 	public static final int REQUEST_CUSTOM_SKIN = 1;
@@ -55,12 +53,12 @@ public class MocapPacketC2S implements CustomPacketPayload
 		}
 	}
 
-	@Override public @NotNull Type<? extends CustomPacketPayload> type()
+	@Override public @NotNull ResourceLocation id()
 	{
-		return TYPE;
+		return ID;
 	}
 
-	public FriendlyByteBuf encode(FriendlyByteBuf buf)
+	@Override public void write(@NotNull FriendlyByteBuf buf)
 	{
 		buf.writeInt(version);
 		buf.writeInt(op);
@@ -73,7 +71,6 @@ public class MocapPacketC2S implements CustomPacketPayload
 		{
 			buf.writeBoolean((Boolean)object);
 		}
-		return buf;
 	}
 
 	public void handle(Client client)

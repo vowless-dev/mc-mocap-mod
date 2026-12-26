@@ -3,7 +3,6 @@ package net.mt1006.mocap.mocap.actions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -100,11 +99,7 @@ public class RightClickBlock implements MocapBlockAction
 				continue;
 			}
 
-			ItemInteractionResult result = blockState.useItemOn(itemStack, ctx.getLevel(), player, interactionHand, blockHitResult);
-			if (result == ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION)
-			{
-				blockState.useWithoutItem(ctx.getLevel(), player, blockHitResult);
-			}
+			blockState.use(ctx.getLevel(), player, interactionHand, blockHitResult);
 		}
 		return Result.OK;
 	}

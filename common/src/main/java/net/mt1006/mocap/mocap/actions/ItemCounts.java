@@ -15,7 +15,7 @@ import org.jetbrains.annotations.Nullable;
 public class ItemCounts implements MocapStateAction
 {
 	private static final EquipmentSlot[] SLOTS = {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND, EquipmentSlot.FEET,
-			EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD, EquipmentSlot.BODY};
+			EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD};
 	private final byte[] counts;
 	private final ItemStack @Nullable[] itemStacks; // null if it was loaded from a file
 

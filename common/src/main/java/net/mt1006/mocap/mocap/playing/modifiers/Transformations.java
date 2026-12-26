@@ -357,7 +357,9 @@ public class Transformations implements MocapTransformations
 
 	@Override public @Nullable MocapTransformations modify(FullCommandInfo info, int propertyNodePos)
 	{
-		switch (info.getNode(propertyNodePos))
+		String modifierName = info.getNode(propertyNodePos);
+		if (modifierName == null) { return null; }
+		switch (modifierName)
 		{
 			case "rotation":
 				return withRotation(info.getDouble("deg"));
@@ -368,11 +370,13 @@ public class Transformations implements MocapTransformations
 
 			case "scale":
 				double scaleVal = info.getDouble("scale");
-				return switch (info.getNode(propertyNodePos + 1))
+				String scaleType = info.getNode(propertyNodePos + 1);
+				if (scaleType == null) { return null; }
+				return switch (scaleType)
 				{
 					case "of_player" -> withScaleOfPlayer(scaleVal);
 					case "of_scene" -> withScaleOfScene(scaleVal);
-					case null, default -> null;
+					default -> null;
 				};
 
 			case "offset":
@@ -382,7 +386,7 @@ public class Transformations implements MocapTransformations
 				MocapTransformationsConfig newConfig = config.modify(info, propertyNodePos + 1);
 				return newConfig != null ? withConfig(newConfig) : null;
 
-			case null, default:
+			default:
 				return null;
 		}
 	}

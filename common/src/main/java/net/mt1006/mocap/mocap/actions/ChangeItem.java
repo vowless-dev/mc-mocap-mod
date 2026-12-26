@@ -1,7 +1,6 @@
 package net.mt1006.mocap.mocap.actions;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
@@ -44,7 +43,7 @@ public class ChangeItem implements MocapStateAction
 		addItem(entity.getItemBySlot(EquipmentSlot.LEGS), entity);
 		addItem(entity.getItemBySlot(EquipmentSlot.CHEST), entity);
 		addItem(entity.getItemBySlot(EquipmentSlot.HEAD), entity);
-		addItem(entity.getItemBySlot(EquipmentSlot.BODY), entity);
+		addItem(null, entity); // body armor of animals is in the chest slot in this version
 
 		int itemCounter = 0;
 		for (int i = 0; i < ITEM_COUNT; i++)
@@ -74,7 +73,7 @@ public class ChangeItem implements MocapStateAction
 
 	private void addItem(@Nullable ItemStack itemStack, Entity entity)
 	{
-		items.add(ItemData.get(itemStack, entity.registryAccess()));
+		items.add(ItemData.get(itemStack));
 	}
 
 	private void setEntityItems(LivingEntity entity)
@@ -82,7 +81,7 @@ public class ChangeItem implements MocapStateAction
 		for (int i = 0; i < ITEM_COUNT; i++)
 		{
 			ItemData item = i < itemCount ? items.get(i) : ItemData.EMPTY;
-			ItemStack itemStack = item.getItemStack(entity.registryAccess());
+			ItemStack itemStack = item.getItemStack();
 
 			switch (i)
 			{
@@ -92,7 +91,7 @@ public class ChangeItem implements MocapStateAction
 				case 3 -> entity.setItemSlot(EquipmentSlot.LEGS, itemStack);
 				case 4 -> entity.setItemSlot(EquipmentSlot.CHEST, itemStack);
 				case 5 -> entity.setItemSlot(EquipmentSlot.HEAD, itemStack);
-				case 6 -> entity.setItemSlot(EquipmentSlot.BODY, itemStack);
+				case 6 -> { if (!itemStack.isEmpty()) { entity.setItemSlot(EquipmentSlot.CHEST, itemStack); } }
 			}
 
 			// for non-player living entities it's detected in their "tick" method
@@ -194,31 +193,14 @@ public class ChangeItem implements MocapStateAction
 			count = 1;
 		}
 
-		private ItemData(ItemStack itemStack, RegistryAccess registryAccess)
+		private ItemData(ItemStack itemStack)
 		{
 			item = itemStack.getItem();
 			count = 1;
-			Tag tag;
-			try { tag = itemStack.save(registryAccess); }
-			catch (Exception exception) { tag = null; }
-
-			if (!(tag instanceof CompoundTag) || !((CompoundTag)tag).contains("components", Tag.TAG_COMPOUND))
-			{
-				type = ItemDataType.ID_ONLY;
-				data = "";
-				return;
-			}
-
-			Tag componentsTag = ((CompoundTag)tag).get("components");
-			if (!(componentsTag instanceof CompoundTag))
-			{
-				type = ItemDataType.ID_ONLY;
-				data = "";
-				return;
-			}
-
-			type = ItemDataType.ID_AND_COMPONENTS;
-			data = componentsTag.toString();
+			CompoundTag tag = itemStack.getTag();
+			boolean hasTag = tag != null && !tag.isEmpty();
+			type = hasTag ? ItemDataType.ID_AND_NBT : ItemDataType.ID_ONLY;
+			data = hasTag ? tag.toString() : "";
 		}
 
 		public ItemData(Reader reader, MocapRecordingData recordingData)
@@ -237,9 +219,9 @@ public class ChangeItem implements MocapStateAction
 			item = recordingData.itemFromId(itemId);
 		}
 
-		public static ItemData get(@Nullable ItemStack itemStack, RegistryAccess registryAccess)
+		public static ItemData get(@Nullable ItemStack itemStack)
 		{
-			return (itemStack == null || itemStack.isEmpty()) ? EMPTY : new ItemData(itemStack, registryAccess);
+			return (itemStack == null || itemStack.isEmpty()) ? EMPTY : new ItemData(itemStack);
 		}
 
 		public boolean differs(ItemData itemData)
@@ -264,38 +246,25 @@ public class ChangeItem implements MocapStateAction
 			if (writtenType.hasData) { writer.addString(data); }
 		}
 
-		public ItemStack getItemStack(RegistryAccess registryAccess)
+		public ItemStack getItemStack()
 		{
 			switch (type)
 			{
 				case NO_ITEM:
 					return ItemStack.EMPTY;
 
-				case ID_ONLY:
 				case ID_AND_NBT:
-					return new ItemStack(item);
+					ItemStack itemStack = new ItemStack(item);
+					try { itemStack.setTag(Utils.nbtFromString(data)); }
+					catch (CommandSyntaxException ignored) {}
+					return itemStack;
 
-				case WITH_COUNT:
-					if (data.isEmpty()) { return new ItemStack(item, count); }
-
+				case ID_ONLY:
 				case ID_AND_COMPONENTS:
-					CompoundTag tag = tagFromIdAndComponents();
-					if (tag == null) { return ItemStack.EMPTY; }
-					return ItemStack.parse(registryAccess, tag).orElse(ItemStack.EMPTY);
+				case WITH_COUNT:
+					return new ItemStack(item, count);
 			}
-			return null;
-		}
-
-		private @Nullable CompoundTag tagFromIdAndComponents()
-		{
-			CompoundTag tag = new CompoundTag();
-
-			try { tag.put("components", Utils.nbtFromString(data)); }
-			catch (CommandSyntaxException e) { return null; }
-
-			tag.put("id", StringTag.valueOf(BuiltInRegistries.ITEM.getKey(item).toString()));
-			tag.put("count", IntTag.valueOf(count));
-			return tag;
+			return ItemStack.EMPTY;
 		}
 	}
 }

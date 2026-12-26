@@ -1,8 +1,10 @@
 package net.mt1006.mocap.fabric;
 
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.level.ServerPlayer;
 import net.mt1006.mocap.MocapMod;
@@ -13,24 +15,29 @@ public class PacketHandler
 {
 	public static void register()
 	{
-		PayloadTypeRegistry.playC2S().register(MocapPacketC2S.TYPE, MocapPacketC2S.CODEC);
-		ServerPlayNetworking.registerGlobalReceiver(MocapPacketC2S.TYPE, PacketHandler::serverReceiver);
-
-		PayloadTypeRegistry.playS2C().register(MocapPacketS2C.TYPE, MocapPacketS2C.CODEC);
-		if (!MocapMod.isDedicatedServer)
+		ServerPlayNetworking.registerGlobalReceiver(MocapPacketC2S.ID, (server, player, handler, buf, sender) ->
 		{
-			ClientPlayNetworking.registerGlobalReceiver(MocapPacketS2C.TYPE, PacketHandler::clientReceiver);
-		}
+			MocapPacketC2S packet = new MocapPacketC2S(buf);
+			server.execute(() -> packet.handle(new Client(player, sender)));
+		});
+
+		if (!MocapMod.isDedicatedServer) { registerClient(); }
 	}
 
-	private static void serverReceiver(MocapPacketC2S packet, ServerPlayNetworking.Context ctx)
+	private static void registerClient()
 	{
-		ctx.player().server.execute(() -> packet.handle(new Client(ctx)));
+		ClientPlayNetworking.registerGlobalReceiver(MocapPacketS2C.ID, (client, handler, buf, sender) ->
+		{
+			MocapPacketS2C packet = new MocapPacketS2C(buf);
+			client.execute(() -> packet.handle(new Server(sender)));
+		});
 	}
 
-	private static void clientReceiver(MocapPacketS2C packet, ClientPlayNetworking.Context ctx)
+	public static FriendlyByteBuf toBuffer(CustomPacketPayload packet)
 	{
-		ctx.client().execute(() -> packet.handle(new Server(ctx)));
+		FriendlyByteBuf buf = PacketByteBufs.create();
+		packet.write(buf);
+		return buf;
 	}
 
 	public static class Client implements MocapPacketC2S.Client
@@ -44,12 +51,6 @@ public class PacketHandler
 			this.sender = sender;
 		}
 
-		public Client(ServerPlayNetworking.Context ctx)
-		{
-			player = ctx.player();
-			sender = ctx.responseSender();
-		}
-
 		@Override public ServerPlayer getPlayer()
 		{
 			return player;
@@ -57,7 +58,7 @@ public class PacketHandler
 
 		@Override public void respond(MocapPacketS2C packet)
 		{
-			sender.sendPacket(packet);
+			sender.sendPacket(packet.id(), toBuffer(packet));
 		}
 	}
 
@@ -65,14 +66,14 @@ public class PacketHandler
 	{
 		private final PacketSender sender;
 
-		public Server(ClientPlayNetworking.Context ctx)
+		public Server(PacketSender sender)
 		{
-			sender = ctx.responseSender();
+			this.sender = sender;
 		}
 
 		@Override public void respond(MocapPacketC2S packet)
 		{
-			sender.sendPacket(packet);
+			sender.sendPacket(packet.id(), toBuffer(packet));
 		}
 	}
 }

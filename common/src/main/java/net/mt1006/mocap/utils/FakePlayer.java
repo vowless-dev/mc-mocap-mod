@@ -137,12 +137,12 @@ public class FakePlayer extends ServerPlayer
 
 	private static class FakePlayerNetHandler extends ServerGamePacketListenerImpl
 	{
-		private static final net.minecraft.network.Connection DUMMY_CONNECTION = new DummyConnection(PacketFlow.CLIENTBOUND);
+		private static final net.minecraft.network.Connection DUMMY_CONNECTION = new DummyConnection(PacketFlow.SERVERBOUND);
 
 		public FakePlayerNetHandler(MinecraftServer server, ServerPlayer player, GameProfile profile)
 		{
 			//super(server, DUMMY_CONNECTION, player, new CommonListenerCookie(profile, 0, DEFAULT_CLIENT_INFO));
-			super(server, DUMMY_CONNECTION, player, CommonListenerCookie.createInitial(profile, false));
+			super(server, DUMMY_CONNECTION, player, CommonListenerCookie.createInitial(profile));
 		}
 
 		@Override public void tick() { }
@@ -165,8 +165,8 @@ public class FakePlayer extends ServerPlayer
 		@Override public void handleJigsawGenerate(ServerboundJigsawGeneratePacket packet) { }
 		@Override public void handleSelectTrade(ServerboundSelectTradePacket packet) { }
 		@Override public void handleEditBook(ServerboundEditBookPacket packet) { }
-		@Override public void handleEntityTagQuery(ServerboundEntityTagQueryPacket packet) { }
-		@Override public void handleBlockEntityTagQuery(ServerboundBlockEntityTagQueryPacket packet) { }
+		@Override public void handleEntityTagQuery(ServerboundEntityTagQuery packet) { }
+		@Override public void handleBlockEntityTagQuery(ServerboundBlockEntityTagQuery packet) { }
 		@Override public void handleMovePlayer(ServerboundMovePlayerPacket packet) { }
 		@Override public void teleport(double x, double y, double z, float yaw, float pitch) { }
 		@Override public void handlePlayerAction(ServerboundPlayerActionPacket packet) { }
@@ -207,5 +207,8 @@ public class FakePlayer extends ServerPlayer
 			super(packetFlow);
 			new EmbeddedChannel(this);
 		}
+
+		/** It would check protocol of the channel, which is never set. */
+		@Override public void setListener(net.minecraft.network.PacketListener listener) {}
 	}
 }

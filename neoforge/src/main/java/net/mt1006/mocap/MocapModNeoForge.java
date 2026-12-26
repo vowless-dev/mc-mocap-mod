@@ -42,12 +42,12 @@ public class MocapModNeoForge implements MocapModLoaderInterface
 
 	@Override public void sendPacketToClient(ServerPlayer player, MocapPacketS2C packet)
 	{
-		PacketDistributor.sendToPlayer(player, packet);
+		PacketDistributor.PLAYER.with(player).send(packet);
 	}
 
 	@Override public void sendPacketToServer(MocapPacketC2S packet)
 	{
-		PacketDistributor.sendToServer(packet);
+		PacketDistributor.SERVER.noArg().send(packet);
 	}
 
 	@Override public Predicate<CommandSourceStack> requirePermission(String permission, int defaultLevel)

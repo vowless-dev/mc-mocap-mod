@@ -55,7 +55,6 @@ public class MocapReportedBugsTest extends MocapTestBase
 		test("defaultHitting", this::testDefaultHitting);
 		test("physicsPath", this::testPhysicsPath);
 		test("blockTrackingDistance", this::testBlockTrackingDistance);
-		test("playerScale", this::testPlayerScale);
 		test("hiddenEntities", this::testHiddenEntities);
 		test("allowEveryone", this::testAllowEveryone);
 		test("explosion", this::testExplosion);
@@ -258,8 +257,8 @@ public class MocapReportedBugsTest extends MocapTestBase
 		run((server) -> player(server).closeContainer());
 		useOnBlock(new ItemStack(Items.WATER_BUCKET), cauldron);
 		ItemStack shulkerItem = new ItemStack(Items.SHULKER_BOX);
-		shulkerItem.set(net.minecraft.core.component.DataComponents.CONTAINER,
-				net.minecraft.world.item.component.ItemContainerContents.fromItems(List.of(new ItemStack(Items.EMERALD, 9))));
+		shulkerItem.getOrCreateTag().put("BlockEntityTag", net.minecraft.world.ContainerHelper.saveAllItems(new net.minecraft.nbt.CompoundTag(),
+				net.minecraft.core.NonNullList.of(ItemStack.EMPTY, new ItemStack(Items.EMERALD, 9))));
 		useOnBlock(shulkerItem, ground, Direction.UP);
 		ctx.waitTicks(40);
 		save("hoppers");
@@ -438,24 +437,6 @@ public class MocapReportedBugsTest extends MocapTestBase
 		});
 	}
 
-	/** "i've tried using pehkui and minecrafts attribute scale system but it doesnt copy the size" */
-	private void testPlayerScale()
-	{
-		resetPosition();
-		command("mocap recording start");
-		ctx.waitTicks(10);
-		run((server) -> player(server).getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SCALE).setBaseValue(0.5));
-		ctx.waitTicks(10);
-		save("scale");
-		run((server) -> player(server).getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SCALE).setBaseValue(1.0));
-
-		command("mocap playback start scale");
-		ctx.waitTicks(3);
-		check(server((server) -> actor(server).getScale()) == 1.0f, "actor should have normal size at first");
-		ctx.waitTicks(14);
-		check(server((server) -> actor(server).getScale()) == 0.5f, "actor should become smaller");
-	}
-
 	private static final boolean FRONT_TEXT = true;
 
 	/** "is there any way to make the mocap replay show what I wrote in a sign" */
@@ -484,7 +465,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 		ctx.waitTicks(16);
 		check(signText(sign).equals("Hello"), "text should appear in playback, got " + signText(sign));
 		String clientText = ctx.computeOnClient((minecraft) -> ((net.minecraft.world.level.block.entity.SignBlockEntity)minecraft.level.getBlockEntity(sign))
-				.saveWithoutMetadata(minecraft.level.registryAccess()).toString());
+				.saveWithoutMetadata().toString());
 		check(clientText.contains("Hello"), "text should be visible for players, got " + clientText);
 		setAir(sign);
 	}
@@ -834,7 +815,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 
 	private String signText(BlockPos pos)
 	{
-		return server((server) -> sign(server, pos).saveWithoutMetadata(server.registryAccess()).toString().contains("Hello") ? "Hello" : "");
+		return server((server) -> sign(server, pos).saveWithoutMetadata().toString().contains("Hello") ? "Hello" : "");
 	}
 
 	/** "The TNT broke the block while recording, but when I play it back, it's still broken", "why i am getting 4 tnt?" */

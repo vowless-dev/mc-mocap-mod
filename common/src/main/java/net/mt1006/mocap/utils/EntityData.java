@@ -1,19 +1,17 @@
 package net.mt1006.mocap.utils;
 
-import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.world.entity.Entity;
 import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.mixin.fields.*;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
 
 public class EntityData
 {
 	public static final DataIndex<Byte> ENTITY_FLAGS =                                    new DataIndex<>(EntityFields.getDATA_SHARED_FLAGS_ID());
 	public static final DataIndex<Byte> LIVING_ENTITY_FLAGS =                             new DataIndex<>(LivingEntityFields.getDATA_LIVING_ENTITY_FLAGS());
-	public static final DataIndex<List<ParticleOptions>> LIVING_ENTITY_EFFECT_PARTICLES = new DataIndex<>(LivingEntityFields.getDATA_EFFECT_PARTICLES());
+	public static final DataIndex<Integer> LIVING_ENTITY_EFFECT_COLOR = new DataIndex<>(LivingEntityFields.getDATA_EFFECT_COLOR_ID());
 	public static final DataIndex<Boolean> LIVING_ENTITY_EFFECT_AMBIENCE =                new DataIndex<>(LivingEntityFields.getDATA_EFFECT_AMBIENCE_ID());
 	public static final DataIndex<Byte> PLAYER_SKIN_PARTS =                               new DataIndex<>(AvatarFields.getDATA_PLAYER_MODE_CUSTOMISATION());
 	public static final DataIndex<Byte> ABSTRACT_HORSE_FLAGS =                            new DataIndex<>(AbstractHorseFields.getDATA_ID_FLAGS());

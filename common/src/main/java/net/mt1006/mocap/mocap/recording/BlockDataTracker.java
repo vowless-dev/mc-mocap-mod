@@ -203,7 +203,7 @@ public class BlockDataTracker
 
 	private static CompoundTag getData(BlockEntity blockEntity)
 	{
-		return blockEntity.saveWithoutMetadata(blockEntity.getLevel().registryAccess());
+		return blockEntity.saveWithoutMetadata();
 	}
 
 	private static CompoundTag getDefaultData(BlockEntity blockEntity)
@@ -211,7 +211,7 @@ public class BlockDataTracker
 		BlockState blockState = blockEntity.getBlockState();
 		BlockEntity defaultEntity = blockState.getBlock() instanceof EntityBlock block
 				? block.newBlockEntity(blockEntity.getBlockPos(), blockState) : null;
-		return defaultEntity != null ? defaultEntity.saveWithoutMetadata(blockEntity.getLevel().registryAccess()) : new CompoundTag();
+		return defaultEntity != null ? defaultEntity.saveWithoutMetadata() : new CompoundTag();
 	}
 
 	private static CompoundTag withoutTimers(CompoundTag data)

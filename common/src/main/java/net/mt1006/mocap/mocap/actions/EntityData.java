@@ -20,7 +20,7 @@ public class EntityData implements MocapAction
 	// they are either recorded by other actions, controlled by playback or change on their own
 	private static final Set<String> IGNORED = Set.of("Pos", "Motion", "Rotation", "OnGround", "fall_distance", "FallDistance", "Air", "Fire",
 			"PortalCooldown", "TicksFrozen", "HurtTime", "HurtByTimestamp", "DeathTime", "Health", "AbsorptionAmount", "Brain", "Age", "UUID",
-			"Tags", "NoAI", "NoGravity", "Invulnerable", "Passengers", "leash", "Leash", "active_effects", "attributes");
+			"Tags", "NoAI", "NoGravity", "Invulnerable", "Passengers", "leash", "Leash", "active_effects", "attributes", "Attributes");
 
 	private final String changedNbt;
 	private final List<String> removedKeys;

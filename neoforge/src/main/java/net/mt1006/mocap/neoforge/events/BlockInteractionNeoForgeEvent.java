@@ -5,12 +5,12 @@ import net.minecraft.world.entity.player.Player;
 import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.events.BlockInteractionEvent;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 
-@EventBusSubscriber(modid = MocapMod.MOD_ID)
+@Mod.EventBusSubscriber(modid = MocapMod.MOD_ID)
 public class BlockInteractionNeoForgeEvent
 {
 	@SubscribeEvent
@@ -26,7 +26,7 @@ public class BlockInteractionNeoForgeEvent
 		if (!(entity instanceof Player)) { return; }
 
 		BlockInteractionEvent.onBlockPlace((Player)entity,
-				event.getBlockSnapshot().getState(),
+				event.getBlockSnapshot().getReplacedBlock(),
 				event.getPlacedBlock(), event.getPos());
 	}
 
@@ -37,7 +37,7 @@ public class BlockInteractionNeoForgeEvent
 		if (!(entity instanceof Player)) { return; }
 
 		BlockInteractionEvent.onSilentBlockPlace((Player)entity,
-				event.getBlockSnapshot().getState(),
+				event.getBlockSnapshot().getReplacedBlock(),
 				event.getPlacedBlock(), event.getPos());
 	}
 

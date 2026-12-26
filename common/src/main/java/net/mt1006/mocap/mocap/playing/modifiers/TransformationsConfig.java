@@ -127,7 +127,9 @@ public class TransformationsConfig implements MocapTransformationsConfig
 
 	@Override public @Nullable MocapTransformationsConfig modify(FullCommandInfo info, int propertyNodePos)
 	{
-		switch (info.getNode(propertyNodePos))
+		String modifierName = info.getNode(propertyNodePos);
+		if (modifierName == null) { return null; }
+		switch (modifierName)
 		{
 			case "round_block_pos":
 				return withRoundBlockPos(info.getBool("round"));
@@ -148,7 +150,7 @@ public class TransformationsConfig implements MocapTransformationsConfig
 			case "center_offset":
 				return withCenterOffset(new Vec3(info.getDouble("offset_x"), info.getDouble("offset_y"), info.getDouble("offset_z")));
 
-			case null, default:
+			default:
 				return null;
 		}
 	}

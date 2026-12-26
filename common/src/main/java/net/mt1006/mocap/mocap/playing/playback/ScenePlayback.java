@@ -75,15 +75,16 @@ public class ScenePlayback extends Playback
 		};
 		if (element == null) { return null; }
 
-		Vec3 subsceneStartPos = switch (element.getPlayable(info))
+		MocapPlayable playable = element.getPlayable(info);
+		Vec3 subsceneStartPos;
+		if (playable instanceof MocapSceneFile sceneFile)
 		{
-			case MocapSceneFile sceneFile -> getSceneStartPos(info,
+			subsceneStartPos = getSceneStartPos(info,
 					element.getModifiers().getTransformations().getConfig().getSceneCenter(), dataManager.getScene(sceneFile), dataManager);
-			case MocapRecordingFile recordingFile -> dataManager.getRecording(recordingFile).getStartPos();
-			case MocapActiveRecording activeRecording -> activeRecording.getContext().getRecordingData().getStartPos();
-			case null -> throw new NullPointerException("Playable is null");
-			default -> throw new IllegalStateException("Unexpected value: " + element.getPlayable(info));
-		};
+		}
+		else if (playable instanceof MocapRecordingFile recordingFile) { subsceneStartPos = dataManager.getRecording(recordingFile).getStartPos(); }
+		else if (playable instanceof MocapActiveRecording activeRecording) { subsceneStartPos = activeRecording.getContext().getRecordingData().getStartPos(); }
+		else { throw new IllegalStateException("Unexpected value: " + playable); }
 		return element.getModifiers().getTransformations().calculateCenter(subsceneStartPos);
 	}
 

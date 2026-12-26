@@ -1,6 +1,5 @@
 package net.mt1006.mocap.mocap.actions;
 
-import net.minecraft.core.Holder;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -101,10 +100,10 @@ public class Swing implements MocapStateAction
 
 	private static @Nullable Entity getEntityToHit(LivingEntity entity, double rangeMultiplier)
 	{
-		double range = getAttribValueOrDef(entity, Attributes.ENTITY_INTERACTION_RANGE, 4.5) * rangeMultiplier;
+		double range = (entity instanceof Player ? 3.0 : 4.5) * rangeMultiplier;
 
 		Vec3 eyePos = entity.getEyePosition();
-		Vec3 viewVector = entity.calculateViewVector(entity.getXRot(), entity.getYRot()).scale(range);
+		Vec3 viewVector = Vec3.directionFromRotation(entity.getXRot(), entity.getYRot()).scale(range);
 		Vec3 hitVector = eyePos.add(viewVector);
 
 		AABB searchBoundingBox = entity.getBoundingBox().expandTowards(viewVector).inflate(rangeMultiplier);
@@ -148,7 +147,7 @@ public class Swing implements MocapStateAction
 		return closestEntity;
 	}
 
-	private static double getAttribValueOrDef(LivingEntity entity, Holder<Attribute> attribute, double defVal)
+	private static double getAttribValueOrDef(LivingEntity entity, Attribute attribute, double defVal)
 	{
 		AttributeMap attributeMap = entity.getAttributes();
 		return attributeMap.hasAttribute(attribute) ? attributeMap.getValue(attribute) : defVal;

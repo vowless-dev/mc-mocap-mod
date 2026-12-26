@@ -117,7 +117,7 @@ public class SimpleVoiceChatPlugin implements VoicechatPlugin
 
 			// halved for compatibility with Voice Chat Interaction
 			double rms = Math.sqrt(sum / (samples.length / 2.0));
-			return rms > 0.0 ? Math.clamp(20.0 * Math.log10(rms), VoiceInteraction.SILENCE, 0.0) : VoiceInteraction.SILENCE;
+			return rms > 0.0 ? net.minecraft.util.Mth.clamp(20.0 * Math.log10(rms), VoiceInteraction.SILENCE, 0.0) : VoiceInteraction.SILENCE;
 		}
 
 		@Override public void close()

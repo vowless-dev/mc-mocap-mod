@@ -12,8 +12,6 @@ import org.jetbrains.annotations.Nullable;
 public class Scale
 {
 	public static final Scale NORMAL = new Scale(1.0, 1.0);
-	private static final String SCALE_NAME = "mocap_scale";
-	private static final java.util.UUID SCALE_ID = java.util.UUID.nameUUIDFromBytes(SCALE_NAME.getBytes(java.nio.charset.StandardCharsets.UTF_8));
 	public final double playerScale, sceneScale, totalSceneScale;
 
 	private Scale(double playerScale, double sceneScale, double totalSceneScale)
@@ -80,14 +78,8 @@ public class Scale
 		applyToEntity(entity, totalSceneScale);
 	}
 
-	private void applyToEntity(Entity entity, double scale)
-	{
-		if (scale == 1.0 || !(entity instanceof LivingEntity)) { return; }
-
-		AttributeModifier modifier = new AttributeModifier(SCALE_ID, SCALE_NAME, scale - 1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
-		AttributeInstance instance = ((LivingEntity)entity).getAttributes().getInstance(Attributes.SCALE);
-		if (instance != null) { instance.addPermanentModifier(modifier); }
-	}
+	/** Entities can only be scaled since 1.20.5, but positions and blocks still are. */
+	private void applyToEntity(Entity entity, double scale) {}
 
 	public Vec3 applyToPoint(Vec3 point, Vec3 center)
 	{

@@ -97,27 +97,25 @@ public class RecordingTrimmer
 
 	private void addInitialAction(MocapAction action)
 	{
-		switch (action)
+		if (action instanceof EntityUpdate update && update.isHurt()) { return; }
+		if (action instanceof EntityUpdate update && update.isRemoval())
 		{
-			case EntityUpdate update when update.isHurt() -> {}
-			case EntityUpdate update when update.isRemoval() ->
-					initialActions.values().removeIf((a) -> (a instanceof EntityUpdate u && !u.isDismount() && u.getId() == update.getId())
-							|| (a instanceof EntityAction e && e.getId() == update.getId()));
-			case EntityUpdate update when update.isMount() || update.isDismount() -> put("riding", action);
-			case EntityAction entityAction -> addInitialState(entityAction.getId(), entityAction.getAction());
-			case BreakBlock breakBlock -> put(new Object(), breakBlock.toSilentAction());
-			case PlaceBlock placeBlock -> put(new Object(), placeBlock.toSilentAction());
-			case Respawn ignored -> initialActions.values().removeIf((a) -> a instanceof Die);
-			case ChatMessage ignored -> {}
-			case BreakBlockProgress ignored -> {}
-			case Hurt ignored -> {}
-			case Explosion ignored -> {}
-			case Voice ignored -> {}
-			case PickUpItem ignored -> {}
-			case SwingWithoutHit ignored -> {}
-			case ActorMessage ignored -> {}
-			default -> addInitialState(MAIN_ENTITY, action);
+			initialActions.values().removeIf((a) -> (a instanceof EntityUpdate u && !u.isDismount() && u.getId() == update.getId())
+					|| (a instanceof EntityAction e && e.getId() == update.getId()));
 		}
+		else if (action instanceof EntityUpdate update && (update.isMount() || update.isDismount())) { put("riding", action); }
+		else if (action instanceof EntityAction entityAction) { addInitialState(entityAction.getId(), entityAction.getAction()); }
+		else if (action instanceof BreakBlock breakBlock) { put(new Object(), breakBlock.toSilentAction()); }
+		else if (action instanceof PlaceBlock placeBlock) { put(new Object(), placeBlock.toSilentAction()); }
+		else if (action instanceof Respawn) { initialActions.values().removeIf((a) -> a instanceof Die); }
+		else if (!isMomentary(action)) { addInitialState(MAIN_ENTITY, action); }
+	}
+
+	/** They don't matter anymore after they happened. */
+	private static boolean isMomentary(MocapAction action)
+	{
+		return action instanceof ChatMessage || action instanceof BreakBlockProgress || action instanceof Hurt || action instanceof Explosion
+				|| action instanceof Voice || action instanceof PickUpItem || action instanceof SwingWithoutHit || action instanceof ActorMessage;
 	}
 
 	private void addInitialState(int entityId, MocapAction action)

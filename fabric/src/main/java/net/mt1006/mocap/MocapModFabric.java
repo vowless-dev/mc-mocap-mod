@@ -66,12 +66,12 @@ public class MocapModFabric implements ModInitializer, MocapModLoaderInterface
 
 	@Override public void sendPacketToClient(ServerPlayer player, MocapPacketS2C packet)
 	{
-		ServerPlayNetworking.send(player, packet);
+		ServerPlayNetworking.send(player, packet.id(), PacketHandler.toBuffer(packet));
 	}
 
 		@Override public void sendPacketToServer(MocapPacketC2S packet)
 	{
-		ClientPlayNetworking.send(packet);
+		ClientPlayNetworking.send(packet.id(), PacketHandler.toBuffer(packet));
 	}
 	
 	@Override public Predicate<CommandSourceStack> requirePermission(String permission, int defaultLevel)

@@ -58,7 +58,7 @@ public class ActorMessage implements MocapAction
 
 	private static String toJson(Component component)
 	{
-		return ComponentSerialization.CODEC.encodeStart(JsonOps.INSTANCE, component).getOrThrow().toString();
+		return ComponentSerialization.CODEC.encodeStart(JsonOps.INSTANCE, component).getOrThrow(false, (error) -> {}).toString();
 	}
 
 	@Override public void write(Writer writer, MocapRecordingData data)
@@ -70,7 +70,7 @@ public class ActorMessage implements MocapAction
 	@Override public Result execute(MocapActionContext ctx)
 	{
 		if (!ctx.getConfig().getChatPlayback()) { return Result.IGNORED; }
-		Component message = ComponentSerialization.CODEC.parse(JsonOps.INSTANCE, new JsonParser().parse(json)).getOrThrow();
+		Component message = ComponentSerialization.CODEC.parse(JsonOps.INSTANCE, new JsonParser().parse(json)).getOrThrow(false, (error) -> {});
 		MinecraftServer server = ctx.getLevel().getServer();
 
 		String text = replaceNames(server, ctx.getEntity(), message.getString());

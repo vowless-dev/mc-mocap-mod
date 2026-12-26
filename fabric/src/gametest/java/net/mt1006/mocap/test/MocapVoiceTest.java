@@ -42,8 +42,8 @@ public class MocapVoiceTest extends MocapTestBase
 		check(VoiceTestPlugin.longestGap(sounds) < 250, "voice should be smooth, longest gap: " + VoiceTestPlugin.longestGap(sounds) + " ms");
 		check(sounds.stream().filter((s) -> s.volume() > 1000.0).count() >= FRAMES * 0.8, "voice shouldn't be silent");
 		check(sounds.stream().noneMatch((s) -> s.entity().equals(VoiceTestPlugin.NO_ENTITY)), "voice should be assigned to an entity");
-		check(!sounds.getFirst().whispering() && sounds.getLast().whispering(), "whispering should be recorded");
-		check(sounds.getLast().distance() < sounds.getFirst().distance(), "whispering should have shorter range");
+		check(!sounds.get(0).whispering() && sounds.get(sounds.size() - 1).whispering(), "whispering should be recorded");
+		check(sounds.get(sounds.size() - 1).distance() < sounds.get(0).distance(), "whispering should have shorter range");
 
 		command("mocap recordings trim voice 1.0 end voice_trimmed");
 		int trimmed = countFrames("voice_trimmed");

@@ -1,6 +1,5 @@
 package net.mt1006.mocap.voice;
 
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
@@ -21,7 +20,7 @@ public class VoiceInteraction
 	{
 		if (!Settings.VOICE_VIBRATIONS.val || frame.isEnd() || frame.whispering() || entity.isShiftKeyDown()) { return; }
 
-		Holder<GameEvent> event = BuiltInRegistries.GAME_EVENT.getHolder(EVENT_ID).orElse(null);
+		GameEvent event = BuiltInRegistries.GAME_EVENT.getOptional(EVENT_ID).orElse(null);
 		if (event == null) { return; }
 
 		long time = entity.level().getGameTime();

@@ -3,10 +3,10 @@ package net.mt1006.mocap.neoforge.events;
 import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.events.EntityEvent;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 
-@EventBusSubscriber(modid = MocapMod.MOD_ID)
+@Mod.EventBusSubscriber(modid = MocapMod.MOD_ID)
 public class EntityNeoForgeEvent
 {
 	@SubscribeEvent

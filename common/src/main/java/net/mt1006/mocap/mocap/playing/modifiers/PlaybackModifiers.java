@@ -209,12 +209,13 @@ public class PlaybackModifiers implements MocapModifiers
 
 			case "player_name":
 				String playerNameType = info.getNode(propertyNodePos + 1);
+				if (playerNameType == null) { return null; }
 				return switch (playerNameType)
 				{
 					case "inherited" -> withPlayerName(null);
 					case "blank" -> withPlayerName("");
 					case "set" -> withPlayerName(info.getString("player_name"));
-					case null, default -> null;
+					default -> null;
 				};
 
 			case "player_skin":
