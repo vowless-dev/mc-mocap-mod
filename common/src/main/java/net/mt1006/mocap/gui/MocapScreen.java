@@ -197,7 +197,7 @@ public class MocapScreen extends Screen
 			Component label = Component.translatable("mocap.gui.quick." + setting.name(), SettingsList.getValueName(setting.value()));
 			Button button = SettingsList.createOptionButton(setting, half, this::changeSetting);
 			button.setMessage(label);
-			button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(SettingsList.getDescription(setting.name())));
+			button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(SettingsList.getDescription(setting)));
 			button.setPosition(i % 2 == 0 ? left : right, y + (i / 2) * ROW);
 			addRenderableWidget(button);
 		}

@@ -39,7 +39,9 @@ class SettingsList extends ContainerObjectSelectionList<SettingsList.Row>
 			if (!setting.group().equals(group))
 			{
 				group = setting.group();
-				rows.add(new GroupRow(Component.translatable("mocap.gui.settings.group." + group)));
+				rows.add(new GroupRow(setting.addon() != null
+						? Component.translatable("mocap.gui.settings.group.addons", setting.addon())
+						: Component.translatable("mocap.gui.settings.group." + group)));
 			}
 			rows.add(new SettingRow(setting));
 		}
@@ -58,9 +60,11 @@ class SettingsList extends ContainerObjectSelectionList<SettingsList.Row>
 		return x0 + width - 6;
 	}
 
-	static Component getDescription(String settingName)
+	static Component getDescription(GuiClientData.Setting setting)
 	{
-		return Component.translatable("mocap.settings.info.about." + settingName);
+		return setting.description() != null
+				? Component.literal(setting.description()) // sent by the server, addons don't have to be installed on the client
+				: Component.translatable("mocap.settings.info.about." + setting.name());
 	}
 
 	abstract static class Row extends ContainerObjectSelectionList.Entry<Row>
@@ -154,7 +158,7 @@ class SettingsList extends ContainerObjectSelectionList<SettingsList.Row>
 			if (hovered && mouseX < getContentRight() - WIDGET_WIDTH)
 			{
 				Minecraft minecraft = Minecraft.getInstance();
-				if (minecraft.screen != null) { minecraft.screen.setTooltipForNextRenderPass(minecraft.font.split(getDescription(setting.name()), 220)); }
+				if (minecraft.screen != null) { minecraft.screen.setTooltipForNextRenderPass(minecraft.font.split(getDescription(setting), 220)); }
 			}
 		}
 	}

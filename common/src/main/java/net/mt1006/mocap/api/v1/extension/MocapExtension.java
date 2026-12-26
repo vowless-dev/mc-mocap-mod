@@ -41,6 +41,14 @@ public interface MocapExtension
 
 	void registerStateAction(int id, MocapAction.FromReader fromReader, MocapAction.FromEntity fromEntity);
 
+	/**
+	 * Creates a section for this extension in the "addons" category of mocap settings.
+	 * @param id short name used in commands, e.g. {@code "sable"}
+	 * @param title name displayed in the menu, e.g. {@code "Sable"}
+	 * @throws IllegalArgumentException if the ID is wrong or already used
+	 */
+	MocapSettings createSettings(String id, String title);
+
 	void setHeaderSupplier(@Nullable Supplier<MocapRecordingData.ExtensionHeader> headerSupplier);
 
 	/**
