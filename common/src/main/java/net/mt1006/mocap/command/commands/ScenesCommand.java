@@ -3,6 +3,7 @@ package net.mt1006.mocap.command.commands;
 import net.mt1006.mocap.command.ChatButtons;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.datafixers.util.Pair;
@@ -31,7 +32,9 @@ import java.util.List;
 
 public class ScenesCommand
 {
+	private static final int MAX_COPIES = 1000;
 	private static final Command<CommandSourceStack> COMMAND_ADD_TO = CommandUtils.command(ScenesCommand::addTo);
+	private static final Command<CommandSourceStack> COMMAND_ADD_MANY = CommandUtils.command(ScenesCommand::addMany);
 
 	public static LiteralArgumentBuilder<CommandSourceStack> getArgumentBuilder(CommandBuildContext buildContext)
 	{
@@ -48,6 +51,14 @@ public class ScenesCommand
 			then(Commands.argument("to_add", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::playable)).executes(CommandUtils.command(ScenesCommand::addToWithDefaultModifiers)).
 			then(Commands.argument("wait_on_start", DoubleArgumentType.doubleArg(0.0)).executes(COMMAND_ADD_TO).
 			then(CommandUtils.playerArguments(buildContext, COMMAND_ADD_TO))))));
+		commandBuilder.then(Commands.literal("add_many").
+			then(Commands.argument("scene_name", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::scene)).
+			then(Commands.argument("to_add", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::playable)).
+			then(Commands.argument("count", IntegerArgumentType.integer(1, MAX_COPIES)).
+			then(Commands.argument("spacing", DoubleArgumentType.doubleArg()).executes(COMMAND_ADD_MANY).
+			then(Commands.argument("per_row", IntegerArgumentType.integer(1, MAX_COPIES)).executes(COMMAND_ADD_MANY).
+			then(Commands.argument("min_delay", DoubleArgumentType.doubleArg(0.0)).
+			then(Commands.argument("max_delay", DoubleArgumentType.doubleArg(0.0)).executes(COMMAND_ADD_MANY)))))))));
 		commandBuilder.then(Commands.literal("remove_from").
 			then(CommandUtils.withTwoInputArguments(SceneFiles::removeElement, CommandSuggestions::scene, CommandSuggestions::sceneElement, "scene_name", "to_remove")));
 		commandBuilder.then(Commands.literal("modify").
@@ -171,6 +182,41 @@ public class ScenesCommand
 			MocapTimeModifiers timeModifiers = modifiers.getTimeModifiers().withWaitOnStart(MocapTime.fromSeconds(waitOnStart));
 			SceneData.Element element = new SceneData.Element(toAdd, modifiers.withTimeModifiers(timeModifiers));
 			return SceneFiles.addElement(info, name, element);
+		}
+		catch (IllegalArgumentException e) { return info.sendException(e, "error.unable_to_get_argument"); }
+	}
+
+	/** Adds the same recording or scene many times, each copy next to the previous one, e.g. to make an army from one recording. */
+	private static boolean addMany(FullCommandInfo info)
+	{
+		try
+		{
+			String name = info.getString("scene_name");
+			String toAdd = info.getString("to_add");
+			int count = info.getInteger("count");
+			double spacing = info.getDouble("spacing");
+
+			int perRow = count;
+			double minDelay = 0.0, maxDelay = 0.0;
+			try
+			{
+				perRow = info.getInteger("per_row");
+				minDelay = info.getDouble("min_delay");
+				maxDelay = info.getDouble("max_delay");
+			}
+			catch (IllegalArgumentException ignore) {}
+
+			if (minDelay > maxDelay)
+			{
+				info.sendFailure("scenes.add_many.wrong_delay");
+				return false;
+			}
+			if (toAdd.contains("*"))
+			{
+				info.sendFailure("scenes.add_to.multiple.pattern_with_arguments");
+				return false;
+			}
+			return SceneFiles.addMany(info, name, toAdd, count, spacing, perRow, minDelay, maxDelay);
 		}
 		catch (IllegalArgumentException e) { return info.sendException(e, "error.unable_to_get_argument"); }
 	}

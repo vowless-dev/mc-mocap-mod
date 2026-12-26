@@ -119,6 +119,8 @@
   "mocap.scenes.add_to.multiple.error": "§lErreur:§r impossible d'ajouter au moins un des éléments à la scene !",
   "mocap.scenes.add_to.multiple.success": "Tous les éléments ajouté à la scene avec succès",
   "mocap.scenes.add_to.success": "Élement ajouté avec succès à la scene",
+  "mocap.scenes.add_many.success": "%s copies de %s ajoutées à la scène %s",
+  "mocap.scenes.add_many.wrong_delay": "Le délai minimum ne peut pas dépasser le maximum !",
 
   "mocap.scenes.remove_from.error": "§lErreur:§r Impossible de supprimer cet élément de la scene !",
   "mocap.scenes.remove_from.success": "Élement supprimé avec succès de la scene",
