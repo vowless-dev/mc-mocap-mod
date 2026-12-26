@@ -66,6 +66,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 		test("hitting", this::testHitting);
 		test("deduplication", this::testDeduplication);
 		test("army", this::testArmy);
+		test("jumpOverObstacles", this::testJumpOverObstacles);
 		test("actorSettings", this::testActorSettings);
 		test("quotedNbt", this::testQuotedNbt);
 		test("swingWithoutHit", this::testSwingWithoutHit);
@@ -1058,6 +1059,64 @@ public class MocapReportedBugsTest extends MocapTestBase
 		check(countEntities("panda") == 2, "moved recording should still have its own panda, got " + countEntities("panda"));
 		command("mocap settings playback deduplicate_entities false");
 		command("mocap settings recording track_entities @vehicles;@projectiles;@items");
+	}
+
+	/** "theres an obstacle in the way - the player wouldnt just run into it or stop, instead they might jump over it" */
+	private void testJumpOverObstacles()
+	{
+		resetPosition();
+		command("fill ~-5 ~-3 ~-5 ~5 ~-1 ~25 dirt");
+		command("fill ~-5 ~ ~-5 ~5 ~8 ~25 air");
+		Vec3 start = server((server) -> player(server).position());
+		command("tp @s ~ ~ ~ 0 0");
+		command("mocap recording start");
+		ctx.waitTicks(5);
+		ctx.getInput().holdKey((options) -> options.keyUp);
+		ctx.waitTicks(60);
+		ctx.getInput().releaseKey((options) -> options.keyUp);
+		ctx.waitTicks(15);
+		save("runner");
+		double end = server((server) -> player(server).position().z) - start.z;
+		check(end > 8.0, "player should walk forward, moved " + end);
+		run((server) -> player(server).teleportTo(start.x + 4.0, start.y, start.z - 3.0));
+
+		// walls with one and two steps, and one that is too high
+		BlockPos wall = BlockPos.containing(start).offset(0, 0, 4);
+		run((server) -> BlockPos.betweenClosed(wall.offset(-3, 0, 0), wall.offset(3, 0, 0)).forEach((pos) -> player(server).level().setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState())));
+		double[] without = playRunner(start), with;
+		command("mocap settings playback jump_over_obstacles true");
+		with = playRunner(start);
+		System.out.println("JUMP recorded " + end + ", without it " + without[0] + ", with it " + with[0] + ", height " + with[1]);
+		check(without[0] < 4.5, "without the setting it should stop at the wall, got to " + without[0]);
+		check(with[0] > end - 0.5 && with[1] > 0.9, "it should jump over the wall, got to " + with[0] + ", height " + with[1]);
+
+		run((server) -> BlockPos.betweenClosed(wall.offset(-3, 1, 0), wall.offset(3, 1, 0)).forEach((pos) -> player(server).level().setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState())));
+		double[] tooHigh = playRunner(start);
+		check(tooHigh[0] < 4.5 && tooHigh[1] < 0.1, "it shouldn't jump if the wall is too high, got to " + tooHigh[0] + ", height " + tooHigh[1]);
+
+		run((server) -> BlockPos.betweenClosed(wall.offset(-3, 0, 0), wall.offset(3, 1, 0)).forEach((pos) -> player(server).level().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState())));
+		double[] free = playRunner(start);
+		check(free[1] < 0.1, "it shouldn't jump without a reason, height " + free[1]);
+		command("mocap settings playback jump_over_obstacles false");
+	}
+
+	/** Returns how far the actor got and how high it jumped. */
+	private double[] playRunner(Vec3 start)
+	{
+		command("mocap playback start runner");
+		double distance = 0.0, height = 0.0;
+		for (int i = 0; i < 100; i++)
+		{
+			ctx.waitTick();
+			List<FakePlayer> actors = fakePlayers();
+			if (actors.isEmpty()) { break; }
+			distance = actors.get(0).getZ() - start.z;
+			height = Math.max(height, actors.get(0).getY() - start.y);
+			if (i == 24) { ctx.takeScreenshot("jump"); }
+		}
+		command("mocap playback stop_all");
+		ctx.waitTicks(2);
+		return new double[] {distance, height};
 	}
 
 	/** "is there any option to multiply the players", "every recording will start at a random time" */

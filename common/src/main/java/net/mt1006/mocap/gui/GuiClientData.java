@@ -18,7 +18,7 @@ public class GuiClientData
 	public record Playback(String id, String name, int tick, boolean paused, int actors) {}
 	public record Recording(String name, long ticks) {}
 	public record Scene(String name, List<SceneElement> elements) {}
-	public record SceneElement(String name, double delay, double speed, String player) {}
+	public record SceneElement(String name, double delay, double speed, String player, JsonObject modifiers) {}
 	public record Setting(String group, String name, String value, boolean isDefault, @Nullable List<String> options, boolean quoted,
 						  @Nullable String addon, @Nullable String description) {}
 
@@ -33,6 +33,8 @@ public class GuiClientData
 	public static List<Recording> recordings = List.of();
 	public static List<Scene> scenes = List.of();
 	public static List<Setting> settings = List.of();
+	/** Modifiers used for all playbacks started by this player. */
+	public static JsonObject ownModifiers = new JsonObject();
 	private static boolean openWhenStopped = false;
 
 	public static void request(boolean withFiles)
@@ -82,6 +84,7 @@ public class GuiClientData
 		recordings = List.of();
 		scenes = List.of();
 		settings = List.of();
+		ownModifiers = new JsonObject();
 	}
 
 	public static void receive(String str)
@@ -102,6 +105,7 @@ public class GuiClientData
 			scenes = parseList(json, "scenes", scenes, (o) -> new Scene(o.get("name").getAsString(),
 					parseList(o, "elements", List.of(), GuiClientData::parseSceneElement)));
 			settings = parseList(json, "settings", settings, GuiClientData::parseSetting);
+			if (json.has("modifiers")) { ownModifiers = json.getAsJsonObject("modifiers"); }
 		}
 
 		Minecraft minecraft = Minecraft.getInstance();
@@ -119,7 +123,8 @@ public class GuiClientData
 	private static SceneElement parseSceneElement(JsonObject object)
 	{
 		return new SceneElement(object.get("name").getAsString(), object.get("delay").getAsDouble(),
-				object.get("speed").getAsDouble(), object.has("player") ? object.get("player").getAsString() : "");
+				object.get("speed").getAsDouble(), object.has("player") ? object.get("player").getAsString() : "",
+				object.has("modifiers") ? object.getAsJsonObject("modifiers") : new JsonObject());
 	}
 
 	private static Setting parseSetting(JsonObject object)
