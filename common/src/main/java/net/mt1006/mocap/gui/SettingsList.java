@@ -60,6 +60,25 @@ class SettingsList extends ContainerObjectSelectionList<SettingsList.Row>
 		return x0 + width - 6;
 	}
 
+	/** Clicks the button of the setting, for text fields the value is entered at first. */
+	void useRowForTest(String name, String value)
+	{
+		for (Row row : children())
+		{
+			if (!(row instanceof SettingRow settingRow) || !settingRow.setting.name().equals(name)) { continue; }
+			if (settingRow.widgets.get(0) instanceof EditBox editBox) { editBox.setValue(value); }
+			String newValue = value;
+			if (settingRow.setting.options() != null)
+			{
+				List<String> options = settingRow.setting.options();
+				newValue = options.get((options.indexOf(settingRow.setting.value()) + 1) % options.size());
+			}
+			onChange.accept(settingRow.setting, newValue);
+			return;
+		}
+		throw new IllegalArgumentException("No row " + name);
+	}
+
 	static Component getDescription(GuiClientData.Setting setting)
 	{
 		return setting.description() != null
