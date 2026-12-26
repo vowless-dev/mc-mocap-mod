@@ -1117,7 +1117,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 		double[] without = playRunner(start), with;
 		command("mocap settings playback jump_over_obstacles true");
 		with = playRunner(start);
-		System.out.println("JUMP recorded " + end + ", without it " + without[0] + ", with it " + with[0] + ", height " + with[1]);
+		System.out.println("JUMP recorded " + end + ", without it " + without[0] + " height " + without[1] + ", with it " + with[0] + ", height " + with[1]);
 		check(without[0] < 4.5, "without the setting it should stop at the wall, got to " + without[0]);
 		check(with[0] > end - 0.5 && with[1] > 0.9, "it should jump over the wall, got to " + with[0] + ", height " + with[1]);
 
