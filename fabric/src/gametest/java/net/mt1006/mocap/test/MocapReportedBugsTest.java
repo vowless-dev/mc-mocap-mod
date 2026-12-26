@@ -45,6 +45,15 @@ public class MocapReportedBugsTest extends MocapTestBase
 		test("containers", this::testContainers);
 		test("hoppersAndCauldrons", this::testHoppersAndCauldrons);
 		test("entityData", this::testEntityData);
+		test("effectsWater", this::testEffectsWater);
+		test("effectsSand", this::testEffectsSand);
+		test("effectsRedstone", this::testEffectsRedstone);
+		test("effectsButton", this::testEffectsButton);
+		test("effectsPiston", this::testEffectsPiston);
+		test("effectsPlacedRedstone", this::testEffectsPlacedRedstone);
+		test("effectsOthers", this::testEffectsOthers);
+		test("defaultHitting", this::testDefaultHitting);
+		test("physicsPath", this::testPhysicsPath);
 		test("blockTrackingDistance", this::testBlockTrackingDistance);
 		test("playerScale", this::testPlayerScale);
 		test("hiddenEntities", this::testHiddenEntities);
@@ -376,9 +385,10 @@ public class MocapReportedBugsTest extends MocapTestBase
 		save("hidden");
 		check(countVisible("panda") == 1, "panda should be visible before playback");
 
+		command("mocap settings playback hide_recorded_entities false");
 		command("mocap playback start hidden");
 		ctx.waitTicks(8);
-		check(countVisible("panda") == 2, "by default both pandas should be visible, got " + countVisible("panda"));
+		check(countVisible("panda") == 2, "both pandas should be visible when it's disabled, got " + countVisible("panda"));
 		command("mocap playback stop_all");
 		ctx.waitTicks(5);
 
@@ -392,7 +402,6 @@ public class MocapReportedBugsTest extends MocapTestBase
 		check(countVisible("panda") == 1, "real panda should be visible again, got " + countVisible("panda"));
 		check(countEntities("panda") == 1, "played panda should be removed");
 
-		command("mocap settings playback hide_recorded_entities false");
 		command("mocap settings recording track_entities @vehicles;@projectiles;@items");
 		command("kill @e[type=panda]");
 	}
@@ -479,6 +488,339 @@ public class MocapReportedBugsTest extends MocapTestBase
 				.saveWithoutMetadata(minecraft.level.registryAccess()).toString());
 		check(clientText.contains("Hello"), "text should be visible for players, got " + clientText);
 		setAir(sign);
+	}
+
+	private static final int EFFECTS_RADIUS = 11;
+
+	private java.util.Map<BlockPos, BlockState> snapshot(BlockPos center)
+	{
+		return server((server) ->
+		{
+			java.util.Map<BlockPos, BlockState> map = new java.util.LinkedHashMap<>();
+			for (BlockPos pos : BlockPos.betweenClosed(center.offset(-EFFECTS_RADIUS, -1, -EFFECTS_RADIUS), center.offset(EFFECTS_RADIUS, 7, EFFECTS_RADIUS)))
+			{
+				BlockState state = player(server).level().getBlockState(pos);
+				map.put(pos.immutable(), state.is(Blocks.GRASS_BLOCK) ? Blocks.DIRT.defaultBlockState() : state); // it changes on its own
+			}
+			return map;
+		});
+	}
+
+	private static String differences(java.util.Map<BlockPos, BlockState> expected, java.util.Map<BlockPos, BlockState> found)
+	{
+		List<String> list = new java.util.ArrayList<>();
+		expected.forEach((pos, state) -> { if (state != found.get(pos)) { list.add(pos.toShortString() + " should be " + state + " is " + found.get(pos)); } });
+		return list.isEmpty() ? "" : list.size() + ": " + String.join("; ", list.subList(0, Math.min(3, list.size())));
+	}
+
+	private void place(BlockPos pos, BlockState state)
+	{
+		run((server) -> player(server).level().setBlockAndUpdate(pos, state));
+	}
+
+	/** World has to look the same as before recording on playback start, and the same as after recording at the end. */
+	private void testEffects(String name, BlockPos center, Runnable action, int ticks)
+	{
+		// blocks placed by tests aren't connected with each other yet
+		run((server) -> BlockPos.betweenClosed(center.offset(-EFFECTS_RADIUS, 0, -EFFECTS_RADIUS), center.offset(EFFECTS_RADIUS, 7, EFFECTS_RADIUS)).forEach((pos) ->
+		{
+			BlockState state = player(server).level().getBlockState(pos);
+			if (!state.isAir()) { player(server).level().setBlock(pos, Block.updateFromNeighbourShapes(state, player(server).level(), pos), 3); }
+		}));
+		ctx.waitTicks(10);
+		var before = snapshot(center);
+		command("mocap recording start");
+		ctx.waitTicks(15);
+		try { action.run(); }
+		catch (AssertionError e)
+		{
+			save("effects_failed");
+			throw e;
+		}
+		ctx.waitTicks(ticks);
+		var after = snapshot(center);
+		save("effects_" + name);
+
+		for (int i = 1; i <= 2; i++)
+		{
+			command("mocap playback start effects_" + name);
+			ctx.waitTicks(2);
+			String startDifferences = differences(before, snapshot(center));
+			waitFor((server) -> net.mt1006.mocap.mocap.playing.PlaybackManager.playbacks.isEmpty());
+			ctx.waitTicks(3);
+			String endDifferences = differences(after, snapshot(center));
+			System.out.println("EFFECTS " + name + " " + i + ": start '" + startDifferences + "', end '" + endDifferences + "'");
+			check(startDifferences.isEmpty(), "blocks should be restored on playback start, " + startDifferences);
+			check(endDifferences.isEmpty(), "blocks should be the same after playback, " + endDifferences);
+		}
+		run((server) -> BlockPos.betweenClosed(center.offset(-EFFECTS_RADIUS, 0, -EFFECTS_RADIUS), center.offset(EFFECTS_RADIUS, 7, EFFECTS_RADIUS))
+				.forEach((pos) -> player(server).level().setBlock(pos, Blocks.AIR.defaultBlockState(), 2)));
+		ctx.waitTicks(5);
+	}
+
+	private void testEffectsWater()
+	{
+		resetPosition();
+		BlockPos center = blockAt(0, 0, 0);
+		testEffects("water", center, () -> run((server) ->
+		{
+			player(server).teleportTo(player(server).level(), center.getX() + 0.5, center.getY(), center.getZ() + 0.5, Set.of(), 0.0f, 60.0f, true);
+			ItemStack bucket = new ItemStack(Items.WATER_BUCKET);
+			player(server).setItemInHand(InteractionHand.MAIN_HAND, bucket);
+			player(server).gameMode.useItem(player(server), player(server).level(), bucket, InteractionHand.MAIN_HAND);
+		}), 60);
+	}
+
+	private void testEffectsSand()
+	{
+		resetPosition();
+		BlockPos center = blockAt(0, 0, 0), support = blockAt(2, 3, 0);
+		place(support, Blocks.STONE.defaultBlockState());
+		for (int i = 1; i <= 3; i++) { place(support.above(i), Blocks.SAND.defaultBlockState()); }
+		testEffects("sand", center, () -> run((server) -> player(server).gameMode.destroyBlock(support)), 40);
+	}
+
+	private void testEffectsRedstone()
+	{
+		resetPosition();
+		BlockPos center = blockAt(0, 0, 0), lever = blockAt(2, 0, 0);
+		place(lever, Blocks.LEVER.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.ATTACH_FACE, net.minecraft.world.level.block.state.properties.AttachFace.FLOOR));
+		for (int z : new int[] {1, 2, 4, 5}) { place(lever.offset(0, 0, z), Blocks.REDSTONE_WIRE.defaultBlockState()); }
+		place(lever.offset(0, 0, 3), Blocks.REPEATER.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
+		BlockPos lamp = lever.offset(0, 0, 6);
+		place(lamp, Blocks.REDSTONE_LAMP.defaultBlockState());
+		testEffects("redstone", center, () ->
+		{
+			useOnBlock(ItemStack.EMPTY, lever);
+			ctx.waitTicks(15);
+			check(isLit(lamp), "lamp should be turned on while recording");
+		}, 15);
+		resetPosition();
+	}
+
+	private boolean isLit(BlockPos lamp)
+	{
+		return server((server) -> player(server).level().getBlockState(lamp).toString().contains("lit=true"));
+	}
+
+	private void testEffectsButton()
+	{
+		resetPosition();
+		BlockPos center = blockAt(0, 0, 0), button = blockAt(2, 0, 0), lamp = blockAt(2, 0, 2);
+		place(button, Blocks.STONE_BUTTON.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.ATTACH_FACE, net.minecraft.world.level.block.state.properties.AttachFace.FLOOR));
+		place(button.offset(0, 0, 1), Blocks.REDSTONE_WIRE.defaultBlockState());
+		place(lamp, Blocks.REDSTONE_LAMP.defaultBlockState());
+		testEffects("button", center, () ->
+		{
+			useOnBlock(ItemStack.EMPTY, button);
+			ctx.waitTicks(8);
+			check(isLit(lamp), "lamp should be turned on while recording");
+		}, 40);
+
+		// it turns off again, so it has to be checked in the middle too
+		place(button, Blocks.STONE_BUTTON.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.ATTACH_FACE, net.minecraft.world.level.block.state.properties.AttachFace.FLOOR));
+		place(button.offset(0, 0, 1), Blocks.REDSTONE_WIRE.defaultBlockState());
+		place(lamp, Blocks.REDSTONE_LAMP.defaultBlockState());
+		command("mocap playback start effects_button");
+		boolean wasLit = false;
+		for (int i = 0; i < 40; i++)
+		{
+			ctx.waitTick();
+			wasLit |= isLit(lamp);
+		}
+		check(wasLit, "lamp should be turned on in playback");
+		for (BlockPos pos : List.of(lamp, button.offset(0, 0, 1), button)) { setAir(pos); }
+	}
+
+	private void testEffectsPiston()
+	{
+		resetPosition();
+		BlockPos center = blockAt(0, 0, 0), lever = blockAt(2, 0, 0), piston = blockAt(2, 0, 2);
+		place(lever, Blocks.LEVER.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.ATTACH_FACE, net.minecraft.world.level.block.state.properties.AttachFace.FLOOR));
+		place(lever.offset(0, 0, 1), Blocks.REDSTONE_WIRE.defaultBlockState());
+		place(piston, Blocks.STICKY_PISTON.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING, Direction.SOUTH));
+		place(piston.offset(0, 0, 1), Blocks.GOLD_BLOCK.defaultBlockState());
+		place(piston.offset(0, 0, 2), Blocks.STONE.defaultBlockState());
+		testEffects("piston", center, () ->
+		{
+			useOnBlock(ItemStack.EMPTY, lever);
+			ctx.waitTicks(12);
+			check(blockIs(piston.offset(0, 0, 3), Blocks.STONE), "piston should push blocks while recording");
+			useOnBlock(ItemStack.EMPTY, lever);
+			ctx.waitTicks(12);
+			check(blockIs(piston.offset(0, 0, 1), Blocks.GOLD_BLOCK), "piston should pull the block while recording");
+		}, 10);
+	}
+
+	private void testEffectsPlacedRedstone()
+	{
+		resetPosition();
+		BlockPos center = blockAt(0, 0, 0), base = blockAt(2, -1, 0);
+		place(base.offset(0, 1, 1), Blocks.REDSTONE_WIRE.defaultBlockState());
+		place(base.offset(0, 1, 2), Blocks.REDSTONE_LAMP.defaultBlockState());
+		place(base.offset(1, 1, 0), Blocks.PISTON.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING, Direction.EAST));
+		place(base.offset(2, 1, 0), Blocks.GOLD_BLOCK.defaultBlockState());
+		testEffects("placed_redstone", center, () ->
+		{
+			useOnBlock(new ItemStack(Items.REDSTONE_BLOCK), base, Direction.UP);
+			ctx.waitTicks(12);
+			check(isLit(base.offset(0, 1, 2)), "lamp should be turned on while recording");
+			check(blockIs(base.offset(3, 1, 0), Blocks.GOLD_BLOCK), "piston should push the block while recording");
+			run((server) -> player(server).gameMode.destroyBlock(base.above()));
+		}, 20);
+	}
+
+	/** Everything without changing settings. */
+	private void testDefaultHitting()
+	{
+		resetPosition();
+		command("kill @e[type=!player]");
+		command("mocap recording start");
+		ctx.waitTicks(20);
+		ctx.getInput().pressKey((options) -> options.keyAttack);
+		ctx.waitTicks(90);
+		save("default_hit");
+
+		run((server) ->
+		{
+			spawnMob(server(player(server)), "villager", player(server).position().add(0.0, 0.0, 2.0), "target");
+			player(server).teleportTo(player(server).getX() + 5.0, player(server).getY(), player(server).getZ());
+		});
+		command("mocap playback start default_hit");
+		ctx.waitTicks(28);
+		check(isHurt("target"), "actor should hit the villager");
+
+		Vec3 start = server((server) -> actor(server).position());
+		float health = server((server) -> actor(server).getHealth());
+		run((server) -> actor(server).hurtServer(server(player(server)), player(server).damageSources().lava(), 100.0f));
+		check(server((server) -> actor(server).getHealth()) == health, "actor shouldn't be hurt by lava");
+		run((server) -> actor(server).hurtServer(server(player(server)), player(server).damageSources().playerAttack(actor(server)), 5.0f));
+		check(server((server) -> actor(server).getHealth()) == health, "actor shouldn't be hurt by other actors");
+		run((server) -> player(server).attack(actor(server)));
+		ctx.waitTicks(4);
+		float healthAfter = server((server) -> actor(server).getHealth());
+		double distance = server((server) -> actor(server).position()).distanceTo(start);
+		System.out.println("HITTING health " + health + " -> " + healthAfter + ", distance " + distance);
+		check(healthAfter < health, "actor should be hurt by a real player");
+		check(distance > 0.3 && distance < 6.0, "actor should be knocked back, distance " + distance);
+		ctx.waitTicks(30);
+		distance = server((server) -> actor(server).position()).distanceTo(start);
+		check(distance < 0.05, "actor should return to its path, distance " + distance);
+		run((server) -> actor(server).hurtServer(server(player(server)), player(server).damageSources().playerAttack(player(server)), 100.0f));
+		ctx.waitTicks(25);
+		check(fakePlayers().isEmpty(), "actor should be killed by a real player");
+		command("kill @e[type=!player]");
+	}
+
+	private static volatile java.util.Map<Integer, Vec3> samples = null;
+	static
+	{
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register((server) ->
+		{
+			var map = samples;
+			var playbacks = net.mt1006.mocap.mocap.playing.PlaybackManager.playbacks;
+			if (map == null || playbacks.isEmpty()) { return; }
+			server.getPlayerList().getPlayers().get(0).level().players().stream().filter((p) -> p instanceof FakePlayer).findFirst()
+					.ifPresent((p) -> map.put(playbacks.iterator().next().getCurrentTick(), p.position()));
+		});
+	}
+
+	/** How far actors get from the recorded path with "player_physics". */
+	private void testPhysicsPath()
+	{
+		resetPosition();
+		BlockPos center = blockAt(0, 0, 0);
+		for (int x = -1; x <= 1; x++)
+		{
+			for (int i = 0; i < 3; i++) { for (int y = 0; y <= i; y++) { place(center.offset(x, y, 5 + 2 * i), Blocks.STONE.defaultBlockState()); place(center.offset(x, y, 6 + 2 * i), Blocks.STONE.defaultBlockState()); } }
+		}
+		command("gamemode survival @s");
+		command("mocap recording start");
+		ctx.waitTicks(5);
+		ctx.getInput().holdKey((options) -> options.keyUp);
+		ctx.getInput().holdKey((options) -> options.keySprint);
+		ctx.getInput().holdKey((options) -> options.keyJump);
+		ctx.waitTicks(60);
+		ctx.getInput().releaseKey((options) -> options.keyJump);
+		ctx.getInput().releaseKey((options) -> options.keySprint);
+		ctx.getInput().releaseKey((options) -> options.keyUp);
+		ctx.waitTicks(20);
+		Vec3 end = server((server) -> player(server).position());
+		save("physics");
+		command("gamemode creative @s");
+		run((server) -> player(server).teleportTo(5.5, player(server).getY(), 0.5));
+
+		java.util.Map<Integer, Vec3> path = new java.util.HashMap<>();
+		for (String physics : new String[] {"false", "true"})
+		{
+			command("mocap settings advanced player_physics " + physics);
+			command("mocap playback start physics");
+			Vec3 last = null;
+			double max = 0.0;
+			// positions from every server tick, the client can be behind and miss some of them
+			java.util.Map<Integer, Vec3> positions = new java.util.concurrent.ConcurrentHashMap<>();
+			samples = positions;
+			waitFor((server) -> net.mt1006.mocap.mocap.playing.PlaybackManager.playbacks.isEmpty());
+			samples = null;
+			int lastTick = positions.keySet().stream().mapToInt(Integer::intValue).max().orElse(-1);
+			last = positions.get(lastTick);
+			if (physics.equals("false")) { path.putAll(positions); }
+			else
+			{
+				for (var entry : positions.entrySet())
+				{
+					if (path.containsKey(entry.getKey())) { max = Math.max(max, entry.getValue().distanceTo(path.get(entry.getKey()))); }
+				}
+			}
+			System.out.println("PHYSICS " + physics + " ticks " + positions.size() + " of " + (lastTick + 1));
+			check(positions.size() > 50, "positions should be sampled, got " + positions.size());
+			System.out.println("PHYSICS " + physics + ": recorded end " + end + ", actor's end " + last + ", largest distance from the path " + max);
+			check(last.distanceTo(end) < 0.1 && max < 0.01, "actor should follow the recorded path, end " + last + ", distance " + max);
+			command("mocap playback stop_all");
+			ctx.waitTicks(2);
+		}
+
+		// changed world
+		for (int x = -1; x <= 1; x++) { for (int y = 0; y < 5; y++) { place(center.offset(x, y, 3), Blocks.GLASS.defaultBlockState()); } }
+		command("mocap playback start physics");
+		ctx.waitTicks(40);
+		double z = server((server) -> actor(server).getZ());
+		System.out.println("PHYSICS wall: stopped at " + z);
+		check(z < center.getZ() + 3.0, "actor should be stopped by a wall, z " + z);
+		command("mocap playback stop_all");
+		ctx.waitTicks(2);
+		for (int x = -1; x <= 1; x++) { for (int y = 0; y < 5; y++) { setAir(center.offset(x, y, 3)); } }
+		for (int y = -1; y >= -3; y--) { setAir(center.offset(0, y, 0)); }
+		command("mocap playback start physics");
+		ctx.waitTicks(5);
+		double lowest = server((server) -> actor(server).getY());
+		System.out.println("PHYSICS hole: fell to " + lowest + " from " + center.getY());
+		check(lowest < center.getY() - 0.2, "actor should fall into a hole, y " + lowest);
+		command("mocap playback stop_all");
+		place(center.offset(0, -1, 0), Blocks.GRASS_BLOCK.defaultBlockState());
+		place(center.offset(0, -2, 0), Blocks.DIRT.defaultBlockState());
+		place(center.offset(0, -3, 0), Blocks.DIRT.defaultBlockState());
+		run((server) -> BlockPos.betweenClosed(center.offset(-1, 0, 5), center.offset(1, 2, 10)).forEach((pos) -> player(server).level().setBlock(pos, Blocks.AIR.defaultBlockState(), 2)));
+	}
+
+	/** Buildings of other players can't be removed when starting playback. */
+	private void testEffectsOthers()
+	{
+		resetPosition();
+		BlockPos own = blockAt(2, 0, 0), other = blockAt(-4, 0, 0);
+		place(own, Blocks.STONE.defaultBlockState());
+		command("mocap recording start");
+		ctx.waitTicks(10);
+		run((server) -> player(server).gameMode.destroyBlock(own));
+		place(other, Blocks.COBBLESTONE.defaultBlockState());
+		ctx.waitTicks(10);
+		save("effects_others");
+		command("mocap playback start effects_others");
+		check(blockIs(own, Blocks.STONE), "own block should be restored");
+		check(blockIs(other, Blocks.COBBLESTONE), "blocks placed by others shouldn't be removed");
+		ctx.waitTicks(20);
+		check(blockIs(own, Blocks.AIR), "own block should be destroyed again");
+		setAir(other);
 	}
 
 	private static net.minecraft.world.Container container(net.minecraft.server.MinecraftServer server, BlockPos pos)

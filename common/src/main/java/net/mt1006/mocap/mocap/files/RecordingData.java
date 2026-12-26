@@ -309,6 +309,7 @@ public class RecordingData implements MocapRecordingData
 			{
 				blockActions.get(i).initBlocks(ctx);
 			}
+			ctx.restoreBlocks();
 		}
 	}
 

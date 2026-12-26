@@ -25,10 +25,12 @@ public class BlockInteractionEvent
 			{
 				ctx.blockDataTracker.onRemove(player.level(), pos);
 				ctx.addAction(new BreakBlock(blockState, pos));
+				ctx.blockAreaTracker.onPlayerChange(player.level(), pos, blockState.getFluidState().createLegacyBlock());
 				if (otherHalf != null)
 				{
 					BlockState stateAfter = otherHalf.state().getFluidState().createLegacyBlock();
 					ctx.addAction(new PlaceBlockSilently(otherHalf.state(), stateAfter, otherHalf.pos()));
+					ctx.blockAreaTracker.onPlayerChange(player.level(), otherHalf.pos(), stateAfter);
 				}
 			});
 		}
@@ -41,6 +43,7 @@ public class BlockInteractionEvent
 			RecordingManager.byRecordedPlayer(player).forEach((ctx) ->
 			{
 				ctx.addAction(new PlaceBlock(replacedBlock, placedBlock, blockPos));
+				ctx.blockAreaTracker.onPlayerChange(player.level(), blockPos, placedBlock);
 				ctx.blockDataTracker.onPlace(player.level(), blockPos, placedBlock);
 			});
 		}
@@ -50,7 +53,11 @@ public class BlockInteractionEvent
 	{
 		if (RecordingManager.isActive())
 		{
-			RecordingManager.byRecordedPlayer(player).forEach((ctx) -> ctx.addAction(new PlaceBlockSilently(replacedBlock, placedBlock, blockPos)));
+			RecordingManager.byRecordedPlayer(player).forEach((ctx) ->
+			{
+				ctx.addAction(new PlaceBlockSilently(replacedBlock, placedBlock, blockPos));
+				ctx.blockAreaTracker.onPlayerChange(player.level(), blockPos, placedBlock);
+			});
 		}
 	}
 
@@ -59,7 +66,11 @@ public class BlockInteractionEvent
 		if (RecordingManager.isActive() && !usedOnShift(player, doesSneakBypassUse))
 		{
 			boolean isOffHand = (hand == InteractionHand.OFF_HAND);
-			RecordingManager.byRecordedPlayer(player).forEach((ctx) -> ctx.addAction(new RightClickBlock(hitResult, isOffHand)));
+			RecordingManager.byRecordedPlayer(player).forEach((ctx) ->
+			{
+				ctx.addAction(new RightClickBlock(hitResult, isOffHand));
+				ctx.blockAreaTracker.onPlayerChange(player.level(), hitResult.getBlockPos(), null);
+			});
 		}
 	}
 

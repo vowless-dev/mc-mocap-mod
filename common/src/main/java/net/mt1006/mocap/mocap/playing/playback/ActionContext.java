@@ -12,6 +12,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.api.v1.controller.config.MocapPlaybackConfig;
@@ -197,9 +198,8 @@ public class ActionContext implements MocapActionContext
 				// Only snap if they've drifted more than a tiny margin to prevent weird packet micro-jitter
 				if (data.entity.position().distanceToSqr(expectedWorldPos) > 0.0001)
 				{
-					boolean isLiving = data.entity instanceof LivingEntity;
 					boolean isPassenger = data.entity.isPassenger();
-					if (!Settings.PLAYER_PHYSICS.val || !isLiving || isPassenger) {
+					if (!hasPhysics(data.entity) || isPassenger) {
 						data.entity.setPos(expectedWorldPos);
 						data.entity.setDeltaMovement(0, 0, 0);
 					}
@@ -238,7 +238,9 @@ public class ActionContext implements MocapActionContext
 	public void tickKnockback()
 	{
 		Entity actor = mainEntityData.entity;
-		boolean moved = Settings.PLAYER_PHYSICS.val
+		if (hasPhysics(actor)) { tickWithoutMovement(actor); }
+		movedInThisTick = false;
+		boolean moved = hasPhysics(actor)
 				? knockback.tickWithPhysics(actor)
 				: knockback.tick(actor, transformer.transformPos(position));
 		if (!moved) { return; }
@@ -297,6 +299,83 @@ public class ActionContext implements MocapActionContext
 		playerToRemove.getAdvancements().stopListening();
 	}
 
+	private static final double MAX_STEP = 4.0; // it's a teleportation above it
+	private static final double MAX_CORRECTION = 0.25;
+	private static final double MAX_FOLLOWING_DISTANCE = 0.3;
+	private boolean recordedOnGround = true;
+	private boolean movedInThisTick = false;
+
+	private static boolean hasPhysics(Entity entity)
+	{
+		return Settings.PLAYER_PHYSICS.val && entity instanceof FakePlayer && !entity.isSpectator() && !entity.noPhysics;
+	}
+
+	private static void setUsingPhysics(Entity entity, boolean val)
+	{
+		if (entity instanceof FakePlayer fakePlayer) { fakePlayer.usesPhysics = val; }
+	}
+
+	/** Actor doesn't need physics if it's on the recorded path and nothing there is different than it was while recording. */
+	private boolean canFollowRecording(Vec3 oldPos, Vec3 newPos, boolean onGround)
+	{
+		movedInThisTick = true;
+		recordedOnGround = onGround;
+		if (knockback.isFlying()) { return false; }
+		if (newPos.distanceToSqr(oldPos) > MAX_STEP * MAX_STEP) { return true; }
+		if (entity.position().distanceToSqr(oldPos) > MAX_FOLLOWING_DISTANCE * MAX_FOLLOWING_DISTANCE) { return false; }
+
+		AABB box = entity.getBoundingBox().move(newPos.subtract(entity.position())).deflate(0.01);
+		// game reports that a landing player is on ground before it gets there
+		boolean needsGround = onGround && newPos.y - oldPos.y > -0.01;
+		return level.noCollision(entity, box) && (!needsGround || !level.noCollision(entity, box.move(0.0, -0.1, 0.0)));
+	}
+
+	private void tickPhysics(Vec3 finPos, Vec3 recordedVelocity, double intendedDeltaY, boolean onGround)
+	{
+		setUsingPhysics(entity, true);
+		Vec3 delta = finPos.subtract(entity.position());
+
+		// velocity is corrected to get back to the recorded path
+		Vec3 correction = delta.subtract(recordedVelocity);
+		double length = correction.horizontalDistance();
+		double scale = length > MAX_CORRECTION ? MAX_CORRECTION / length : 1.0;
+		Vec3 velocity = knockback.isFlying() ? Vec3.ZERO : recordedVelocity.add(correction.x * scale, 0.0, correction.z * scale);
+
+		double velocityY;
+		if (!onGround)
+		{
+			// jumping, swimming, flying, etc. - follow recorded velocity
+			velocityY = recordedVelocity.y + (Math.abs(correction.y) < 1.0 ? Math.max(-MAX_CORRECTION, Math.min(MAX_CORRECTION, correction.y)) : 0.0);
+		}
+		else
+		{
+			velocityY = entity.getDeltaMovement().y;
+			if (intendedDeltaY > 0.0 && velocityY < 0.0) { velocityY = 0.0; } // walking up the stairs
+		}
+		entity.setNoGravity(!onGround);
+		entity.setDeltaMovement(new Vec3(velocity.x, velocityY, velocity.z));
+
+		if (delta.y > 0.0 && intendedDeltaY > 0.0 && onGround)
+		{
+			entity.move(net.minecraft.world.entity.MoverType.SELF, new Vec3(0.0, Math.min(delta.y, intendedDeltaY + 0.35), 0.0));
+		}
+	}
+
+	/** Recording doesn't contain any movement when the player stands still. */
+	private void tickWithoutMovement(Entity actor)
+	{
+		boolean isElytra = actor instanceof LivingEntity livingActor && livingActor.isFallFlying();
+		if (movedInThisTick || entity != actor || actor.isPassenger() || isElytra) { return; }
+
+		Vec3 finPos = transformer.transformPos(position);
+		if (canFollowRecording(finPos, finPos, recordedOnGround))
+		{
+			setUsingPhysics(actor, false);
+			if (!actor.position().equals(finPos)) { actor.setPos(finPos); }
+		}
+		else { tickPhysics(finPos, Vec3.ZERO, 0.0, recordedOnGround); }
+	}
+
 	@Override public Vec3 getPosition()
 	{
 		return position;
@@ -307,8 +386,9 @@ public class ActionContext implements MocapActionContext
 		boolean isLiving = entity instanceof LivingEntity;
 		boolean isElytra = isLiving && ((LivingEntity)entity).isFallFlying();
 		boolean isPassenger = entity.isPassenger();
-		if (!Settings.PLAYER_PHYSICS.val || !isLiving || isElytra || isPassenger) {
-			Vec3 oldFinPos = transformer.transformPos(position);
+		Vec3 oldFinPos = transformer.transformPos(position);
+		if (!hasPhysics(entity) || isElytra || isPassenger || canFollowRecording(oldFinPos, transformer.transformPos(newPos), entity.onGround())) {
+			setUsingPhysics(entity, false);
 			position = newPos;
 			Vec3 finPos = transformer.transformPos(position);
 			float finRotY = transformRot ? transformer.transformRotation(rotY) : rotY;
@@ -328,40 +408,11 @@ public class ActionContext implements MocapActionContext
 
 			if (ghostPlayer != null && entity == mainEntityData.entity) { ghostPlayer.snapTo(finPos, finRotY, rotX); }
 		} else {
-			Vec3 oldFinPos = transformer.transformPos(position);
 			double intendedDeltaY = newPos.y - position.y;
 			position = newPos;
 			Vec3 finPos = transformer.transformPos(position);
 			float finRotY = transformRot ? transformer.transformRotation(rotY) : rotY;
-
-						Vec3 delta = finPos.subtract(entity.position());
-			Vec3 trueVelocity = finPos.subtract(oldFinPos);
-			boolean recordedOnGround = entity.onGround();
-
-			double newDy;
-			if (!recordedOnGround) {
-				// Airborne (jumping/falling/swimming in recording) -> Strictly follow recorded velocity!
-				newDy = trueVelocity.y;
-				entity.setNoGravity(true);
-			} else {
-				// On ground in recording -> Let physics handle missing floors
-				newDy = entity.getDeltaMovement().y;
-				// Prevent gravity buildup when actively stepping up blocks
-				if (intendedDeltaY > 0 && newDy < 0) {
-					newDy = 0;
-				}
-				entity.setNoGravity(false);
-			}
-
-			// Always enforce recorded horizontal velocity (to simulate movement)
-			entity.setDeltaMovement(new Vec3(trueVelocity.x, newDy, trueVelocity.z));
-			
-			// We only physically move the player via move() if they need a gentle upward nudge 
-			// (like walking upstairs or slabs). Downward plunging is handled purely by the deltaMovement above.
-			if (delta.y > 0 && intendedDeltaY > 0 && recordedOnGround) {
-				delta = new Vec3(0, Math.min(delta.y, intendedDeltaY + 0.35), 0);
-				entity.move(net.minecraft.world.entity.MoverType.SELF, delta);
-			}
+			tickPhysics(finPos, finPos.subtract(oldFinPos), intendedDeltaY, entity.onGround());
 
 			entity.setYRot(finRotY);
 			entity.setXRot(rotX);
