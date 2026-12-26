@@ -1,34 +1,34 @@
 package net.mt1006.mocap.utils;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mojang.authlib.Agent;
 import com.google.common.collect.Iterables;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.GameProfileRepository;
 import com.mojang.authlib.ProfileLookupCallback;
-import com.mojang.authlib.exceptions.MinecraftClientException;
-import com.mojang.authlib.exceptions.MinecraftClientHttpException;
 import com.mojang.authlib.minecraft.MinecraftSessionService;
-import com.mojang.authlib.minecraft.client.MinecraftClient;
 import com.mojang.authlib.properties.Property;
-import com.mojang.authlib.yggdrasil.ProfileResult;
-import com.mojang.authlib.yggdrasil.response.MinecraftProfilePropertiesResponse;
-import com.mojang.util.UndashedUuid;
+import com.mojang.util.UUIDTypeAdapter;
 import net.minecraft.server.MinecraftServer;
 import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.api.v1.controller.config.MocapPlayerNameHandling;
 import net.mt1006.mocap.mocap.settings.Settings;
 import org.jetbrains.annotations.Nullable;
 
-import java.net.MalformedURLException;
-import java.net.Proxy;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
 import java.net.URI;
-import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.Locale;
 import java.util.UUID;
 
 public class ProfileUtils
 {
-	private static final MinecraftClient client = MinecraftClient.unauthenticated(Proxy.NO_PROXY);
+	private static final int TIMEOUT_MS = 5000;
 	private static final ProfileDiskCache diskCache = new ProfileDiskCache();
 	private static final Cache<String, Profile> cache = new Cache<>("profiles - case sensitive", 4096);
 	private static final Cache<String, Profile> cacheInsensitive = new Cache<>("profiles - case insensitive", 4096);
@@ -109,8 +109,8 @@ public class ProfileUtils
 	public static GameProfile createGameProfile(String name, @Nullable Property skin, @Nullable Property customSkin)
 	{
 		GameProfile profile = new GameProfile(UUID.randomUUID(), name);
-		if (skin != null) { profile.getProperties().put(skin.name(), skin); }
-		if (customSkin != null) { profile.getProperties().put(customSkin.name(), customSkin); }
+		if (skin != null) { profile.getProperties().put(skin.getName(), skin); }
+		if (customSkin != null) { profile.getProperties().put(customSkin.getName(), customSkin); }
 		return profile;
 	}
 
@@ -121,10 +121,23 @@ public class ProfileUtils
 		diskCache.clear();
 	}
 
-	private static URL constantURL(String url)
+	/** Authlib of this version can only send requests with an access token. Returns null if there is no such player. */
+	private static @Nullable JsonObject download(String url) throws IOException, RateLimitedException
 	{
-		try { return URI.create(url).toURL(); }
-		catch (MalformedURLException e) { throw new IllegalArgumentException("Invalid URL: " + url, e); }
+		HttpURLConnection connection = (HttpURLConnection)URI.create(url).toURL().openConnection();
+		connection.setConnectTimeout(TIMEOUT_MS);
+		connection.setReadTimeout(TIMEOUT_MS);
+		try
+		{
+			int status = connection.getResponseCode();
+			if (status == 429) { throw new RateLimitedException(); }
+			if (status != 200) { return null; }
+			try (InputStreamReader reader = new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))
+			{
+				return new JsonParser().parse(reader).getAsJsonObject();
+			}
+		}
+		finally { connection.disconnect(); }
 	}
 
 	private static NameAndIdResult fetchNameAndId(GameProfileRepository profileRepository, String playerName)
@@ -132,51 +145,47 @@ public class ProfileUtils
 		if (Settings.USE_AUTHLIB_SERVICES.val)
 		{
 			ProfileLookup profileLookup = new ProfileLookup();
-			profileRepository.findProfilesByNames(new String[]{playerName}, profileLookup);
+			profileRepository.findProfilesByNames(new String[]{playerName}, Agent.MINECRAFT, profileLookup);
 			return new NameAndIdResult(profileLookup.profile);
 		}
 
 		try
 		{
-			return new NameAndIdResult(client.get(
-					constantURL("https://api.mojang.com/users/profiles/minecraft/" + playerName.toLowerCase(Locale.ROOT)),
-					GameProfile.class));
+			JsonObject json = download("https://api.mojang.com/users/profiles/minecraft/" + playerName.toLowerCase(Locale.ROOT));
+			return new NameAndIdResult(json != null
+					? new GameProfile(UUIDTypeAdapter.fromString(json.get("id").getAsString()), json.get("name").getAsString()) : null);
 		}
-		catch (MinecraftClientException e)
-		{
-			boolean rateLimited = (e instanceof MinecraftClientHttpException httpException && httpException.getStatus() == 429);
-			return new NameAndIdResult(null, rateLimited);
-		}
+		catch (RateLimitedException e) { return new NameAndIdResult(null, true); }
+		catch (IOException | RuntimeException e) { return new NameAndIdResult(null); }
 	}
 
 	private static Profile fetchFullProfile(MinecraftSessionService sessionService, GameProfile nameAndId)
 	{
 		if (Settings.USE_AUTHLIB_SERVICES.val)
 		{
-			ProfileResult result = sessionService.fetchProfile(nameAndId.getId(), true);
-
-			return result != null
-					? Profile.withSkin(nameAndId.getName(), Iterables.getFirst(result.profile().getProperties().get("textures"), null))
-					: Profile.withoutSkin(nameAndId.getName());
+			GameProfile profile = sessionService.fillProfileProperties(new GameProfile(nameAndId.getId(), nameAndId.getName()), true);
+			return Profile.withSkin(nameAndId.getName(), Iterables.getFirst(profile.getProperties().get("textures"), null));
 		}
 
 		try
 		{
-			MinecraftProfilePropertiesResponse response = client.get(
-					constantURL("https://sessionserver.mojang.com/session/minecraft/profile/"
-							+ UndashedUuid.toString(nameAndId.getId()) + "?unsigned=false"),
-					MinecraftProfilePropertiesResponse.class);
+			JsonObject json = download("https://sessionserver.mojang.com/session/minecraft/profile/"
+					+ UUIDTypeAdapter.fromUUID(nameAndId.getId()) + "?unsigned=false");
+			if (json != null)
+			{
+				for (JsonElement element : json.getAsJsonArray("properties"))
+				{
+					JsonObject property = element.getAsJsonObject();
+					if (!property.get("name").getAsString().equals("textures")) { continue; }
 
-			return response != null
-					? Profile.withSkin(nameAndId.getName(), Iterables.getFirst(response.properties().get("textures"), null))
-					: Profile.withoutSkin(nameAndId.getName());
-
+					String signature = property.has("signature") ? property.get("signature").getAsString() : null;
+					return Profile.withSkin(nameAndId.getName(), new Property("textures", property.get("value").getAsString(), signature));
+				}
+			}
 		}
-		catch (MinecraftClientException e)
-		{
-			boolean rateLimited = (e instanceof MinecraftClientHttpException httpException && httpException.getStatus() == 429);
-			return rateLimited ? Profile.rateLimited(nameAndId.getName()) : Profile.withoutSkin(nameAndId.getName());
-		}
+		catch (RateLimitedException e) { return Profile.rateLimited(nameAndId.getName()); }
+		catch (IOException | RuntimeException ignored) {}
+		return Profile.withoutSkin(nameAndId.getName());
 	}
 
 	public static @Nullable Profile getFromCache(MocapPlayerNameHandling mode, String name, boolean withSkin)
@@ -207,6 +216,8 @@ public class ProfileUtils
 		}
 		return profile;
 	}
+
+	private static class RateLimitedException extends Exception {}
 
 	private record NameAndIdResult(@Nullable GameProfile val, boolean rateLimited)
 	{
@@ -271,6 +282,6 @@ public class ProfileUtils
 			this.profile = profile;
 		}
 
-		@Override public void onProfileLookupFailed(String profileName, Exception exception) {}
+		@Override public void onProfileLookupFailed(GameProfile profile, Exception exception) {}
 	}
 }

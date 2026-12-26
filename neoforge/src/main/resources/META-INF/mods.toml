@@ -1,5 +1,5 @@
 modLoader="javafml"
-loaderVersion="*"
+loaderVersion="[47,)"
 license="${license}"
 issueTrackerURL="${issue_tracker}"
 
@@ -12,14 +12,8 @@ logoFile="logo.png"
 authors="${mod_author}"
 description='''${mod_description}'''
 
-[[mixins]]
-config="${mod_id}.mixins.json"
-
-[[mixins]]
-config="${mod_id}.neoforge.mixins.json"
-
 [[dependencies.${mod_id}]]
-	modId="neoforge"
+	modId="forge"
 	mandatory=true
 	versionRange="*"
 	ordering="NONE"

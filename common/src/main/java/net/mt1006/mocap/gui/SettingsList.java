@@ -129,7 +129,7 @@ class SettingsList extends ContainerObjectSelectionList<SettingsList.Row>
 				EditBox editBox = new EditBox(Minecraft.getInstance().font, 0, 0, WIDGET_WIDTH - 42, 20, Component.literal(setting.name()));
 				editBox.setMaxLength(1024);
 				editBox.setValue(setting.value());
-				editBox.moveCursorToStart(false);
+				editBox.moveCursorToStart();
 
 				Button setButton = Button.builder(Component.translatable("mocap.gui.set"), (b) -> onChange.accept(setting, editBox.getValue()))
 						.bounds(0, 0, 40, 20).build();

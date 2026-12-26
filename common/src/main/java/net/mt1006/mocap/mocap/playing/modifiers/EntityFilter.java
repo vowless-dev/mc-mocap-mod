@@ -79,7 +79,7 @@ public class EntityFilter implements MocapEntityFilter
 				{
 					if (name.length() == 2) { throw new FilterParserException(); }
 					String namespace = name.substring(0, name.length() - 2);
-					if (!ResourceLocation.isValidNamespace(namespace)) { throw new FilterParserException(); }
+					if (!ResourceLocation.isValidResourceLocation(namespace + ":id")) { throw new FilterParserException(); }
 
 					elements.add(new AllEntitiesElement(exclude, namespace));
 					continue;

@@ -5,10 +5,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.network.MocapPacketC2S;
 import net.mt1006.mocap.network.MocapPacketS2C;
-import net.neoforged.neoforge.network.NetworkRegistry;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.PlayNetworkDirection;
-import net.neoforged.neoforge.network.simple.SimpleChannel;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.simple.SimpleChannel;
 import org.jetbrains.annotations.Nullable;
 
 public class PacketHandler
@@ -19,10 +19,10 @@ public class PacketHandler
 
 	public static void register()
 	{
-		CHANNEL.messageBuilder(MocapPacketC2S.class, 0, PlayNetworkDirection.PLAY_TO_SERVER)
+		CHANNEL.messageBuilder(MocapPacketC2S.class, 0, NetworkDirection.PLAY_TO_SERVER)
 				.encoder(MocapPacketC2S::write).decoder(MocapPacketC2S::new)
-				.consumerMainThread((packet, ctx) -> packet.handle(new Client(ctx.getSender()))).add();
-		CHANNEL.messageBuilder(MocapPacketS2C.class, 1, PlayNetworkDirection.PLAY_TO_CLIENT)
+				.consumerMainThread((packet, ctx) -> packet.handle(new Client(ctx.get().getSender()))).add();
+		CHANNEL.messageBuilder(MocapPacketS2C.class, 1, NetworkDirection.PLAY_TO_CLIENT)
 				.encoder(MocapPacketS2C::write).decoder(MocapPacketS2C::new)
 				.consumerMainThread((packet, ctx) -> packet.handle(new Server())).add();
 	}

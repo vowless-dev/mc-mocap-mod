@@ -2,20 +2,18 @@ package net.mt1006.mocap.network;
 
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.events.PlayerConnectionEvent;
 import net.mt1006.mocap.gui.GuiClientData;
 import net.mt1006.mocap.mocap.playing.skins.CustomClientSkinManager;
-import org.jetbrains.annotations.NotNull;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.UUID;
 
-public class MocapPacketS2C implements CustomPacketPayload
+public class MocapPacketS2C
 {
 	private static final String TYPE_ID = MocapMod.loaderInterface.getLoaderName().toLowerCase(Locale.ROOT) + "_s2c";
 	public static final ResourceLocation ID = new ResourceLocation(MocapMod.MOD_ID, TYPE_ID);
@@ -66,12 +64,7 @@ public class MocapPacketS2C implements CustomPacketPayload
 		}
 	}
 
-	@Override public @NotNull ResourceLocation id()
-	{
-		return ID;
-	}
-
-	@Override public void write(@NotNull FriendlyByteBuf buf)
+	public void write(FriendlyByteBuf buf)
 	{
 		buf.writeInt(version);
 		buf.writeInt(op);

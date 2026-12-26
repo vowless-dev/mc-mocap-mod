@@ -6,12 +6,12 @@ import net.minecraft.client.Minecraft;
 import net.mt1006.mocap.events.LifecycleEvent;
 import net.mt1006.mocap.gui.GuiClientData;
 import net.mt1006.mocap.gui.MocapScreen;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.event.TickEvent;
-import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.common.NeoForge;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.client.event.ClientChatReceivedEvent;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.common.MinecraftForge;
 
 public class MocapClientNeoForge
 {
@@ -23,9 +23,9 @@ public class MocapClientNeoForge
 	public static void init(IEventBus eventBus)
 	{
 		eventBus.addListener(MocapClientNeoForge::onRegisterKeys);
-		NeoForge.EVENT_BUS.addListener(MocapClientNeoForge::onTick);
-		NeoForge.EVENT_BUS.addListener(MocapClientNeoForge::onMessage);
-		NeoForge.EVENT_BUS.addListener(MocapClientNeoForge::onDisconnect);
+		MinecraftForge.EVENT_BUS.addListener(MocapClientNeoForge::onTick);
+		MinecraftForge.EVENT_BUS.addListener(MocapClientNeoForge::onMessage);
+		MinecraftForge.EVENT_BUS.addListener(MocapClientNeoForge::onDisconnect);
 	}
 
 	private static KeyMapping create(String name, int key)

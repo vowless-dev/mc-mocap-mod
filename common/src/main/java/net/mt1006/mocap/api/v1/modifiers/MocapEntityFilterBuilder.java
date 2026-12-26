@@ -46,7 +46,7 @@ public class MocapEntityFilterBuilder
 
 	public MocapEntityFilterBuilder includeNamespace(String namespace)
 	{
-		if (!ResourceLocation.isValidNamespace(namespace)) { throw new ResourceLocationException("Invalid namespace!"); }
+		if (!ResourceLocation.isValidResourceLocation(namespace + ":id")) { throw new ResourceLocationException("Invalid namespace!"); }
 		builder.append(namespace);
 		builder.append(":*");
 		return this;

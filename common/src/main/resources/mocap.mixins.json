@@ -34,7 +34,8 @@
 	"client":
 	[
 		"AbstractClientPlayerMixin",
-		"LivingEntityRendererMixin"
+		"LivingEntityRendererMixin",
+		"SkinManagerMixin"
 	],
 	"injectors": { "defaultRequire": 1 }
 }

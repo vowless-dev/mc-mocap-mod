@@ -6,11 +6,12 @@ import net.mt1006.mocap.neoforge.PacketHandler;
 import net.mt1006.mocap.neoforge.client.MocapClientNeoForge;
 import net.mt1006.mocap.network.MocapPacketC2S;
 import net.mt1006.mocap.network.MocapPacketS2C;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.ModLoadingContext;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.loading.FMLEnvironment;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.ModContainer;
+import net.minecraftforge.fml.ModLoadingContext;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Predicate;
@@ -21,8 +22,9 @@ public class MocapModNeoForge implements MocapModLoaderInterface
 	public static final boolean isDedicatedServer = FMLEnvironment.dist.isDedicatedServer();
 	private final @Nullable ModContainer modContainer;
 
-	public MocapModNeoForge(IEventBus eventBus)
+	public MocapModNeoForge()
 	{
+		IEventBus eventBus = FMLJavaModLoadingContext.get().getModEventBus();
 		ModContainer modContainer = ModLoadingContext.get().getActiveContainer();
 		this.modContainer = modContainer.getModId().equals("minecraft") ? null : modContainer;
 		PacketHandler.register();
@@ -33,7 +35,7 @@ public class MocapModNeoForge implements MocapModLoaderInterface
 
 	@Override public String getLoaderName()
 	{
-		return "NeoForge";
+		return "Forge";
 	}
 
 	@Override public String getModVersion()

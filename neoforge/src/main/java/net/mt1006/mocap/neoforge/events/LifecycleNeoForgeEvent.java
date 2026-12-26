@@ -2,10 +2,10 @@ package net.mt1006.mocap.neoforge.events;
 
 import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.events.LifecycleEvent;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
-import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
 
 @Mod.EventBusSubscriber(modid = MocapMod.MOD_ID)
 public class LifecycleNeoForgeEvent

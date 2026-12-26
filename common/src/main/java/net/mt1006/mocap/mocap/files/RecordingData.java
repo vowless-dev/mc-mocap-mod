@@ -580,8 +580,8 @@ public class RecordingData implements MocapRecordingData
 					if (!textures.isEmpty())
 					{
 						com.mojang.authlib.properties.Property texture = textures.iterator().next();
-						skinValue = texture.value();
-						skinSignature = texture.signature();
+						skinValue = texture.getValue();
+						skinSignature = texture.getSignature();
 					}
 
 				case ONLY_NAME:

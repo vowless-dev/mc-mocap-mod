@@ -40,7 +40,7 @@ public class VoiceTestPlugin implements VoicechatPlugin
 	@Override public void registerEvents(EventRegistration registration)
 	{
 		registration.registerEvent(ClientReceiveSoundEvent.EntitySound.class, (event) ->
-				onSound(event.getId(), event.isWhispering(), event.getDistance(), event.getRawAudio()));
+				onSound(event.getEntityId(), event.isWhispering(), event.getDistance(), event.getRawAudio()));
 		registration.registerEvent(ClientReceiveSoundEvent.LocationalSound.class, (event) ->
 				onSound(NO_ENTITY, false, event.getDistance(), event.getRawAudio()));
 	}

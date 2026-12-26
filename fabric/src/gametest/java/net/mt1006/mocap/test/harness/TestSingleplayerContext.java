@@ -54,7 +54,7 @@ public class TestSingleplayerContext implements AutoCloseable
 		context.runOnClient((minecraft) ->
 		{
 			minecraft.level.disconnect();
-			minecraft.disconnect(new GenericDirtMessageScreen(Component.translatable("menu.savingLevel")));
+			minecraft.clearLevel(new GenericDirtMessageScreen(Component.translatable("menu.savingLevel")));
 			minecraft.setScreen(new TitleScreen());
 		});
 		context.waitTicks(10);

@@ -2,9 +2,9 @@ package net.mt1006.mocap.neoforge.events;
 
 import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.events.EntityEvent;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.event.entity.living.LivingDropsEvent;
 
 @Mod.EventBusSubscriber(modid = MocapMod.MOD_ID)
 public class EntityNeoForgeEvent
@@ -16,7 +16,7 @@ public class EntityNeoForgeEvent
 	}
 
 	@SubscribeEvent
-	public static void onLivingDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event)
+	public static void onLivingDeath(net.minecraftforge.event.entity.living.LivingDeathEvent event)
 	{
 		if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)
 		{

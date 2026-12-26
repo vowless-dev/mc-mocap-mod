@@ -10,10 +10,8 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.*;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.stats.Stat;
 import net.minecraft.tags.DamageTypeTags;
@@ -33,7 +31,6 @@ import java.util.Set;
 // FakePlayer class from Forge
 public class FakePlayer extends ServerPlayer
 {
-	private static final ClientInformation DEFAULT_CLIENT_INFO = ClientInformation.createDefault();
 	public RecordingPlayback playback;
 	public net.mt1006.mocap.mocap.playing.PlaybackDataManager dataManager = null;
 	public String originalName = null;
@@ -44,8 +41,8 @@ public class FakePlayer extends ServerPlayer
 
 	public FakePlayer(ServerLevel level, GameProfile profile, boolean isInvulnerable)
 	{
-		super(level.getServer(), level, profile, DEFAULT_CLIENT_INFO);
-		this.connection = new FakePlayerNetHandler(level.getServer(), this, profile);
+		super(level.getServer(), level, profile);
+		this.connection = new FakePlayerNetHandler(level.getServer(), this);
 		this.isInvulnerable = isInvulnerable;
 
 		((ServerPlayerFields)this).setSpawnInvulnerableTime(0);
@@ -137,12 +134,11 @@ public class FakePlayer extends ServerPlayer
 
 	private static class FakePlayerNetHandler extends ServerGamePacketListenerImpl
 	{
-		private static final net.minecraft.network.Connection DUMMY_CONNECTION = new DummyConnection(PacketFlow.SERVERBOUND);
+		private static final net.minecraft.network.Connection DUMMY_CONNECTION = new DummyConnection(PacketFlow.CLIENTBOUND);
 
-		public FakePlayerNetHandler(MinecraftServer server, ServerPlayer player, GameProfile profile)
+		public FakePlayerNetHandler(MinecraftServer server, ServerPlayer player)
 		{
-			//super(server, DUMMY_CONNECTION, player, new CommonListenerCookie(profile, 0, DEFAULT_CLIENT_INFO));
-			super(server, DUMMY_CONNECTION, player, CommonListenerCookie.createInitial(profile));
+			super(server, DUMMY_CONNECTION, player);
 		}
 
 		@Override public void tick() { }
@@ -207,8 +203,5 @@ public class FakePlayer extends ServerPlayer
 			super(packetFlow);
 			new EmbeddedChannel(this);
 		}
-
-		/** It would check protocol of the channel, which is never set. */
-		@Override public void setListener(net.minecraft.network.PacketListener listener) {}
 	}
 }

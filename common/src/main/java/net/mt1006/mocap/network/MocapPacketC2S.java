@@ -1,19 +1,17 @@
 package net.mt1006.mocap.network;
 
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.events.PlayerConnectionEvent;
 import net.mt1006.mocap.gui.GuiServerData;
 import net.mt1006.mocap.mocap.playing.skins.CustomServerSkinManager;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
 
-public class MocapPacketC2S implements CustomPacketPayload
+public class MocapPacketC2S
 {
 	private static final String TYPE_ID = MocapMod.loaderInterface.getLoaderName().toLowerCase(Locale.ROOT) + "_c2s";
 	public static final ResourceLocation ID = new ResourceLocation(MocapMod.MOD_ID, TYPE_ID);
@@ -53,12 +51,7 @@ public class MocapPacketC2S implements CustomPacketPayload
 		}
 	}
 
-	@Override public @NotNull ResourceLocation id()
-	{
-		return ID;
-	}
-
-	@Override public void write(@NotNull FriendlyByteBuf buf)
+	public void write(FriendlyByteBuf buf)
 	{
 		buf.writeInt(version);
 		buf.writeInt(op);

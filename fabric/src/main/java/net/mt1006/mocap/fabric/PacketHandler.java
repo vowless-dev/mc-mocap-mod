@@ -1,6 +1,5 @@
 package net.mt1006.mocap.fabric;
 
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.FriendlyByteBuf;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -33,7 +32,14 @@ public class PacketHandler
 		});
 	}
 
-	public static FriendlyByteBuf toBuffer(CustomPacketPayload packet)
+	public static FriendlyByteBuf toBuffer(MocapPacketC2S packet)
+	{
+		FriendlyByteBuf buf = PacketByteBufs.create();
+		packet.write(buf);
+		return buf;
+	}
+
+	public static FriendlyByteBuf toBuffer(MocapPacketS2C packet)
 	{
 		FriendlyByteBuf buf = PacketByteBufs.create();
 		packet.write(buf);
@@ -58,7 +64,7 @@ public class PacketHandler
 
 		@Override public void respond(MocapPacketS2C packet)
 		{
-			sender.sendPacket(packet.id(), toBuffer(packet));
+			sender.sendPacket(MocapPacketS2C.ID, toBuffer(packet));
 		}
 	}
 
@@ -73,7 +79,7 @@ public class PacketHandler
 
 		@Override public void respond(MocapPacketC2S packet)
 		{
-			sender.sendPacket(packet.id(), toBuffer(packet));
+			sender.sendPacket(MocapPacketC2S.ID, toBuffer(packet));
 		}
 	}
 }

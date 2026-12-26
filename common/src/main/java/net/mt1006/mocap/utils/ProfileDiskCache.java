@@ -39,7 +39,7 @@ class ProfileDiskCache
 	{
 		load();
 		if (map.size() >= MAX_SIZE) { map.clear(); }
-		map.put(name.toLowerCase(Locale.ROOT), new Entry(name, skin.value(), skin.signature(), System.currentTimeMillis()));
+		map.put(name.toLowerCase(Locale.ROOT), new Entry(name, skin.getValue(), skin.getSignature(), System.currentTimeMillis()));
 		save();
 	}
 

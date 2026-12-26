@@ -123,7 +123,7 @@ class SceneTimeline extends AbstractWidget
 		endDrag();
 	}
 
-	@Override public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY)
+	@Override public boolean mouseScrolled(double mouseX, double mouseY, double scrollY)
 	{
 		setScroll(scroll - (int)Math.signum(scrollY));
 		return true;
