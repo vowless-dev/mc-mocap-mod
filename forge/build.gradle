@@ -1,0 +1,53 @@
+plugins
+{
+	id "net.minecraftforge.gradle" version "${forge_gradle_version}"
+}
+
+minecraft
+{
+	mappings channel: "official", version: minecraft_version
+
+	runs
+	{
+		configureEach { workingDir = layout.projectDirectory.dir("run") }
+		register("client") { args "--mixin.config", "${mod_id}.mixins.json", "--mixin.config", "${mod_id}.forge.mixins.json" }
+		register("server") { args "--nogui", "--mixin.config", "${mod_id}.mixins.json", "--mixin.config", "${mod_id}.forge.mixins.json" }
+	}
+}
+
+repositories
+{
+	minecraft.mavenizer(it)
+	maven fg.forgeMaven
+	maven fg.minecraftLibsMaven
+	mavenCentral()
+	maven
+	{
+		url = "https://maven.maxhenkel.de/repository/public"
+		content { includeGroup "de.maxhenkel.voicechat" }
+	}
+}
+
+jar { manifest.attributes("MixinConfigs": "${mod_id}.mixins.json,${mod_id}.forge.mixins.json") }
+
+dependencies
+{
+	implementation minecraft.dependency("net.minecraftforge:forge:${forge_version}")
+	compileOnly "org.spongepowered:mixin:0.8.5"
+	compileOnly "de.maxhenkel.voicechat:voicechat-api:${voicechat_api_version}"
+}
+
+// Mixin 0.8.5 from this version of Forge doesn't know newer levels
+processResources
+{
+	inputs.property("mixinLevel", "JAVA_17")
+	filesMatching("*.mixins.json") { filter { it.replace("JAVA_21", "JAVA_17") } }
+}
+
+// Forge only finds the mod in development if its classes and resources are in the same directory
+sourceSets.each
+{
+	def dir = layout.buildDirectory.dir("sourcesSets/$it.name")
+	it.output.resourcesDir = dir
+	it.java.destinationDirectory = dir
+}
