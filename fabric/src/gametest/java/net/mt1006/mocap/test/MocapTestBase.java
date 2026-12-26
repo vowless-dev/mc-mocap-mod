@@ -71,7 +71,17 @@ abstract class MocapTestBase implements FabricClientGameTest
 		if (testCount == 0) { return; }
 
 		ctx = context;
-		ctx.runOnClient((minecraft) -> minecraft.options.pauseOnLostFocus = false);
+		ctx.runOnClient((minecraft) ->
+		{
+			minecraft.options.pauseOnLostFocus = false;
+			if (System.getenv("MOCAP_LOW") != null)
+			{
+				// uses less processor time, nobody watches the tests
+				minecraft.options.framerateLimit().set(20);
+				minecraft.options.renderDistance().set(4);
+				minecraft.options.simulationDistance().set(5);
+			}
+		});
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().adjustSettings((state) -> state.setAllowCommands(true)).create())
 		{
 			world = singleplayer;
