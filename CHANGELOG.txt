@@ -1,3 +1,11 @@
+===Version 1.5.4===
+-Added support for Forge.
+-All commands are now available in the GUI - modifiers of recordings, whole scenes and playbacks, armies, recording other players, etc.
+-Settings of extensions can now be different for each recording, with modifier "addon_setting".
+-Added setting "jump_over_obstacles" which makes actors jump over blocks that weren't there while recording (false by default).
+-Fixed recordings with specified duration not being saved automatically.
+-Fixed actors sliding over blocks instead of stopping.
+
 ===Version 1.5.3===
 -Added command to add the same recording to a scene many times, e.g. to make an army - "/mocap scenes add_many", with optional rows and random delays.
 -Extensions can now add their own settings, available in "/mocap settings addons" and in the GUI.

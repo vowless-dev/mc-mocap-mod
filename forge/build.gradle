@@ -1,0 +1,72 @@
+plugins
+{
+	id "net.minecraftforge.gradle" version "${forge_gradle_version}"
+	id "net.minecraftforge.renamer" version "1.1.0"
+}
+
+minecraft
+{
+	mappings channel: "official", version: minecraft_version
+
+	runs
+	{
+		configureEach { workingDir = layout.projectDirectory.dir("run") }
+		register("client") { args "--mixin.config", "${mod_id}.mixins.json", "--mixin.config", "${mod_id}.forge.mixins.json" }
+		register("server") { args "--nogui", "--mixin.config", "${mod_id}.mixins.json", "--mixin.config", "${mod_id}.forge.mixins.json" }
+	}
+}
+
+repositories
+{
+	minecraft.mavenizer(it)
+	maven fg.forgeMaven
+	maven fg.minecraftLibsMaven
+	mavenCentral()
+	maven
+	{
+		url = "https://maven.maxhenkel.de/repository/public"
+		content { includeGroup "de.maxhenkel.voicechat" }
+	}
+}
+
+jar { manifest.attributes("MixinConfigs": "${mod_id}.mixins.json,${mod_id}.forge.mixins.json") }
+
+dependencies
+{
+	implementation minecraft.dependency("net.minecraftforge:forge:${forge_version}")
+	compileOnly "org.spongepowered:mixin:0.8.5"
+	annotationProcessor "org.spongepowered:mixin:0.8.5:processor"
+	compileOnly "de.maxhenkel.voicechat:voicechat-api:${voicechat_api_version}"
+}
+
+// Forge uses SRG names in the game in this version, so names in the jar and in mixins have to be changed
+configurations { srgNames }
+dependencies { srgNames "net.minecraft:mappings_official:1.20.2-20230921.100330:map2srg@tsrg.gz" }
+def srgNames = files(configurations.srgNames)
+
+renamer.enableMixinRefmaps
+{
+	config "${mod_id}.mixins.json"
+	config "${mod_id}.forge.mixins.json"
+	source(sourceSets.main, "${mod_id}.refmap.json")
+	mappings { map = srgNames }
+}
+
+jar
+{
+	archiveClassifier = "official"
+	from(tasks.named("compileJava").map { layout.buildDirectory.file("tmp/compileJava/compileJava-refmap.json") }) { rename { "${mod_id}.refmap.json" } }
+	filesMatching("*.mixins.json") { filter { line -> line.replace('"required": true,', '"required": true, "refmap": "' + mod_id + '.refmap.json",') } }
+}
+
+def allNames = renamer.merge("mergeNames")
+{
+	map srgNames
+	map renamer.mixin.generatedMappings
+}
+
+renamer.classes(tasks.named("jar", Jar))
+{
+	map.from(allNames)
+	output = tasks.named("jar", Jar).flatMap { it.destinationDirectory.file(it.archiveFileName.map { name -> name.replace("-official", "") }) }
+}
