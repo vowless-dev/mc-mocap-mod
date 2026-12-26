@@ -116,7 +116,7 @@ public class ScenePlayback extends Playback
 			if (!scene.stopped) { subscenesStopped = false; }
 		}
 
-		if (subscenesInactive) { finishOrWaitOnEnd(); }
+		if (subscenesInactive && !isEndless()) { finishOrWaitOnEnd(); }
 		if (subscenesStopped) { stop(); }
 	}
 
@@ -145,6 +145,12 @@ public class ScenePlayback extends Playback
 		subscenes.forEach(Playback::loop);
 		tickCounter = 0;
 		finished = false;
+	}
+
+	/** Also if everything in it repeats, as then there's nothing to wait for. */
+	@Override protected boolean isEndless()
+	{
+		return super.isEndless() || (!subscenes.isEmpty() && subscenes.stream().allMatch(Playback::isEndless));
 	}
 
 	@Override protected boolean shouldSelfStop()

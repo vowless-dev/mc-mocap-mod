@@ -6,11 +6,14 @@ import net.mt1006.mocap.mocap.playing.modifiers.EntityFilter;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class Settings
 {
 	private static final SettingFields fields = new SettingFields();
 	private static final SettingGroups groups = new SettingGroups();
+	private static final Map<String, AddonSettings> addonGroups = new LinkedHashMap<>();
 
 	private static final SettingGroups.Group RECORDING = groups.add("recording");
 	private static final SettingGroups.Group PLAYBACK = groups.add("playback");
@@ -117,6 +120,29 @@ public class Settings
 		return groups.groupMap.get(name);
 	}
 
+	public static AddonSettings addAddonGroup(String id, String title)
+	{
+		AddonSettings.checkName(id);
+		if (addonGroups.containsKey(id)) { throw new IllegalArgumentException("Settings already exist: " + id); }
+
+		AddonSettings group = new AddonSettings(id, title, fields);
+		addonGroups.put(id, group);
+		return group;
+	}
+
+	public static Collection<AddonSettings> getAddonGroups()
+	{
+		return addonGroups.values();
+	}
+
+	/** @param namePos position of the command node with name of the setting */
+	private static @Nullable AddonSettings.Setting<?> getAddonSetting(FullCommandInfo info, int namePos)
+	{
+		if (!AddonSettings.CATEGORY.equals(info.getNode(namePos - 2))) { return null; }
+		AddonSettings group = addonGroups.get(info.getNode(namePos - 1));
+		return group != null ? group.getSetting(info.getNode(namePos)) : null;
+	}
+
 	public static boolean list(FullCommandInfo info)
 	{
 		info.sendSuccess("settings.list");
@@ -133,7 +159,8 @@ public class Settings
 			return false;
 		}
 
-		SettingFields.Field<?> field = fields.fieldMap.get(settingName);
+		AddonSettings.Setting<?> addonSetting = getAddonSetting(info, -1);
+		SettingFields.Field<?> field = addonSetting != null ? addonSetting.field : fields.fieldMap.get(settingName);
 		if (field == null)
 		{
 			info.sendFailure("settings.error");
@@ -141,7 +168,7 @@ public class Settings
 		}
 
 		info.sendSuccess("settings.info.name", settingName);
-		info.sendSuccess("settings.info.about", info.getTranslatableComponent("settings.info.about." + settingName));
+		info.sendSuccess("settings.info.about", addonSetting != null ? addonSetting.description : info.getTranslatableComponent("settings.info.about." + settingName));
 		field.printValues(info);
 		return true;
 	}
@@ -155,7 +182,8 @@ public class Settings
 			return false;
 		}
 
-		SettingFields.Field<?> field = fields.fieldMap.get(settingName);
+		AddonSettings.Setting<?> addonSetting = getAddonSetting(info, -2);
+		SettingFields.Field<?> field = addonSetting != null ? addonSetting.field : fields.fieldMap.get(settingName);
 		if (field == null)
 		{
 			info.sendFailure("settings.error");
