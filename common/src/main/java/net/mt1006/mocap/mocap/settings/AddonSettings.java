@@ -2,7 +2,9 @@ package net.mt1006.mocap.mocap.settings;
 
 import net.mt1006.mocap.api.v1.extension.MocapSetting;
 import net.mt1006.mocap.api.v1.extension.MocapSettings;
+import net.mt1006.mocap.api.v1.extension.actions.MocapBasicActionContext;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
+import net.mt1006.mocap.command.io.FullCommandInfo;
 import net.mt1006.mocap.mocap.files.Files;
 import org.jetbrains.annotations.Nullable;
 
@@ -66,8 +68,8 @@ public class AddonSettings implements MocapSettings
 		checkName(field.name);
 		if (settings.containsKey(field.name)) { throw new IllegalArgumentException("Setting already exists: " + field.name); }
 
-		Setting<T> setting = new Setting<>(field, description);
-		fields.addAddonField(CATEGORY + "." + id + "." + field.name, field);
+		Setting<T> setting = new Setting<>(id + "." + field.name, field, description);
+		fields.addAddonField(CATEGORY + "." + setting.key, field);
 		settings.put(field.name, setting);
 		return setting;
 	}
@@ -79,11 +81,13 @@ public class AddonSettings implements MocapSettings
 
 	public static class Setting<T> implements MocapSetting<T>
 	{
+		private final String key;
 		public final SettingFields.Field<T> field;
 		public final String description;
 
-		private Setting(SettingFields.Field<T> field, String description)
+		private Setting(String key, SettingFields.Field<T> field, String description)
 		{
+			this.key = key;
 			this.field = field;
 			this.description = description;
 		}
@@ -96,6 +100,26 @@ public class AddonSettings implements MocapSettings
 		@Override public T get()
 		{
 			return field.val;
+		}
+
+		@Override public T get(MocapBasicActionContext ctx)
+		{
+			String value = ctx.getModifiers().getAddonSettings().get(key);
+			if (value == null) { return get(); }
+			try { return field.parseFromString(value); }
+			catch (Exception e) { return get(); } // e.g. from another version of the addon
+		}
+
+		/** @return unique name, used in scene files */
+		public String getKey()
+		{
+			return key;
+		}
+
+		public @Nullable String valueFromCommand(FullCommandInfo info)
+		{
+			T value = field.parseFromCommand(info);
+			return value != null ? field.valToString(value) : null;
 		}
 
 		@Override public void set(T value)
