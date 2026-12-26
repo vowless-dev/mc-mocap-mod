@@ -1,8 +1,8 @@
 package net.mt1006.mocap.test;
 
-import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
-import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.mt1006.mocap.test.harness.FabricClientGameTest;
+import net.mt1006.mocap.test.harness.ClientGameTestContext;
+import net.mt1006.mocap.test.harness.TestSingleplayerContext;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;

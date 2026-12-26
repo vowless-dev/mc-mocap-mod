@@ -1,8 +1,8 @@
 package net.mt1006.mocap.test;
 
-import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
-import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.mt1006.mocap.test.harness.FabricClientGameTest;
+import net.mt1006.mocap.test.harness.ClientGameTestContext;
+import net.mt1006.mocap.test.harness.TestSingleplayerContext;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.core.BlockPos;
@@ -214,7 +214,7 @@ public class MocapClientTest extends MocapTestBase
 		command("mocap settings playback drop_items_on_death true");
 		command("mocap playback start stand");
 		ctx.waitTicks(5);
-		run((server) -> actor(server).hurtServer(player(server).serverLevel(), player(server).damageSources().playerAttack(player(server)), 100.0f));
+		run((server) -> actor(server).hurt(player(server).damageSources().playerAttack(player(server)), 100.0f));
 		ctx.waitTicks(3);
 		int dropped = server((server) -> player(server).serverLevel().getEntitiesOfClass(ItemEntity.class, player(server).getBoundingBox().inflate(10.0))
 				.stream().filter((e) -> e.getItem().is(Items.DIAMOND)).mapToInt((e) -> e.getItem().getCount()).sum()
@@ -236,7 +236,7 @@ public class MocapClientTest extends MocapTestBase
 			FakePlayer actor = actor(server);
 			Vec3 pos = actor.position();
 			player(server).teleportTo(pos.x + 2.0, pos.y, pos.z);
-			actor.hurtServer(player(server).serverLevel(), player(server).damageSources().playerAttack(player(server)), 1.0f);
+			actor.hurt(player(server).damageSources().playerAttack(player(server)), 1.0f);
 			return pos;
 		}, 8);
 	}

@@ -16,6 +16,7 @@
 		"ServerPlayerGameModeMixin",
 		"SlimeMixin",
 		"TrackedEntityMixin",
+		"fields.ServerPlayerFields",
 		"fields.AbstractArrowFields",
 		"fields.AbstractHorseFields",
 		"fields.AgeableModFields",

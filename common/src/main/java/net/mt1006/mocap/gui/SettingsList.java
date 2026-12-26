@@ -30,7 +30,7 @@ class SettingsList extends ContainerObjectSelectionList<SettingsList.Row>
 
 	void setSettings(List<GuiClientData.Setting> settings)
 	{
-		double scroll = scrollAmount();
+		double scroll = getScrollAmount();
 		List<Row> rows = new ArrayList<>();
 
 		String group = "";
@@ -53,7 +53,7 @@ class SettingsList extends ContainerObjectSelectionList<SettingsList.Row>
 		return width - 14;
 	}
 
-	@Override protected int scrollBarX()
+	@Override protected int getScrollbarPosition()
 	{
 		return getX() + width - 6;
 	}

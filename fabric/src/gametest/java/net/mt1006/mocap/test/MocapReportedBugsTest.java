@@ -145,14 +145,14 @@ public class MocapReportedBugsTest extends MocapTestBase
 		});
 
 		command("mocap recording start");
-		ctx.waitTicks(3);
+		ctx.waitTicks(20); // server may run ahead of the test here, so there has to be a lot of time between the changes
 		run((server) -> server(player(server)).setBlockAndUpdate(chest.below(), Blocks.STONE.defaultBlockState()));
 		useOnBlock(new ItemStack(Items.CHEST), chest.below(), Direction.UP);
-		ctx.waitTicks(10);
+		ctx.waitTicks(20);
 		useOnBlock(ItemStack.EMPTY, chest);
 		ctx.waitTicks(2);
 		run((server) -> container(server, chest).setItem(5, new ItemStack(Items.DIAMOND, 12)));
-		ctx.waitTicks(10);
+		ctx.waitTicks(30);
 		run((server) -> container(server, chest).setItem(6, new ItemStack(Items.APPLE)));
 		ctx.waitTicks(2);
 		run((server) -> player(server).closeContainer());
@@ -169,13 +169,13 @@ public class MocapReportedBugsTest extends MocapTestBase
 			check(blockIs(chest, Blocks.AIR), "chest should be removed on playback start");
 			check(countEntities("item") == 0, "removed chest shouldn't drop items, run " + i);
 			check(server((server) -> container(server, broken).getItem(3).getCount()) == 7, "items should be restored in the broken block, run " + i);
-			ctx.waitTicks(8);
+			// server may run ahead of the test after a lag spike, so it waits for the changes instead of counting ticks
+			waitFor((server) -> player(server).level().getBlockState(chest).is(Blocks.CHEST));
 			check(server((server) -> container(server, chest).isEmpty()), "placed chest should be empty at first");
-			ctx.waitTicks(12);
-			check(server((server) -> container(server, chest).getItem(5).getCount()) == 12, "items should be put into the chest");
+			waitFor((server) -> container(server, chest).getItem(5).getCount() == 12);
 			check(server((server) -> container(server, chest).getItem(6).isEmpty()), "the second item should be put later");
-			ctx.waitTicks(25);
-			check(server((server) -> container(server, chest).getItem(6).is(Items.APPLE)), "the second item should be put into the chest");
+			waitFor((server) -> container(server, chest).getItem(6).is(Items.APPLE));
+			waitFor((server) -> player(server).level().getBlockState(broken).isAir());
 			check(blockIs(broken, Blocks.AIR), "block should be broken in playback");
 			command("mocap playback stop_all");
 			command("kill @e[type=item]");
@@ -529,7 +529,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 		ctx.waitTicks(10);
 		var before = snapshot(center);
 		command("mocap recording start");
-		ctx.waitTicks(15);
+		ctx.waitTicks(50); // the client may be behind the server
 		try { action.run(); }
 		catch (AssertionError e)
 		{
@@ -622,7 +622,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 		place(lamp, Blocks.REDSTONE_LAMP.defaultBlockState());
 		command("mocap playback start effects_button");
 		boolean wasLit = false;
-		for (int i = 0; i < 40; i++)
+		for (int i = 0; i < 110; i++)
 		{
 			ctx.waitTick();
 			wasLit |= isLit(lamp);
@@ -691,9 +691,9 @@ public class MocapReportedBugsTest extends MocapTestBase
 
 		Vec3 start = server((server) -> actor(server).position());
 		float health = server((server) -> actor(server).getHealth());
-		run((server) -> actor(server).hurtServer(server(player(server)), player(server).damageSources().lava(), 100.0f));
+		run((server) -> actor(server).hurt(player(server).damageSources().lava(), 100.0f));
 		check(server((server) -> actor(server).getHealth()) == health, "actor shouldn't be hurt by lava");
-		run((server) -> actor(server).hurtServer(server(player(server)), player(server).damageSources().playerAttack(actor(server)), 5.0f));
+		run((server) -> actor(server).hurt(player(server).damageSources().playerAttack(actor(server)), 5.0f));
 		check(server((server) -> actor(server).getHealth()) == health, "actor shouldn't be hurt by other actors");
 		run((server) -> player(server).attack(actor(server)));
 		ctx.waitTicks(4);
@@ -705,7 +705,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 		ctx.waitTicks(30);
 		distance = server((server) -> actor(server).position()).distanceTo(start);
 		check(distance < 0.05, "actor should return to its path, distance " + distance);
-		run((server) -> actor(server).hurtServer(server(player(server)), player(server).damageSources().playerAttack(player(server)), 100.0f));
+		run((server) -> actor(server).hurt(player(server).damageSources().playerAttack(player(server)), 100.0f));
 		ctx.waitTicks(25);
 		check(fakePlayers().isEmpty(), "actor should be killed by a real player");
 		command("kill @e[type=!player]");

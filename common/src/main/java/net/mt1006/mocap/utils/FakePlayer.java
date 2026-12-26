@@ -21,6 +21,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.portal.TeleportTransition;
+import net.mt1006.mocap.mixin.fields.ServerPlayerFields;
 import net.mt1006.mocap.mocap.playing.playback.RecordingPlayback;
 import net.mt1006.mocap.mocap.settings.Settings;
 import org.jetbrains.annotations.NotNull;
@@ -44,7 +45,7 @@ public class FakePlayer extends ServerPlayer
 		this.connection = new FakePlayerNetHandler(level.getServer(), this, profile);
 		this.isInvulnerable = isInvulnerable;
 
-		this.invulnerableTime = 0;
+		((ServerPlayerFields)this).setSpawnInvulnerableTime(0);
 	}
 
 	@Override public void tick()
@@ -119,12 +120,6 @@ public class FakePlayer extends ServerPlayer
 		}
 	}
 
-	@Override public boolean hasClientLoaded()
-	{
-		// it's necessary for damage playback to work with invulnerability enabled
-		// also when killed by playback it's required for animation to be shown
-		return true;
-	}
 	
 	public void fakeKill()
 	{

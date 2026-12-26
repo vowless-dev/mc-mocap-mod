@@ -41,7 +41,7 @@ class SelectionList extends ObjectSelectionList<SelectionList.Row>
 	void setRows(List<RowData> rows, @Nullable String selectedId)
 	{
 		updating = true;
-		double scroll = scrollAmount();
+		double scroll = getScrollAmount();
 
 		List<Row> newRows = new ArrayList<>(rows.size());
 		Row newSelected = null;
@@ -69,7 +69,7 @@ class SelectionList extends ObjectSelectionList<SelectionList.Row>
 		return width - 14;
 	}
 
-	@Override protected int scrollBarX()
+	@Override protected int getScrollbarPosition()
 	{
 		return getX() + width - 6;
 	}
