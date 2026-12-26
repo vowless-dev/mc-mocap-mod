@@ -101,6 +101,8 @@
 
   "mocap.scenes.add_to.error": "§l錯誤：§r 無法將元素新增至場景！",
   "mocap.scenes.add_to.success": "元素已成功新增至場景",
+  "mocap.scenes.add_many.success": "已將 %s 個 %s 的副本加入場景 %s",
+  "mocap.scenes.add_many.wrong_delay": "最小延遲不能大於最大延遲！",
 
   "mocap.scenes.remove_from.error": "§l錯誤：§r 無法從場景中移除元素！",
   "mocap.scenes.remove_from.success": "元素已成功從場景中移除",

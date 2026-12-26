@@ -30,6 +30,8 @@
 
   "mocap.scenes.add_to.error": "§l错误：§r无法向场景中加入元素！",
   "mocap.scenes.add_to.success": "成功向场景中加入元素",
+  "mocap.scenes.add_many.success": "已将 %s 个 %s 的副本添加到场景 %s",
+  "mocap.scenes.add_many.wrong_delay": "最小延迟不能大于最大延迟！",
 
   "mocap.scenes.remove_from.error": "§l错误：§r无法将元素从场景中移除！",
   "mocap.scenes.remove_from.success": "成功将元素从场景中移除",
