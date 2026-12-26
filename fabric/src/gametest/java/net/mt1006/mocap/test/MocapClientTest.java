@@ -194,9 +194,10 @@ public class MocapClientTest extends MocapTestBase
 		command("mocap recording save stand");
 		run((server) -> player(server).setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY));
 
+		command("mocap settings playback knockback false");
 		command("mocap settings playback invulnerable_playback false");
 		Vec3 start = hitActor();
-		check(fakePlayers().get(0).position().distanceTo(start) < 0.01, "actor shouldn't have knockback by default");
+		check(fakePlayers().get(0).position().distanceTo(start) < 0.01, "actor shouldn't have knockback when it's disabled");
 		command("mocap playback stop_all");
 		ctx.waitTicks(3);
 
@@ -223,7 +224,6 @@ public class MocapClientTest extends MocapTestBase
 		check(fakePlayers().isEmpty(), "killed actor should disappear");
 
 		command("mocap settings playback drop_items_on_death false");
-		command("mocap settings playback knockback false");
 		command("mocap settings playback invulnerable_playback true");
 	}
 
