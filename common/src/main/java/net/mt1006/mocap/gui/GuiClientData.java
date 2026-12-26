@@ -19,7 +19,8 @@ public class GuiClientData
 	public record Recording(String name, long ticks) {}
 	public record Scene(String name, List<SceneElement> elements) {}
 	public record SceneElement(String name, double delay, double speed, String player) {}
-	public record Setting(String group, String name, String value, boolean isDefault, @Nullable List<String> options, boolean quoted) {}
+	public record Setting(String group, String name, String value, boolean isDefault, @Nullable List<String> options, boolean quoted,
+						  @Nullable String addon, @Nullable String description) {}
 
 	public enum RecordingState { NONE, WAITING_FOR_ACTION, RECORDING, WAITING_FOR_DECISION }
 
@@ -131,7 +132,8 @@ public class GuiClientData
 		}
 
 		return new Setting(object.get("group").getAsString(), object.get("name").getAsString(), object.get("value").getAsString(),
-				object.get("default").getAsBoolean(), options, object.get("quoted").getAsBoolean());
+				object.get("default").getAsBoolean(), options, object.get("quoted").getAsBoolean(),
+				object.has("addon") ? object.get("addon").getAsString() : null, object.has("description") ? object.get("description").getAsString() : null);
 	}
 
 	private static RecordingState parseState(String name)

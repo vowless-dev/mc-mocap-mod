@@ -90,9 +90,15 @@ public abstract class Playback
 	{
 		if (stopped) { return false; }
 
+		if (isEndless()) { return false; }
+		return modifiers.getTimeModifiers().getLoop() || !finished;
+	}
+
+	/** Repeats until something else ends, so the parent shouldn't wait for it. */
+	protected boolean isEndless()
+	{
 		MocapTimeModifiers timeModifiers = modifiers.getTimeModifiers();
-		if (timeModifiers.getLoop()) { return !timeModifiers.getWaitForParentEnd(); }
-		return !finished;
+		return timeModifiers.getLoop() && timeModifiers.getWaitForParentEnd();
 	}
 
 	protected boolean shouldExecuteTick()

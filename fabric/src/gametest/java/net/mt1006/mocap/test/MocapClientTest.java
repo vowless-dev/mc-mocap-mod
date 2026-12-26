@@ -269,6 +269,10 @@ public class MocapClientTest extends MocapTestBase
 		command(String.format(Locale.ROOT, "mocap playback start_at stand %f %f %f", pos.x, pos.y, pos.z));
 		ctx.waitTicks(20);
 		ctx.runOnClient((minecraft) -> minecraft.gui.getChat().clearMessages(false));
+		check(!server((server) -> actor(server).getGameProfile().properties().get("mocap:skin_from_file").isEmpty()), "actor should have the skin property");
+		String texture = ctx.computeOnClient((minecraft) -> minecraft.level.players().stream().filter((p) -> p != minecraft.player)
+				.map((p) -> ((net.minecraft.client.player.AbstractClientPlayer)p).getSkin().body().texturePath().toString()).findFirst().orElse(""));
+		check(texture.startsWith("mocap:"), "players should see the skin from the file, got " + texture);
 		ctx.takeScreenshot("skin_from_file");
 		command("mocap playback modifiers reset");
 		command("mocap playback stop_all");

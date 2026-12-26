@@ -66,7 +66,7 @@ public class SimpleVoiceChatPlugin implements VoicechatPlugin
 		double whisperDistance = defaultWhisperDistance * (distance / defaultDistance);
 
 		AudioChannel channel = Settings.SHOW_VOICE_ICON.val
-				? api.createEntityAudioChannel(UUID.randomUUID(), api.fromEntity(entity))
+				? api.createEntityAudioChannel(entity.getUUID(), api.fromEntity(entity)) // older versions find the entity with this ID
 				: api.createLocationalAudioChannel(UUID.randomUUID(), api.fromServerLevel(entity.level()), getPosition(api, entity));
 		if (channel == null) { return null; }
 
