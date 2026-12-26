@@ -52,6 +52,7 @@ public class Settings
 	static final SettingFields.EnumField<MocapPlayerNameHandling> PLAYER_NAME_HANDLING = PLAYBACK.add(fields.add("player_name_handling", MocapPlayerNameHandling.IGNORE_CASING));
 	static final SettingFields.DoubleField HIT_RANGE = PLAYBACK.add(fields.add("hit_range", 1.0));
 	public static final SettingFields.BooleanField KNOCKBACK = PLAYBACK.add(fields.add("knockback", true));
+	public static final SettingFields.BooleanField JUMP_OVER_OBSTACLES = PLAYBACK.add(fields.add("jump_over_obstacles", false));
 	public static final SettingFields.BooleanField DROP_ITEMS_ON_DEATH = PLAYBACK.add(fields.add("drop_items_on_death", false));
 	public static final SettingFields.DoubleField ACTOR_HEALTH = PLAYBACK.add(fields.add("actor_health", 0.0));
 	public static final SettingFields.BooleanField STEP_SOUNDS = PLAYBACK.add(fields.add("step_sounds", true));
@@ -139,8 +140,13 @@ public class Settings
 	private static @Nullable AddonSettings.Setting<?> getAddonSetting(FullCommandInfo info, int namePos)
 	{
 		if (!AddonSettings.CATEGORY.equals(info.getNode(namePos - 2))) { return null; }
-		AddonSettings group = addonGroups.get(info.getNode(namePos - 1));
-		return group != null ? group.getSetting(info.getNode(namePos)) : null;
+		return getAddonSetting(info.getNode(namePos - 1), info.getNode(namePos));
+	}
+
+	public static @Nullable AddonSettings.Setting<?> getAddonSetting(@Nullable String addon, @Nullable String name)
+	{
+		AddonSettings group = addonGroups.get(addon);
+		return group != null ? group.getSetting(name) : null;
 	}
 
 	public static boolean list(FullCommandInfo info)
