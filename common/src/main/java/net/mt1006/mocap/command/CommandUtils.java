@@ -1,5 +1,8 @@
 package net.mt1006.mocap.command;
 
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import net.mt1006.mocap.mocap.settings.Settings;
+import net.mt1006.mocap.mocap.settings.AddonSettings;
 import org.apache.commons.lang3.StringUtils;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
 import com.mojang.brigadier.Command;
@@ -135,6 +138,23 @@ public class CommandUtils
 					suggests(CommandSuggestions.of(CommandSuggestions::entityFilter)).executes(command))));
 		builder.then(Commands.literal("hide_nametag").
 			then(Commands.argument("hide_nametag", BooleanArgument.bool()).executes(command)));
+
+		if (!Settings.getAddonGroups().isEmpty())
+		{
+			LiteralArgumentBuilder<CommandSourceStack> addonSettings = Commands.literal("addon_setting");
+			for (AddonSettings group : Settings.getAddonGroups())
+			{
+				LiteralArgumentBuilder<CommandSourceStack> addon = Commands.literal(group.id);
+				for (AddonSettings.Setting<?> setting : group.getSettings())
+				{
+					RequiredArgumentBuilder<CommandSourceStack, ?> value = Commands.argument("new_value", setting.field.getArgumentType());
+					if (setting.field.getSuggestionProvider() != null) { value.suggests(CommandSuggestions.of(setting.field.getSuggestionProvider())); }
+					addon.then(Commands.literal(setting.getName()).then(Commands.literal("inherited").executes(command)).then(value.executes(command)));
+				}
+				addonSettings.then(addon);
+			}
+			builder.then(addonSettings);
+		}
 
 		if (isScene)
 		{

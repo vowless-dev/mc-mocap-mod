@@ -183,6 +183,9 @@
   "mocap.scenes.element_info.player_as_entity.enabled": "§lPlayer as entity:§r %s",
   "mocap.scenes.element_info.entity_filter.disabled": "§lEntity filter:§r §7§o[disabled]§r",
   "mocap.scenes.element_info.entity_filter.enabled": "§lEntity filter:§r %s",
+  "mocap.scenes.element_info.addon_setting": "§lSetting %s:§r %s",
+  "mocap.scenes.element_info.hide_nametag.enabled": "§lHide nametag:§r yes",
+  "mocap.scenes.element_info.hide_nametag.disabled": "§lHide nametag:§r no",
 
   "mocap.scenes.list_elements": "§lScene elements list:§r",
 

@@ -139,8 +139,13 @@ public class Settings
 	private static @Nullable AddonSettings.Setting<?> getAddonSetting(FullCommandInfo info, int namePos)
 	{
 		if (!AddonSettings.CATEGORY.equals(info.getNode(namePos - 2))) { return null; }
-		AddonSettings group = addonGroups.get(info.getNode(namePos - 1));
-		return group != null ? group.getSetting(info.getNode(namePos)) : null;
+		return getAddonSetting(info.getNode(namePos - 1), info.getNode(namePos));
+	}
+
+	public static @Nullable AddonSettings.Setting<?> getAddonSetting(@Nullable String addon, @Nullable String name)
+	{
+		AddonSettings group = addonGroups.get(addon);
+		return group != null ? group.getSetting(name) : null;
 	}
 
 	public static boolean list(FullCommandInfo info)
