@@ -20,6 +20,7 @@ import net.mt1006.mocap.mocap.playing.playable.SceneFile;
 import net.mt1006.mocap.mocap.playing.playback.PlaybackRoot;
 import net.mt1006.mocap.mocap.recording.RecordingContext;
 import net.mt1006.mocap.mocap.recording.RecordingManager;
+import net.mt1006.mocap.mocap.settings.AddonSettings;
 import net.mt1006.mocap.mocap.settings.SettingFields;
 import net.mt1006.mocap.mocap.settings.SettingGroups;
 import net.mt1006.mocap.mocap.settings.Settings;
@@ -164,25 +165,39 @@ public class GuiServerData
 			SettingGroups.Group group = Settings.getGroup(groupName);
 			if (group == null) { continue; }
 
-			for (SettingFields.Field<?> field : group.fields)
-			{
-				JsonObject object = new JsonObject();
-				object.addProperty("group", groupName);
-				object.addProperty("name", field.name);
-				object.addProperty("value", field.valToString());
-				object.addProperty("default", field.isDefault());
+			for (SettingFields.Field<?> field : group.fields) { array.add(getSetting(groupName, field)); }
+		}
 
-				List<String> options = field.getOptions();
-				if (options != null)
-				{
-					JsonArray optionArray = new JsonArray();
-					options.forEach((option) -> optionArray.add(new JsonPrimitive(option)));
-					object.add("options", optionArray);
-				}
-				object.addProperty("quoted", field instanceof SettingFields.StringField);
+		for (AddonSettings group : Settings.getAddonGroups())
+		{
+			for (AddonSettings.Setting<?> setting : group.getSettings())
+			{
+				// name of the group is also used in the command
+				JsonObject object = getSetting(AddonSettings.CATEGORY + " " + group.id, setting.field);
+				object.addProperty("addon", group.title);
+				object.addProperty("description", setting.description);
 				array.add(object);
 			}
 		}
 		return array;
+	}
+
+	private static JsonObject getSetting(String groupName, SettingFields.Field<?> field)
+	{
+		JsonObject object = new JsonObject();
+		object.addProperty("group", groupName);
+		object.addProperty("name", field.name);
+		object.addProperty("value", field.valToString());
+		object.addProperty("default", field.isDefault());
+
+		List<String> options = field.getOptions();
+		if (options != null)
+		{
+			JsonArray optionArray = new JsonArray();
+			options.forEach((option) -> optionArray.add(new JsonPrimitive(option)));
+			object.add("options", optionArray);
+		}
+		object.addProperty("quoted", field instanceof SettingFields.StringField);
+		return object;
 	}
 }
