@@ -61,6 +61,7 @@ public class MocapClientTest extends MocapTestBase
 		test("skinFromFile", this::testSkinFromFile);
 		test("settingsFile", this::testSettingsFile);
 		test("gui", this::testGui);
+		test("guiPages", this::testGuiPages);
 		test("keybinds", this::testKeybinds);
 	}
 
@@ -436,5 +437,160 @@ public class MocapClientTest extends MocapTestBase
 			if (action instanceof Movement movement) { pos = movement.getNewPosition(data.startPos, pos); }
 		}
 		return pos;
+	}
+
+	/** Every command should be available in the GUI. */
+	private void testGuiPages()
+	{
+		command("mocap recording start");
+		ctx.waitTicks(20);
+		command("mocap recording stop");
+		command("mocap recording save gui_walk");
+		command("mocap scenes add_to gui_scene gui_walk");
+		command("mocap scenes add_to gui_scene gui_walk");
+
+		// modifiers of a single recording
+		ctx.setScreen(() -> new MocapScreen(MocapScreen.Tab.SCENES));
+		ctx.waitTicks(10);
+		selectRow(0, "gui_scene");
+		ctx.waitTicks(3);
+		selectTimelineElement("001-gui_walk");
+		ctx.waitTicks(3);
+		ctx.takeScreenshot("gui_scenes");
+		ctx.clickScreenButton("mocap.gui.element.more");
+		ctx.waitTicks(10);
+		ctx.takeScreenshot("gui_modifiers");
+		pressModifier("loop");
+		setModifier("offset", "1 2.5 3");
+		setModifier("skin_from_player", "Notch");
+		var modifiers = elementModifiers(0);
+		check(modifiers.getTimeModifiers().getLoop(), "first recording should be repeated");
+		check(modifiers.getTransformations().getOffset().distanceTo(new Vec3(1.0, 2.5, 3.0)) < 0.001, "it should be moved, got " + modifiers.getTransformations().getOffset());
+		check("Notch".equals(modifiers.getPlayerSkin().getPath()), "it should have a skin, got " + modifiers.getPlayerSkin().getPath());
+		check(elementModifiers(1).areDefault(), "the other one shouldn't be changed");
+		ctx.takeScreenshot("gui_modifiers_changed");
+
+		// whole scene
+		ctx.clickScreenButton("mocap.gui.tab.scenes");
+		ctx.waitTicks(8);
+		ctx.clickScreenButton("mocap.gui.scenes.all");
+		ctx.waitTicks(10);
+		ctx.takeScreenshot("gui_whole_scene");
+		setModifier("speed", "2");
+		check(elementModifiers(0).getTimeModifiers().getSpeed() == 2.0 && elementModifiers(1).getTimeModifiers().getSpeed() == 2.0, "both should be faster");
+		check(elementModifiers(0).getTimeModifiers().getLoop() && !elementModifiers(1).getTimeModifiers().getLoop(), "other modifiers should stay different");
+
+		// everything played by this player
+		ctx.clickScreenButton("mocap.gui.tab.playing");
+		ctx.waitTicks(8);
+		ctx.takeScreenshot("gui_playing");
+		ctx.clickScreenButton("mocap.gui.playing.modifiers");
+		ctx.waitTicks(10);
+		setModifier("player_name", "Alex");
+		command("mocap play gui_walk");
+		ctx.waitTicks(3);
+		check(server((server) -> actor(server).getGameProfile().name()).equals("Alex"), "own modifiers should be used");
+		command("mocap playback stop_all");
+		ctx.takeScreenshot("gui_own_modifiers");
+		ctx.clickScreenButton("mocap.gui.modifiers.reset");
+		ctx.waitTicks(8);
+
+		// army and other commands
+		ctx.clickScreenButton("mocap.gui.tab.recordings");
+		ctx.waitTicks(8);
+		selectRow(0, "gui_walk");
+		ctx.waitTicks(3);
+		ctx.takeScreenshot("gui_recordings");
+		ctx.clickScreenButton("mocap.gui.army");
+		ctx.waitTicks(8);
+		setField("mocap.gui.field.army.scene", "gui_army");
+		setField("mocap.gui.field.army.count", "6");
+		setField("mocap.gui.field.army.max_delay", "2");
+		ctx.takeScreenshot("gui_army");
+		ctx.clickScreenButton("mocap.gui.army.create");
+		ctx.waitTicks(8);
+		check(sceneElements(".gui_army").size() == 6, "army should have 6 soldiers, got " + sceneElements(".gui_army").size());
+		ctx.clickScreenButton("mocap.gui.other");
+		ctx.waitTicks(8);
+		ctx.clickScreenButton("mocap.gui.other.recording_info");
+		ctx.waitTicks(10);
+		ctx.takeScreenshot("gui_other");
+		String player = server((server) -> server.getPlayerList().getPlayers().get(0).getGameProfile().name());
+		setField("mocap.gui.field.other.player", player);
+		setField("mocap.gui.field.other.duration", "1s");
+		setField("mocap.gui.field.other.save_as", "gui_timed");
+		ctx.clickScreenButton("mocap.gui.other.record_player");
+		ctx.waitTicks(5);
+		command("tp @s ~ ~ ~1"); // recording starts with the first action
+		ctx.waitTicks(35);
+		check(server((server) -> java.nio.file.Files.exists(net.mt1006.mocap.mocap.files.Files.recordingsDirectory.toPath().resolve("gui_timed.mcmocap_rec"))), "recording with a time should be saved");
+		setField("mocap.gui.field.other.tick", "5");
+		ctx.clickScreenButton("mocap.gui.play");
+		ctx.waitTicks(3);
+		check(!fakePlayers().isEmpty(), "play button should start from a tick");
+		command("mocap playback stop_all");
+		ctx.setScreen(() -> null);
+		command("mocap playback modifiers reset");
+	}
+
+	private List<net.mt1006.mocap.api.v1.controller.playable.MocapSceneElement> sceneElements(String scene)
+	{
+		return server((server) ->
+		{
+			net.mt1006.mocap.mocap.files.SceneData data = new net.mt1006.mocap.mocap.files.SceneData();
+			data.load(net.mt1006.mocap.api.v1.io.CommandOutput.DUMMY, net.mt1006.mocap.mocap.playing.playable.SceneFile.get(net.mt1006.mocap.api.v1.io.CommandOutput.DUMMY, scene));
+			return List.copyOf(data.elements);
+		});
+	}
+
+	private net.mt1006.mocap.api.v1.modifiers.MocapModifiers elementModifiers(int pos)
+	{
+		return sceneElements(".gui_scene").get(pos).getModifiers();
+	}
+
+	/** Package-private methods of the GUI are called with reflection, so it stays the same for players. */
+	private static Object call(Object object, String method, Object... args)
+	{
+		for (Class<?> type = object.getClass(); type != null; type = type.getSuperclass())
+		{
+			for (var m : type.getDeclaredMethods())
+			{
+				if (!m.getName().equals(method) || m.getParameterCount() != args.length) { continue; }
+				m.setAccessible(true);
+				try { return m.invoke(object, args); }
+				catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+			}
+		}
+		throw new AssertionError("no method " + method);
+	}
+
+	private void selectRow(int list, String name)
+	{
+		ctx.runOnClient((minecraft) -> call(minecraft.gui.screen(), "selectForTest", name));
+	}
+
+	private void selectTimelineElement(String id)
+	{
+		ctx.runOnClient((minecraft) -> call(minecraft.gui.screen(), "selectElementForTest", id));
+	}
+
+	private void pressModifier(String name)
+	{
+		setModifier(name, null);
+	}
+
+	/** Uses the button of the row, for text it's entered in its field at first. */
+	private void setModifier(String name, String value)
+	{
+		ctx.runOnClient((minecraft) -> call(minecraft.gui.screen(), "useRowForTest", name, value == null ? "" : value));
+		ctx.waitTicks(10);
+	}
+
+	private void setField(String key, String value)
+	{
+		ctx.runOnClient((minecraft) -> minecraft.gui.screen().children().forEach((child) ->
+		{
+			if (child instanceof net.minecraft.client.gui.components.EditBox box && box.getMessage().equals(net.minecraft.network.chat.Component.translatable(key))) { box.setValue(value); }
+		}));
 	}
 }
