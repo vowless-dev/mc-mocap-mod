@@ -1,3 +1,11 @@
+===Version 1.5.3===
+-Added support for Forge.
+-Added command to add the same recording to a scene many times, e.g. to make an army - "/mocap scenes add_many", with optional rows and random delays.
+-Extensions can now add their own settings, available in "/mocap settings addons" and in the GUI.
+-Scenes in which everything loops are now repeated, instead of stopping right away.
+-Fixed "/mocap scenes modify" not working without specifying the element.
+-Fixed recorded voices being silent with Simple Voice Chat 2.5.22 and older.
+
 ===Version 1.5.2===
 -Block changes caused by the player are now recorded - flowing water and lava, redstone, pistons, falling sand, etc. It can be disabled with setting "record_block_effects".
 -Actors now have the name and skin of the recorded player by default ("assign_profile" and "start_as_recorded").
