@@ -1077,7 +1077,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 		command("mocap scenes add_many army soldier 12 2 4");
 		command("mocap playback start .army");
 		ctx.waitTicks(10);
-		List<Vec3> actors = server((server) -> fakePlayers().stream().map(Entity::position).toList());
+		List<Vec3> actors = fakePlayers().stream().map(Entity::position).toList();
 		check(actors.size() == 12, "there should be 12 actors, got " + actors.size());
 		double minX = actors.stream().mapToDouble(Vec3::x).min().orElse(0.0), minZ = actors.stream().mapToDouble(Vec3::z).min().orElse(0.0);
 		for (int i = 0; i < 12; i++)
@@ -1092,18 +1092,15 @@ public class MocapReportedBugsTest extends MocapTestBase
 		command("mocap scenes add_many random soldier 10 1.5 10 1 3");
 		command("mocap playback start .random");
 		ctx.waitTicks(10);
-		List<Vec3> formation = server((server) -> fakePlayers().stream().map(Entity::position).toList());
+		List<Vec3> formation = fakePlayers().stream().map(Entity::position).toList();
 		check(formation.size() == 10, "all of them should be there from the beginning, got " + formation.size());
 		int early = -1, middle = 0, late = 0;
 		for (int i = 0; i < 90; i++)
 		{
 			ctx.waitTick();
-			int moving = server((server) ->
-			{
-				int count = 0;
-				for (int k = 0; k < Math.min(formation.size(), fakePlayers().size()); k++) { if (fakePlayers().get(k).position().distanceTo(formation.get(k)) > 0.2) { count++; } }
-				return count;
-			});
+			List<FakePlayer> soldiers = fakePlayers();
+			int moving = 0;
+			for (int k = 0; k < Math.min(formation.size(), soldiers.size()); k++) { if (soldiers.get(k).position().distanceTo(formation.get(k)) > 0.2) { moving++; } }
 			if (early == -1) { early = moving; }
 			if (moving > 0 && moving < 10) { middle = moving; }
 			late = Math.max(late, moving);
