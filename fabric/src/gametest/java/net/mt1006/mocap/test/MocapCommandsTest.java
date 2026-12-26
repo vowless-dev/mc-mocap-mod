@@ -13,8 +13,11 @@ import net.minecraft.world.level.GameType;
 import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.api.v1.MocapAPI;
 import net.mt1006.mocap.api.v1.extension.MocapExtension;
+import net.mt1006.mocap.api.v1.extension.MocapRecordingData;
 import net.mt1006.mocap.api.v1.extension.MocapSetting;
 import net.mt1006.mocap.api.v1.extension.MocapSettings;
+import net.mt1006.mocap.api.v1.extension.actions.MocapActionContext;
+import net.mt1006.mocap.api.v1.extension.actions.MocapStateAction;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
 import net.mt1006.mocap.gui.GuiClientData;
 import net.mt1006.mocap.gui.MocapScreen;
@@ -36,8 +39,9 @@ public class MocapCommandsTest extends MocapTestBase
 {
 	private static final List<String> CHAT = new CopyOnWriteArrayList<>();
 	private MocapSettings testSettings = null;
-	private MocapSetting<Boolean> switchSetting;
-	private MocapSetting<Double> numberSetting;
+	private static final List<String> USED_VALUES = new CopyOnWriteArrayList<>();
+	private static MocapSetting<Boolean> switchSetting;
+	private static MocapSetting<Double> numberSetting;
 	private MocapSetting<GameType> enumSetting;
 
 	@Override protected void runTests()
@@ -45,6 +49,7 @@ public class MocapCommandsTest extends MocapTestBase
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> CHAT.add(message.getString()));
 		if (testSettings == null) { registerTestAddon(); } // it has to be done before loading a world
 		test("addonSettings", this::testAddonSettings);
+		test("settingsPerRecording", this::testSettingsPerRecording);
 		test("sceneLoops", this::testSceneLoops);
 		test("shortCommands", this::testShortCommands);
 		test("optionalArguments", this::testOptionalArguments);
@@ -58,12 +63,69 @@ public class MocapCommandsTest extends MocapTestBase
 	private void registerTestAddon()
 	{
 		MocapExtension extension = MocapAPI.registerExtension("test_addon", (short)1);
+		extension.registerStateAction(0, (reader, data) -> new TestState(), (entity) -> new TestState());
 		testSettings = extension.createSettings("test", "Test Addon");
 		switchSetting = testSettings.addBoolean("replay_ships", true, "Moves ships too");
 		testSettings.addInteger("max_ships", 5, "How many ships can be moved");
 		numberSetting = testSettings.addDouble("ship_speed", 1.5, "Speed of ships");
 		testSettings.addString("ship_name", "", "Name of new ships");
 		enumSetting = testSettings.addEnum("game_mode", GameType.SURVIVAL, "Just something with a few options");
+	}
+
+	/** Only remembers which value of the setting it got. */
+	private static class TestState implements MocapStateAction
+	{
+		@Override public boolean differs(MocapStateAction previousAction) { return false; }
+		@Override public boolean shouldBeInitialized() { return true; }
+		@Override public void write(Writer writer, MocapRecordingData data) {}
+
+		@Override public Result execute(MocapActionContext ctx)
+		{
+			USED_VALUES.add(switchSetting.get(ctx) + " " + numberSetting.get(ctx));
+			return Result.OK;
+		}
+	}
+
+	private List<String> playAndGetValues(String command)
+	{
+		USED_VALUES.clear();
+		command(command);
+		ctx.waitTicks(5);
+		command("mocap playback stop_all");
+		ctx.waitTicks(2);
+		return USED_VALUES.stream().distinct().sorted().toList();
+	}
+
+	/** "make the settings [...] recording-specific so u can have multiple types" */
+	private void testSettingsPerRecording()
+	{
+		command("mocap settings addons test replay_ships true");
+		command("mocap settings addons test ship_speed 1.5");
+		record("with_state", 20);
+		command("mocap scenes add_to both with_state");
+		command("mocap scenes add_to both with_state");
+		command("mocap scenes modify both 2 addon_setting test replay_ships false");
+		command("mocap scenes modify both 2 addon_setting test ship_speed 4");
+		List<String> values = playAndGetValues("mocap play .both");
+		check(values.equals(List.of("false 4.0", "true 1.5")), "every recording should use its own value, got " + values);
+
+		command("mocap settings addons test replay_ships false");
+		values = playAndGetValues("mocap play .both");
+		check(values.equals(List.of("false 1.5", "false 4.0")), "the other one should use the setting of the world, got " + values);
+
+		CHAT.clear();
+		command("mocap scenes info both 2");
+		ctx.waitTicks(3);
+		check(chatMessages().contains("test.replay_ships") && chatMessages().contains("false"), "it should be listed: " + chatMessages());
+		command("mocap scenes modify both 2 addon_setting test ship_speed inherited");
+		values = playAndGetValues("mocap play .both");
+		check(values.equals(List.of("false 1.5")), "it should be possible to remove it, got " + values);
+
+		// only for the next playbacks of this player
+		command("mocap playback modifiers set addon_setting test replay_ships true");
+		values = playAndGetValues("mocap play with_state");
+		check(values.equals(List.of("true 1.5")), "modifiers of the player should be used, got " + values);
+		command("mocap playback modifiers reset");
 	}
 
 	private void testAddonSettings()
