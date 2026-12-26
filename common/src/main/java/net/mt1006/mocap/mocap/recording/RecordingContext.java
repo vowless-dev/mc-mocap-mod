@@ -287,6 +287,14 @@ public class RecordingContext implements MocapRecordingContext
 		this.requiresSafeDiscard = requiresSafeDiscard;
 		setState(State.WAITING_FOR_DECISION);
 
+		// after death player has to decide, as it could be unintended
+		if (instantSave != null && !requiresSafeDiscard && RecordingManager.saveSingle(CommandOutput.LOGS, this, instantSave, false))
+		{
+			if (source.player != null) { Utils.sendMessage(source.player, "recording.stop.instant_save", instantSave); }
+			RecordingManager.removeContext(this);
+			return;
+		}
+
 		RecordingManager.sendStopMessage((msg) -> Utils.sendMessage(source.player, msg), this, source.player);
 	}
 
