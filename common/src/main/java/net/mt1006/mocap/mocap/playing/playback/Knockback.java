@@ -78,6 +78,11 @@ public class Knockback
 		return offset;
 	}
 
+	public boolean isFlying()
+	{
+		return velocity != Vec3.ZERO;
+	}
+
 	public void reset()
 	{
 		offset = Vec3.ZERO;
