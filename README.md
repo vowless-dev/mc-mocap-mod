@@ -9,6 +9,7 @@ It records:
 - items in hands and armor
 - states like being on fire, being invisible, or glowing
 - placing, breaking and interacting with blocks
+- flowing water, redstone and falling sand
 - nearby entities and riding them
 - chest contents and sign text
 - explosions

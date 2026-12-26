@@ -1,3 +1,14 @@
+===Version 1.5.2===
+-Block changes caused by the player are now recorded - flowing water and lava, redstone, pistons, falling sand, etc. It can be disabled with setting "record_block_effects".
+-Actors now have the name and skin of the recorded player by default ("assign_profile" and "start_as_recorded").
+-Recording now starts right away by default, set "start_instantly" to false to wait for movement.
+-Chat messages are now recorded by default ("chat_recording").
+-Real entities are now hidden by default while their recorded versions are played ("hide_recorded_entities").
+-Actors can now be hurt, killed and knocked back by real players by default, it can be disabled with setting "hurt_by_players". They are still protected from everything else ("invulnerable_playback").
+-Actors now hit other entities by default ("hit_range" and "knockback").
+-Actors now have physics by default ("player_physics") and follow the recorded path precisely with it, but they fall and collide with blocks if the world was changed.
+-Fixed blocks next to pistons sometimes disappearing on playback start.
+
 ===Version 1.5.1===
 -Fixed chests being empty after moving them with mods like Carry On.
 -Fixed right clicks handled by other mods sometimes not being recorded.

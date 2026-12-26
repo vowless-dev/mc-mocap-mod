@@ -8,6 +8,7 @@ import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.state.BlockState;
 import net.mt1006.mocap.api.v1.extension.MocapBlockState;
 import net.mt1006.mocap.api.v1.extension.MocapRecordingData;
+import net.mt1006.mocap.mocap.playing.playback.PreExecuteContext;
 import net.mt1006.mocap.api.v1.extension.actions.MocapAction;
 import net.mt1006.mocap.api.v1.extension.actions.MocapBasicActionContext;
 
@@ -56,7 +57,11 @@ public class BlockStateData implements MocapBlockState
 		Level level = ctx.getLevel();
 		BlockState finBlockState = ctx.getTransformer().transformBlockState(blockState);
 		ctx.getTransformer().transformBlockPos(blockPos, ctx.getConfig().getBlockAllowScaled())
-				.forEach((block) -> placeSingleSilently(level, block, finBlockState));
+				.forEach((block) ->
+				{
+					if (ctx instanceof PreExecuteContext preCtx) { preCtx.restoreBlock(block, finBlockState); }
+					else { placeSingleSilently(level, block, finBlockState); }
+				});
 	}
 
 	private static void placeSingle(Entity entity, Level level, BlockPos blockPos, BlockState blockState)
