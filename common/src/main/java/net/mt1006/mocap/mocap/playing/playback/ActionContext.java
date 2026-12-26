@@ -300,6 +300,9 @@ public class ActionContext implements MocapActionContext
 	private static final double MAX_STEP = 4.0; // it's a teleportation above it
 	private static final double MAX_CORRECTION = 0.25;
 	private static final double MAX_FOLLOWING_DISTANCE = 0.3;
+	private static final double JUMP_VELOCITY = 0.42, JUMP_HEIGHT = 1.2, STEP_HEIGHT = 0.6, MIN_JUMP_SPEED = 0.03;
+	private static final int MAX_JUMP_TICKS = 25;
+	private int jumpTicks = 0;
 	private boolean recordedOnGround = true;
 	private boolean movedInThisTick = false;
 
@@ -339,6 +342,14 @@ public class ActionContext implements MocapActionContext
 		double scale = length > MAX_CORRECTION ? MAX_CORRECTION / length : 1.0;
 		Vec3 velocity = knockback.isFlying() ? Vec3.ZERO : recordedVelocity.add(correction.x * scale, 0.0, correction.z * scale);
 
+		updateJump(velocity);
+		if (jumpTicks > 0)
+		{
+			entity.setNoGravity(false);
+			entity.setDeltaMovement(new Vec3(velocity.x, jumpTicks == 1 ? JUMP_VELOCITY : entity.getDeltaMovement().y, velocity.z));
+			return;
+		}
+
 		double velocityY;
 		if (!onGround)
 		{
@@ -357,6 +368,28 @@ public class ActionContext implements MocapActionContext
 		{
 			entity.move(net.minecraft.world.entity.MoverType.SELF, new Vec3(0.0, Math.min(delta.y, intendedDeltaY + 0.35), 0.0));
 		}
+	}
+
+	/** With "jump_over_obstacles" actors jump over blocks which weren't there while recording. */
+	private void updateJump(Vec3 velocity)
+	{
+		if (jumpTicks > 0)
+		{
+			jumpTicks++;
+			if (jumpTicks > MAX_JUMP_TICKS || (jumpTicks > 2 && entity.onGround())) { jumpTicks = 0; }
+		}
+		if (jumpTicks == 0 && Settings.JUMP_OVER_OBSTACLES.val && entity.onGround() && isObstacleAhead(velocity)) { jumpTicks = 1; }
+	}
+
+	/** Only for obstacles that players can jump on, lower ones don't need a jump. */
+	private boolean isObstacleAhead(Vec3 velocity)
+	{
+		Vec3 direction = new Vec3(velocity.x, 0.0, velocity.z);
+		if (direction.lengthSqr() < MIN_JUMP_SPEED * MIN_JUMP_SPEED) { return false; }
+
+		AABB box = entity.getBoundingBox().deflate(0.01), ahead = box.move(direction.normalize().scale(0.4));
+		return !level.noCollision(entity, ahead.move(0.0, STEP_HEIGHT, 0.0))
+				&& level.noCollision(entity, ahead.move(0.0, JUMP_HEIGHT, 0.0)) && level.noCollision(entity, box.move(0.0, JUMP_HEIGHT, 0.0));
 	}
 
 	/** Recording doesn't contain any movement when the player stands still. */

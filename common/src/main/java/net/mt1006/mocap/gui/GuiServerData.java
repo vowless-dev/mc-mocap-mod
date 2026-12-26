@@ -1,5 +1,7 @@
 package net.mt1006.mocap.gui;
 
+import net.mt1006.mocap.api.v1.modifiers.MocapModifiers;
+import net.mt1006.mocap.command.CommandsContext;
 import net.mt1006.mocap.command.commands.MocapCommand;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -51,6 +53,7 @@ public class GuiServerData
 			json.add("recordings", getRecordings());
 			json.add("scenes", getScenes());
 			json.add("settings", getSettings());
+			json.add("modifiers", getModifiers(CommandsContext.get(player).modifiers));
 		}
 		return json.toString();
 	}
@@ -147,6 +150,7 @@ public class GuiServerData
 
 					String playerName = element.getModifiers().getPlayerName();
 					if (playerName != null) { elementObject.addProperty("player", playerName); }
+					elementObject.add("modifiers", getModifiers(element.getModifiers()));
 					elements.add(elementObject);
 				}
 			}
@@ -154,6 +158,14 @@ public class GuiServerData
 			array.add(object);
 		}
 		return array;
+	}
+
+	/** The same format as in scene files, so values that aren't changed are skipped. */
+	private static JsonObject getModifiers(MocapModifiers modifiers)
+	{
+		JsonObject object = new JsonObject();
+		modifiers.save(new SceneFiles.Writer(object));
+		return object;
 	}
 
 	private static JsonArray getSettings()
