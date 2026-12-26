@@ -34,6 +34,7 @@
   "mocap.recording.discard.quick_discard_tip": "Quick discard is enabled or in safe mode - you could reuse \"stop\" command instead!",
 
   "mocap.recording.save.saved": "Recording successfully saved",
+  "mocap.recording.save.saved_parts": "Recording saved as scene \"%s\", with a separate recording for each dimension",
   "mocap.recording.save.saved_as": "Recording saved as %s",
   "mocap.recording.save.not_stopped": "Recording wasn't stopped, but you're trying to save it!",
   "mocap.recording.save.multiple.saved": "Saved %s as %s",
@@ -267,7 +268,7 @@
   "mocap.settings.info.about.prevent_tracking_played_entities": "Prevents tracking (recording) entities that are currently played",
   "mocap.settings.info.about.entity_tracking_distance": "Limits the entity tracking distance (>0 - tracking radius in blocks; 0 - disable tracking; -1 - distance not limited)",
   "mocap.settings.info.about.on_death": "Determines what will happen when recorded player dies (end_recording - ends recording; split_recording - splits recording; continue_synced - continues recording and records all ticks on death screen (when game is waiting for player to respawn); continue_skip_ticks - continues recording but skips ticks on death screen (player is recorded as if it respawned immediately))",
-  "mocap.settings.info.about.on_change_dimension": "Determines what will happen when recorded player changes dimension (nothing - ignores dimension change, not recommended in most cases as player and other recorded entities will appear somewhere in a dimension they are not supposed to be in; end_recording - ends recording; split_recording - splits recording)",
+  "mocap.settings.info.about.on_change_dimension": "Determines what will happen when recorded player changes dimension (nothing - ignores dimension change, not recommended in most cases as player and other recorded entities will appear somewhere in a dimension they are not supposed to be in; end_recording - ends recording; split_recording - splits recording; continue_recording - continues recording and saves it as a scene, with a separate recording for each dimension)",
   "mocap.settings.info.about.start_instantly": "Makes recording start instantly instead of waiting for movement or second command",
   "mocap.settings.info.about.assign_dimension": "Assigns dimension to the recording. See \"dimension_source\" setting (in \"playback\" category) for more information.",
   "mocap.settings.info.about.assign_profile": "Assigns recorded player profile to the recording. You also need to enable \"start_as_recorded\" for a recording playback to start as recorded player by default (no - disabled; only_name - assigns only player name and nothing else; full - assigns player name, UUID and skin)",
