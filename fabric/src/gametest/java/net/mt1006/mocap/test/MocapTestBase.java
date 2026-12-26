@@ -51,6 +51,8 @@ abstract class MocapTestBase implements FabricClientGameTest
 {
 	/** Only tests with names matching this regular expression are executed, useful when working on a specific feature. */
 	private static final String FILTER = System.getenv().getOrDefault("MOCAP_TEST", ".*");
+	/** With it only one class is executed and the game exits after its last test, because closing a world takes a while. */
+	private static final String ONLY_CLASS = System.getenv("MOCAP_TEST_CLASS");
 	protected ClientGameTestContext ctx;
 	protected TestSingleplayerContext world;
 	private final List<String> failures = new ArrayList<>();
@@ -62,6 +64,7 @@ abstract class MocapTestBase implements FabricClientGameTest
 	@Override public void runTest(ClientGameTestContext context)
 	{
 		// creating a world takes a while, so it's skipped if there is nothing to do in it
+		if (ONLY_CLASS != null && !ONLY_CLASS.equals(getClass().getSimpleName())) { return; }
 		countingTests = true;
 		runTests();
 		countingTests = false;
@@ -78,6 +81,12 @@ abstract class MocapTestBase implements FabricClientGameTest
 			command("mocap settings recording start_instantly true");
 			command("mocap settings recording track_entities @vehicles;@projectiles;@items"); // settings are shared between worlds
 			runTests();
+			if (ONLY_CLASS != null)
+			{
+				System.out.println("TESTS FINISHED: " + testCount + ", failed: " + failures.size());
+				System.out.flush();
+				Runtime.getRuntime().halt(failures.isEmpty() ? 0 : 1);
+			}
 			if (!failures.isEmpty()) { throw new AssertionError("Failed tests:\n" + String.join("\n", failures)); }
 		}
 	}
