@@ -9,6 +9,7 @@ import net.minecraft.commands.Commands;
 import net.mt1006.mocap.command.CommandSuggestions;
 import net.mt1006.mocap.command.CommandUtils;
 import net.mt1006.mocap.command.io.FullCommandInfo;
+import net.mt1006.mocap.mocap.settings.AddonSettings;
 import net.mt1006.mocap.mocap.settings.SettingFields;
 import net.mt1006.mocap.mocap.settings.SettingGroups;
 import net.mt1006.mocap.mocap.settings.Settings;
@@ -30,6 +31,18 @@ public class SettingsCommand
 			LiteralArgumentBuilder<CommandSourceStack> groupBuilder = Commands.literal(group.name);
 			addSettingArguments(groupBuilder, group.fields);
 			commandBuilder.then(groupBuilder);
+		}
+
+		if (!Settings.getAddonGroups().isEmpty())
+		{
+			LiteralArgumentBuilder<CommandSourceStack> addonsBuilder = Commands.literal(AddonSettings.CATEGORY);
+			for (AddonSettings group : Settings.getAddonGroups())
+			{
+				LiteralArgumentBuilder<CommandSourceStack> groupBuilder = Commands.literal(group.id);
+				addSettingArguments(groupBuilder, group.getSettings().stream().<SettingFields.Field<?>>map((s) -> s.field).toList());
+				addonsBuilder.then(groupBuilder);
+			}
+			commandBuilder.then(addonsBuilder);
 		}
 
 		return commandBuilder;

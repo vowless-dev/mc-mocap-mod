@@ -1,13 +1,26 @@
 package net.mt1006.mocap.test;
 
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.minecraft.client.gui.components.AbstractScrollArea;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.ContainerObjectSelectionList;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.mt1006.mocap.MocapMod;
+import net.mt1006.mocap.api.v1.MocapAPI;
+import net.mt1006.mocap.api.v1.extension.MocapExtension;
+import net.mt1006.mocap.api.v1.extension.MocapSetting;
+import net.mt1006.mocap.api.v1.extension.MocapSettings;
 import net.mt1006.mocap.api.v1.io.CommandOutput;
+import net.mt1006.mocap.gui.GuiClientData;
+import net.mt1006.mocap.gui.MocapScreen;
 import net.mt1006.mocap.mocap.files.Files;
 import net.mt1006.mocap.mocap.files.RecordingData;
 import net.mt1006.mocap.mocap.files.RecordingFiles;
@@ -15,6 +28,7 @@ import net.mt1006.mocap.mocap.files.SceneFiles;
 import net.mt1006.mocap.mocap.playing.PlaybackManager;
 import net.mt1006.mocap.mocap.playing.playable.RecordingFile;
 import net.mt1006.mocap.mocap.recording.RecordingManager;
+import net.mt1006.mocap.mocap.settings.Settings;
 
 import java.io.File;
 import java.util.List;
@@ -24,10 +38,17 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class MocapCommandsTest extends MocapTestBase
 {
 	private static final List<String> CHAT = new CopyOnWriteArrayList<>();
+	private MocapSettings testSettings = null;
+	private MocapSetting<Boolean> switchSetting;
+	private MocapSetting<Double> numberSetting;
+	private MocapSetting<GameType> enumSetting;
 
 	@Override protected void runTests()
 	{
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> CHAT.add(message.getString()));
+		if (testSettings == null) { registerTestAddon(); } // it has to be done before loading a world
+		test("addonSettings", this::testAddonSettings);
+		test("sceneLoops", this::testSceneLoops);
 		test("shortCommands", this::testShortCommands);
 		test("optionalArguments", this::testOptionalArguments);
 		test("sceneCommands", this::testSceneCommands);
@@ -35,6 +56,101 @@ public class MocapCommandsTest extends MocapTestBase
 		test("itemCounts", this::testItemCounts);
 		test("deathMessage", this::testDeathMessage);
 		test("oldRecordings", this::testOldRecordings);
+	}
+
+	private void registerTestAddon()
+	{
+		MocapExtension extension = MocapAPI.registerExtension("test_addon", (short)1);
+		testSettings = extension.createSettings("test", "Test Addon");
+		switchSetting = testSettings.addBoolean("replay_ships", true, "Moves ships too");
+		testSettings.addInteger("max_ships", 5, "How many ships can be moved");
+		numberSetting = testSettings.addDouble("ship_speed", 1.5, "Speed of ships");
+		testSettings.addString("ship_name", "", "Name of new ships");
+		enumSetting = testSettings.addEnum("game_mode", GameType.SURVIVAL, "Just something with a few options");
+	}
+
+	private void testAddonSettings()
+	{
+		check(switchSetting.get() && numberSetting.get() == 1.5, "settings should have default values");
+		command("mocap settings addons test replay_ships false");
+		command("mocap settings addons test ship_speed 2.5");
+		command("mocap settings addons test ship_name \"a=b\"");
+		command("mocap settings addons test game_mode adventure");
+		check(server((server) -> !switchSetting.get() && numberSetting.get() == 2.5 && enumSetting.get() == GameType.ADVENTURE), "commands should change settings");
+
+		CHAT.clear();
+		command("mocap settings addons test replay_ships");
+		ctx.waitTicks(3);
+		check(chatMessages().contains("Moves ships too"), "there should be a description: " + chatMessages());
+
+		// like after restarting the game
+		run((server) -> { Settings.unload(); check(switchSetting.get(), "default value should be back"); Settings.load(); });
+		check(server((server) -> !switchSetting.get() && numberSetting.get() == 2.5 && enumSetting.get() == GameType.ADVENTURE), "settings should be saved");
+		check(server((server) -> Settings.START_INSTANTLY.val), "other settings should be loaded too");
+
+		ctx.setScreen(() -> new MocapScreen(MocapScreen.Tab.SETTINGS));
+		ctx.waitTicks(10);
+		List<GuiClientData.Setting> received = ctx.computeOnClient((minecraft) -> GuiClientData.settings.stream().filter((s) -> "Test Addon".equals(s.addon())).toList());
+		check(received.size() == 5, "menu should have all 5 settings of the addon: " + received);
+		check(received.get(0).name().equals("replay_ships") && received.get(0).value().equals("false") && !received.get(0).isDefault()
+				&& "Moves ships too".equals(received.get(0).description()), "wrong setting in the menu: " + received.get(0));
+		ctx.runOnClient((minecraft) -> minecraft.gui.screen().children().forEach((child) ->
+		{
+			if (child instanceof AbstractScrollArea list) { list.setScrollAmount(100000.0); }
+		}));
+		ctx.waitTicks(3);
+		ctx.takeScreenshot("addon_settings");
+
+		// the button of the first one, like a player would click it
+		boolean clicked = ctx.computeOnClient((minecraft) ->
+		{
+			for (GuiEventListener list : minecraft.gui.screen().children())
+			{
+				if (!(list instanceof ContainerObjectSelectionList<?> rows)) { continue; }
+				for (var row : rows.children())
+				{
+					if (row.children().size() == 1 && row.children().get(0) instanceof Button button && rows.children().indexOf(row) == rows.children().size() - 5)
+					{
+						button.onPress(new MouseButtonEvent(0.0, 0.0, new MouseButtonInfo(0, 0)));
+						return true;
+					}
+				}
+			}
+			return false;
+		});
+		ctx.waitTicks(5);
+		check(clicked && server((server) -> switchSetting.get()), "button in the menu should change the setting");
+		ctx.setScreen(() -> null);
+	}
+
+	/** If everything in a scene repeats, the scene does too. Otherwise loops end together with the other recordings. */
+	private void testSceneLoops()
+	{
+		record("short_loop", 20);
+		record("longer", 50);
+		command("mocap scenes add_to only_loops short_loop");
+		command("mocap scenes add_to only_loops short_loop");
+		command("mocap scenes modify only_loops time loop true");
+		command("mocap play .only_loops");
+		ctx.waitTicks(90);
+		check(playbacks() == 1 && fakePlayers().size() == 2, "scene should repeat, playbacks " + playbacks() + ", actors " + fakePlayers().size());
+		command("mocap playback stop_all");
+		ctx.waitTicks(2);
+		check(playbacks() == 0 && fakePlayers().isEmpty(), "it should be possible to stop it");
+
+		// the inner scene doesn't keep the outer one alive
+		command("mocap scenes add_to mixed .only_loops");
+		command("mocap scenes add_to mixed longer");
+		command("mocap play .mixed");
+		ctx.waitTicks(30);
+		check(fakePlayers().size() == 3, "all actors should be playing, got " + fakePlayers().size());
+		ctx.waitTicks(50);
+		check(playbacks() == 0 && fakePlayers().isEmpty(), "scene should end with the longest recording, playbacks " + playbacks() + ", actors " + fakePlayers().size());
+
+		command("mocap play .only_loops");
+		ctx.waitTicks(5);
+		command("mocap playback stop_all");
+		ctx.waitTicks(2);
 	}
 
 	private void testShortCommands()

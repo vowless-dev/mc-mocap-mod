@@ -28,6 +28,8 @@ import java.util.stream.Stream;
 public class SettingFields
 {
 	public final Map<String, Field<?>> fieldMap = new HashMap<>();
+	/** Settings of addons which aren't installed right now, kept so they don't get lost. */
+	private final Map<String, String> unknownAddonSettings = new HashMap<>();
 
 	public BooleanField add(String name, boolean val)
 	{
@@ -65,6 +67,12 @@ public class SettingFields
 		return field;
 	}
 
+	/** Names of these fields are only unique for a single addon, so another key is used in the file. */
+	void addAddonField(String key, Field<?> field)
+	{
+		addField(key, field);
+	}
+
 	public void save()
 	{
 		try
@@ -73,7 +81,8 @@ public class SettingFields
 			if (settingsFile == null) { return; }
 			PrintWriter printWriter = new PrintWriter(settingsFile);
 
-			fieldMap.values().forEach((f) -> printWriter.print(f.toFileLine()));
+			fieldMap.forEach((key, field) -> printWriter.print(key + "=" + field.valToString() + "\n"));
+			unknownAddonSettings.forEach((key, value) -> printWriter.print(key + "=" + value + "\n"));
 			printWriter.close();
 		}
 		catch (Exception ignore) {}
@@ -91,7 +100,7 @@ public class SettingFields
 			{
 				String line = fileScanner.nextLine();
 				if (line.isEmpty()) { continue; }
-				String[] parts = line.split("=");
+				String[] parts = line.split("=", 2);
 
 				if (parts.length != 2)
 				{
@@ -100,7 +109,11 @@ public class SettingFields
 				}
 
 				Field<?> field = fieldMap.get(parts[0]);
-				if (field == null) { continue; }
+				if (field == null)
+				{
+					if (parts[0].startsWith(AddonSettings.CATEGORY + ".")) { unknownAddonSettings.put(parts[0], parts[1]); }
+					continue;
+				}
 
 				field.setFromString(parts[1]);
 			}
@@ -112,6 +125,7 @@ public class SettingFields
 	public void unload()
 	{
 		fieldMap.values().forEach(Field::reset);
+		unknownAddonSettings.clear();
 	}
 
 	public abstract static class Field<T>
@@ -147,11 +161,6 @@ public class SettingFields
 		{
 			info.sendSuccess("settings.info.current_value", valToString());
 			info.sendSuccess("settings.info.default_value", valToString(defVal));
-		}
-
-		public final String toFileLine()
-		{
-			return name + "=" + valToString() + "\n";
 		}
 
 		public final boolean setFromString(String str)

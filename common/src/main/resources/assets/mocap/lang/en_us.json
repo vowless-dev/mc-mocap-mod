@@ -137,6 +137,8 @@
   "mocap.scenes.add_to.multiple.error": "§lError:§r unable to add at least one of the elements to scene!",
   "mocap.scenes.add_to.multiple.success": "All of the elements successfully added to scene",
   "mocap.scenes.add_to.success": "Element successfully added to scene",
+  "mocap.scenes.add_many.success": "Added %s copies of %s to scene %s",
+  "mocap.scenes.add_many.wrong_delay": "Minimum delay can't be bigger than the maximum!",
 
   "mocap.scenes.remove_from.error": "§lError:§r unable to remove element from scene!",
   "mocap.scenes.remove_from.success": "Element successfully removed from scene",
@@ -464,5 +466,6 @@
   "mocap.gui.wrong_number": "Delay can't be negative and speed has to be between 0.01 and 20",
   "mocap.gui.settings.group.recording": "Recording",
   "mocap.gui.settings.group.playback": "Playback",
+  "mocap.gui.settings.group.addons": "Addons: %s",
   "mocap.gui.settings.group.advanced": "Advanced"
 }
