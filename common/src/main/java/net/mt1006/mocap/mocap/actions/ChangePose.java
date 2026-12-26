@@ -32,9 +32,7 @@ public class ChangePose implements MocapStateAction
 		enumMap.put(Pose.SNIFFING, 13);
 		enumMap.put(Pose.EMERGING, 14);
 		enumMap.put(Pose.DIGGING, 15);
-		enumMap.put(Pose.SLIDING, 16);
-		enumMap.put(Pose.SHOOTING, 17);
-		enumMap.put(Pose.INHALING, 18);
+		// 16 - sliding, 17 - shooting, 18 - inhaling (poses of breezes, not available in this version)
 
 		poseIdMap = HashBiMap.create(enumMap);
 		poseMap = poseIdMap.inverse();

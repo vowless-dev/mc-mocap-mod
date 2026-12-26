@@ -27,13 +27,17 @@ class SelectionList extends ObjectSelectionList<SelectionList.Row>
 	SelectionList(Minecraft minecraft, int x, int y, int width, int height, Component emptyText,
 				  Consumer<@Nullable String> onSelect, Runnable onDoubleClick)
 	{
-		super(minecraft, width, height, y, ROW_HEIGHT);
-		setX(x);
+		super(minecraft, width, height, y, y + height, ROW_HEIGHT);
+		setLeftPos(x);
 		this.emptyText = emptyText;
 		this.onSelect = onSelect;
 		this.onDoubleClick = onDoubleClick;
 		this.centerListVertically = false;
 	}
+
+	public int getX() { return x0; }
+	public int getY() { return y0; }
+	public int getWidth() { return width; }
 
 	record RowData(String id, String name, String details) {}
 
@@ -74,9 +78,9 @@ class SelectionList extends ObjectSelectionList<SelectionList.Row>
 		return getX() + width - 6;
 	}
 
-	@Override public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)
+	@Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)
 	{
-		super.renderWidget(graphics, mouseX, mouseY, partialTick);
+		super.render(graphics, mouseX, mouseY, partialTick);
 		if (getItemCount() == 0)
 		{
 			graphics.drawWordWrap(Minecraft.getInstance().font, emptyText, getX() + 8, getY() + 8, width - 16, DETAILS_COLOR);

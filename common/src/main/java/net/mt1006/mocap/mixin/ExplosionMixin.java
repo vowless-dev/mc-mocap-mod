@@ -1,5 +1,6 @@
 package net.mt1006.mocap.mixin;
 
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Explosion;
@@ -23,6 +24,10 @@ public abstract class ExplosionMixin
 {
 	@Shadow @Final private Level level;
 	@Shadow @Final private ObjectArrayList<BlockPos> toBlow;
+	@Shadow @Final private double x;
+	@Shadow @Final private double y;
+	@Shadow @Final private double z;
+	@Shadow @Final private float radius;
 	@Unique private Map<BlockPos, BlockState> mocap_previousStates = Map.of();
 
 	@Inject(method = "finalizeExplosion", at = @At("HEAD"))
@@ -38,6 +43,6 @@ public abstract class ExplosionMixin
 	{
 		if (!(level instanceof ServerLevel serverLevel)) { return; }
 		Explosion explosion = (Explosion)(Object)this;
-		ExplosionEvent.onExplosion(serverLevel, explosion.getDirectSourceEntity(), explosion.center(), explosion.radius(), mocap_previousStates);
+		ExplosionEvent.onExplosion(serverLevel, explosion.getDirectSourceEntity(), new Vec3(x, y, z), radius, mocap_previousStates);
 	}
 }

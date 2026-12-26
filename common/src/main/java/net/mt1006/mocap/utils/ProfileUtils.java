@@ -156,7 +156,7 @@ public class ProfileUtils
 			ProfileResult result = sessionService.fetchProfile(nameAndId.getId(), true);
 
 			return result != null
-					? Profile.withSkin(nameAndId.getName(), sessionService.getPackedTextures(result.profile()))
+					? Profile.withSkin(nameAndId.getName(), Iterables.getFirst(result.profile().getProperties().get("textures"), null))
 					: Profile.withoutSkin(nameAndId.getName());
 		}
 

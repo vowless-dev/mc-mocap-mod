@@ -1,9 +1,6 @@
 package net.mt1006.mocap.mocap.actions;
 
-import com.google.gson.JsonParser;
-import com.mojang.serialization.JsonOps;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -58,7 +55,7 @@ public class ActorMessage implements MocapAction
 
 	private static String toJson(Component component)
 	{
-		return ComponentSerialization.CODEC.encodeStart(JsonOps.INSTANCE, component).getOrThrow(false, (error) -> {}).toString();
+		return Component.Serializer.toJson(component);
 	}
 
 	@Override public void write(Writer writer, MocapRecordingData data)
@@ -70,7 +67,7 @@ public class ActorMessage implements MocapAction
 	@Override public Result execute(MocapActionContext ctx)
 	{
 		if (!ctx.getConfig().getChatPlayback()) { return Result.IGNORED; }
-		Component message = ComponentSerialization.CODEC.parse(JsonOps.INSTANCE, new JsonParser().parse(json)).getOrThrow(false, (error) -> {});
+		Component message = Component.Serializer.fromJson(json);
 		MinecraftServer server = ctx.getLevel().getServer();
 
 		String text = replaceNames(server, ctx.getEntity(), message.getString());

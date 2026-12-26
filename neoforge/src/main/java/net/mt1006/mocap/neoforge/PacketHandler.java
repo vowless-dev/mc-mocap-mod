@@ -1,37 +1,35 @@
 package net.mt1006.mocap.neoforge;
 
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Player;
 import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.network.MocapPacketC2S;
 import net.mt1006.mocap.network.MocapPacketS2C;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.network.NetworkRegistry;
 import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlerEvent;
-import net.neoforged.neoforge.network.handling.PlayPayloadContext;
-import net.neoforged.neoforge.network.registration.IPayloadRegistrar;
+import net.neoforged.neoforge.network.PlayNetworkDirection;
+import net.neoforged.neoforge.network.simple.SimpleChannel;
 import org.jetbrains.annotations.Nullable;
 
-@Mod.EventBusSubscriber(modid = MocapMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public class PacketHandler
 {
-	@SubscribeEvent
-	public static void register(RegisterPayloadHandlerEvent event)
+	private static final String VERSION = "1";
+	public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(new ResourceLocation(MocapMod.MOD_ID, "neoforge"),
+			() -> VERSION, (version) -> true, (version) -> true); // allows joining without this mod
+
+	public static void register()
 	{
-		IPayloadRegistrar registrar = event.registrar(MocapMod.MOD_ID).versioned("1").optional(); // allows joining without this mod
-		registrar.play(MocapPacketC2S.ID, MocapPacketC2S::new, (handler) -> handler.server(PacketHandler::serverReceiver));
-		registrar.play(MocapPacketS2C.ID, MocapPacketS2C::new, (handler) -> handler.client(PacketHandler::clientReceiver));
+		CHANNEL.messageBuilder(MocapPacketC2S.class, 0, PlayNetworkDirection.PLAY_TO_SERVER)
+				.encoder(MocapPacketC2S::write).decoder(MocapPacketC2S::new)
+				.consumerMainThread((packet, ctx) -> packet.handle(new Client(ctx.getSender()))).add();
+		CHANNEL.messageBuilder(MocapPacketS2C.class, 1, PlayNetworkDirection.PLAY_TO_CLIENT)
+				.encoder(MocapPacketS2C::write).decoder(MocapPacketS2C::new)
+				.consumerMainThread((packet, ctx) -> packet.handle(new Server())).add();
 	}
 
-	private static void serverReceiver(MocapPacketC2S packet, PlayPayloadContext ctx)
+	public static void sendToClient(ServerPlayer player, MocapPacketS2C packet)
 	{
-		ctx.workHandler().execute(() -> packet.handle(new Client(ctx)));
-	}
-
-	private static void clientReceiver(MocapPacketS2C packet, PlayPayloadContext ctx)
-	{
-		ctx.workHandler().execute(() -> packet.handle(new Server()));
+		CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
 	}
 
 	public static class Client implements MocapPacketC2S.Client
@@ -43,12 +41,6 @@ public class PacketHandler
 			this.player = player;
 		}
 
-		public Client(PlayPayloadContext ctx)
-		{
-			Player player = ctx.player().orElse(null);
-			this.player = (player instanceof ServerPlayer) ? (ServerPlayer)player : null;
-		}
-
 		@Override public @Nullable ServerPlayer getPlayer()
 		{
 			return player;
@@ -56,8 +48,8 @@ public class PacketHandler
 
 		@Override public void respond(MocapPacketS2C packet)
 		{
-			if (player == null || !player.connection.isConnected(MocapPacketS2C.ID)) { return; }
-			PacketDistributor.PLAYER.with(player).send(packet);
+			if (player == null || !CHANNEL.isRemotePresent(player.connection.connection)) { return; }
+			sendToClient(player, packet);
 		}
 	}
 
@@ -65,7 +57,7 @@ public class PacketHandler
 	{
 		@Override public void respond(MocapPacketC2S packet)
 		{
-			PacketDistributor.SERVER.noArg().send(packet);
+			CHANNEL.sendToServer(packet);
 		}
 	}
 }

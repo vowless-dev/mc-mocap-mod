@@ -1,10 +1,7 @@
 package net.mt1006.mocap.mocap.actions;
 
-import com.google.gson.JsonParser;
-import com.mojang.serialization.JsonOps;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.chat.PlayerChatMessage;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,7 +19,7 @@ public class ChatMessage implements MocapAction
 	public ChatMessage(Component component)
 	{
 		String message;
-		try { message = ComponentSerialization.CODEC.encodeStart(JsonOps.INSTANCE, component).getOrThrow(false, (error) -> {}).toString(); }
+		try { message = Component.Serializer.toJson(component); }
 		catch (RuntimeException e) { message = "{}"; }
 		this.messageJson = message;
 	}
@@ -47,7 +44,7 @@ public class ChatMessage implements MocapAction
 
 		MinecraftServer server = ctx.getLevel().getServer();
 		Component message;
-		try { message = ComponentSerialization.CODEC.decode(JsonOps.INSTANCE, new JsonParser().parse(messageJson)).getOrThrow(false, (error) -> {}).getFirst(); }
+		try { message = Component.Serializer.fromJson(messageJson); }
 		catch (Exception e) { return Result.IGNORED; }
 		if (message == null) { return Result.IGNORED; }
 

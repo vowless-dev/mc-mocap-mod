@@ -2,6 +2,7 @@ package net.mt1006.mocap;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerPlayer;
+import net.mt1006.mocap.neoforge.PacketHandler;
 import net.mt1006.mocap.neoforge.client.MocapClientNeoForge;
 import net.mt1006.mocap.network.MocapPacketC2S;
 import net.mt1006.mocap.network.MocapPacketS2C;
@@ -10,7 +11,6 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModLoadingContext;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLEnvironment;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Predicate;
@@ -25,6 +25,7 @@ public class MocapModNeoForge implements MocapModLoaderInterface
 	{
 		ModContainer modContainer = ModLoadingContext.get().getActiveContainer();
 		this.modContainer = modContainer.getModId().equals("minecraft") ? null : modContainer;
+		PacketHandler.register();
 		MocapMod.init(isDedicatedServer, this);
 		MocapMod.postInit();
 		if (!isDedicatedServer) { MocapClientNeoForge.init(eventBus); }
@@ -42,12 +43,12 @@ public class MocapModNeoForge implements MocapModLoaderInterface
 
 	@Override public void sendPacketToClient(ServerPlayer player, MocapPacketS2C packet)
 	{
-		PacketDistributor.PLAYER.with(player).send(packet);
+		PacketHandler.sendToClient(player, packet);
 	}
 
 	@Override public void sendPacketToServer(MocapPacketC2S packet)
 	{
-		PacketDistributor.SERVER.noArg().send(packet);
+		PacketHandler.CHANNEL.sendToServer(packet);
 	}
 
 	@Override public Predicate<CommandSourceStack> requirePermission(String permission, int defaultLevel)

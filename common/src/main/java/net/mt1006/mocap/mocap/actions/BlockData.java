@@ -1,9 +1,9 @@
 package net.mt1006.mocap.mocap.actions;
 
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.Clearable;
-import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -87,7 +87,7 @@ public class BlockData implements MocapBlockAction
 	private static void clear(BlockEntity blockEntity)
 	{
 		// not generated loot would appear after clearing
-		if (blockEntity instanceof RandomizableContainer container) { container.setLootTable(null); }
+		if (blockEntity instanceof RandomizableContainerBlockEntity container) { container.setLootTable(null, 0); }
 		if (blockEntity instanceof Clearable clearable) { clearable.clearContent(); }
 	}
 

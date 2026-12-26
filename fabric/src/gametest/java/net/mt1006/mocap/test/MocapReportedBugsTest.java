@@ -904,7 +904,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 	{
 		return new SoundEventListener()
 		{
-			@Override public void onPlaySound(SoundInstance sound, WeighedSoundEvents events, float range)
+			@Override public void onPlaySound(SoundInstance sound, WeighedSoundEvents events)
 			{
 				sounds.add(sound.getLocation().getPath());
 			}

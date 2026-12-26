@@ -23,8 +23,8 @@ class SettingsList extends ContainerObjectSelectionList<SettingsList.Row>
 
 	SettingsList(Minecraft minecraft, int x, int y, int width, int height, BiConsumer<GuiClientData.Setting, String> onChange)
 	{
-		super(minecraft, width, height, y, ROW_HEIGHT);
-		setX(x);
+		super(minecraft, width, height, y, y + height, ROW_HEIGHT);
+		setLeftPos(x);
 		this.onChange = onChange;
 	}
 
@@ -55,7 +55,7 @@ class SettingsList extends ContainerObjectSelectionList<SettingsList.Row>
 
 	@Override protected int getScrollbarPosition()
 	{
-		return getX() + width - 6;
+		return x0 + width - 6;
 	}
 
 	static Component getDescription(String settingName)
