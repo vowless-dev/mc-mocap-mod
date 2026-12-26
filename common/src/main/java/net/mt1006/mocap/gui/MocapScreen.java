@@ -15,7 +15,15 @@ import java.util.*;
 /** Main GUI. It only displays data received from the server and executes "/mocap" commands. */
 public class MocapScreen extends Screen
 {
-	public enum Tab { RECORD, RECORDINGS, SCENES, PLAYING, SETTINGS }
+	public enum Tab
+	{
+		RECORD, RECORDINGS, SCENES, PLAYING, SETTINGS,
+		MODIFIERS, ARMY, OTHER; // pages without a button at the top
+
+		private static final List<Tab> MAIN = List.of(RECORD, RECORDINGS, SCENES, PLAYING, SETTINGS);
+	}
+
+	private enum ModifiersOf { ELEMENT, SCENE, OWN }
 
 	private static final int MARGIN = 8, GAP = 4, BUTTON_HEIGHT = 20, ROW = BUTTON_HEIGHT + 2;
 	private static final int CONTENT_TOP = 34;
@@ -24,6 +32,7 @@ public class MocapScreen extends Screen
 
 	// it's static to remember the last tab and selected files after GUI is closed
 	private static Tab tab = Tab.RECORD;
+	private static ModifiersOf modifiersOf = ModifiersOf.OWN;
 	private static @Nullable String selectedRecording = null, selectedScene = null, selectedElement = null, selectedPlayback = null;
 
 	private final Map<String, String> fieldValues = new HashMap<>();
@@ -34,6 +43,7 @@ public class MocapScreen extends Screen
 	private @Nullable Button deleteButton = null;
 	private boolean confirmDelete = false;
 	private @Nullable Component message = null;
+	private final List<Component> output = new ArrayList<>(); // on the page with other commands
 	private @Nullable Object builtFor = null;
 	private int ticks = 0, refreshIn = 0, watchedActor = 0;
 
@@ -51,6 +61,12 @@ public class MocapScreen extends Screen
 	/** Displays command output, as chat isn't readable behind the GUI. */
 	public void onMessage(Component component)
 	{
+		if (tab == Tab.OTHER)
+		{
+			output.add(component);
+			updateLists();
+			return;
+		}
 		message = component;
 	}
 
@@ -100,6 +116,7 @@ public class MocapScreen extends Screen
 			key.add(GuiClientData.settings);
 		}
 		else if (tab == Tab.SETTINGS) { key.add(GuiClientData.settings); }
+		else if (tab == Tab.MODIFIERS) { key.add(getModifierRows()); }
 		return key;
 	}
 
@@ -127,9 +144,9 @@ public class MocapScreen extends Screen
 		selectionButtons.clear();
 		elementButtons.clear();
 
-		int tabWidth = (width - 2 * MARGIN - (Tab.values().length - 1) * 2) / Tab.values().length;
+		int tabWidth = (width - 2 * MARGIN - (Tab.MAIN.size() - 1) * 2) / Tab.MAIN.size();
 		int x = MARGIN;
-		for (Tab t : Tab.values())
+		for (Tab t : Tab.MAIN)
 		{
 			Button button = Button.builder(Component.translatable("mocap.gui.tab." + t.name().toLowerCase(Locale.ROOT)), (b) -> openTab(t))
 					.bounds(x, 8, tabWidth, BUTTON_HEIGHT).build();
@@ -142,6 +159,7 @@ public class MocapScreen extends Screen
 				.bounds(width - MARGIN - 60, height - 24, 60, BUTTON_HEIGHT).build());
 
 		if (!GuiClientData.allowed) { return; }
+		addButton("other", width - MARGIN - 124, height - 24, 60, () -> openTab(Tab.OTHER)).active = (tab != Tab.OTHER);
 		switch (tab)
 		{
 			case RECORD -> initRecordTab();
@@ -149,6 +167,9 @@ public class MocapScreen extends Screen
 			case SCENES -> initScenesTab();
 			case PLAYING -> initPlayingTab();
 			case SETTINGS -> initSettingsTab();
+			case MODIFIERS -> initModifiersPage();
+			case ARMY -> initArmyPage();
+			case OTHER -> initOtherPage();
 		}
 		updateLists();
 	}
@@ -243,9 +264,14 @@ public class MocapScreen extends Screen
 		selectionButtons.add(addButton("trim", x + 2 * (third + GAP), y, third, () -> trim(nameBox, startBox, endBox)));
 		y += ROW + GAP;
 
-		EditBox sceneBox = addField("scene_name", x, y, half);
+		EditBox sceneBox = addField("scene_name", x, y, third);
 		if (sceneBox.getValue().isEmpty() && selectedScene != null) { sceneBox.setValue(selectedScene.substring(1)); }
-		selectionButtons.add(addButton("add_to_scene", x2, y, half, () -> addToScene(sceneBox.getValue(), selectedRecording)));
+		selectionButtons.add(addButton("add_to_scene", x + third + GAP, y, third, () -> addToScene(sceneBox.getValue(), selectedRecording)));
+		addButton("army", x + 2 * (third + GAP), y, third, () ->
+		{
+			if (selectedRecording != null) { fieldValues.put("army.recording", selectedRecording); }
+			openTab(Tab.ARMY);
+		});
 	}
 
 	private void trim(EditBox nameBox, EditBox startBox, EditBox endBox)
@@ -298,10 +324,10 @@ public class MocapScreen extends Screen
 		addPlayableButtons(x, x2, y, half, () -> selectedScene);
 		y += 2 * ROW + GAP;
 
-		int third = (w - 2 * GAP) / 3;
+		int third = (w - 2 * GAP) / 3, quarter = (w - 3 * GAP) / 4;
 		EditBox nameBox = addField("scene_name", x, y, w);
 		y += ROW;
-		addButton("scenes.new", x, y, third, () ->
+		addButton("scenes.new", x, y, quarter, () ->
 		{
 			if (nameBox.getValue().isBlank()) { onMessage(Component.translatable("mocap.gui.enter_scene_name")); }
 			else
@@ -310,12 +336,13 @@ public class MocapScreen extends Screen
 				selectedScene = "." + nameBox.getValue();
 			}
 		});
-		selectionButtons.add(addButton("rename", x + third + GAP, y, third, () -> withNewName(nameBox, selectedScene, (name, newName) ->
+		selectionButtons.add(addButton("rename", x + quarter + GAP, y, quarter, () -> withNewName(nameBox, selectedScene, (name, newName) ->
 		{
 			command("scenes rename %s %s", name, quote(newName));
 			selectedScene = "." + newName;
 		})));
-		addDeleteButton(x + 2 * (third + GAP), y, third, () -> onSelected(selectedScene, (name) -> command("scenes remove %s", name)));
+		selectionButtons.add(addButton("scenes.all", x + 2 * (quarter + GAP), y, quarter, () -> openModifiers(ModifiersOf.SCENE)));
+		addDeleteButton(x + 3 * (quarter + GAP), y, quarter, () -> onSelected(selectedScene, (name) -> command("scenes remove %s", name)));
 		y = Math.max(y + ROW + GAP, middle + 2);
 
 		EditBox playerBox = addField("element.player", x, y, w);
@@ -323,8 +350,9 @@ public class MocapScreen extends Screen
 		EditBox delayBox = addField("element.delay", x, y, half);
 		EditBox speedBox = addField("element.speed", x2, y, half);
 		y += ROW;
-		elementButtons.add(addButton("element.apply", x, y, half, () -> applyToElement(playerBox, delayBox, speedBox)));
-		elementButtons.add(addButton("element.remove", x2, y, half, () ->
+		elementButtons.add(addButton("element.apply", x, y, third, () -> applyToElement(playerBox, delayBox, speedBox)));
+		elementButtons.add(addButton("element.more", x + third + GAP, y, third, () -> openModifiers(ModifiersOf.ELEMENT)));
+		elementButtons.add(addButton("element.remove", x + 2 * (third + GAP), y, third, () ->
 		{
 			if (selectedScene != null && selectedElement != null)
 			{
@@ -389,6 +417,155 @@ public class MocapScreen extends Screen
 		addButton("playing.stop_watching", x2, y, half, () -> command("playback pov stop"));
 		y += ROW;
 		selectionButtons.add(addButton("playing.teleport_to", x, y, w, () -> onSelected(selectedPlayback, (id) -> command("playback teleport_to %s", id))));
+		y += ROW + GAP;
+		addButton("playing.replay", x, y, half, () -> command("playback replay"));
+		addButton("playing.modifiers", x2, y, half, () -> openModifiers(ModifiersOf.OWN));
+	}
+
+	private void openModifiers(ModifiersOf target)
+	{
+		modifiersOf = target;
+		openTab(Tab.MODIFIERS);
+	}
+
+	private static List<GuiClientData.Setting> getModifierRows()
+	{
+		switch (modifiersOf)
+		{
+			case ELEMENT ->
+			{
+				GuiClientData.SceneElement element = findSelectedElement();
+				return element != null ? ModifierRows.create(element.modifiers(), element.name()) : List.of();
+			}
+			case SCENE -> { return ModifierRows.createMixed(getSelectedSceneElements().stream().map(GuiClientData.SceneElement::modifiers).toList()); }
+			default -> { return ModifierRows.create(GuiClientData.ownModifiers, null); }
+		}
+	}
+
+	private void initModifiersPage()
+	{
+		int panelWidth = width - 2 * MARGIN, part = (panelWidth - 3 * GAP) / 4, y = CONTENT_TOP;
+		if (modifiersOf == ModifiersOf.OWN)
+		{
+			addTitle(Component.translatable("mocap.gui.modifiers.own"), MARGIN, y, 3 * part + 2 * GAP);
+			addButton("modifiers.reset", MARGIN + 3 * (part + GAP), y, part, () -> command("playback modifiers reset"));
+		}
+		else if (modifiersOf == ModifiersOf.SCENE)
+		{
+			addTitle(Component.translatable("mocap.gui.modifiers.scene", selectedScene != null ? selectedScene.substring(1) : ""), MARGIN, y, 2 * part + GAP);
+			EditBox nameBox = addField("new_name", MARGIN + 2 * (part + GAP), y, part);
+			addButton("copy", MARGIN + 3 * (part + GAP), y, part, () -> withNewName(nameBox, selectedScene, (name, newName) ->
+			{
+				command("scenes copy %s %s", name, quote(newName));
+				selectedScene = "." + newName;
+			}));
+		}
+		else
+		{
+			addTitle(Component.translatable("mocap.gui.modifiers.element", selectedElement, selectedScene != null ? selectedScene.substring(1) : ""), MARGIN, y, panelWidth);
+		}
+
+		y += ROW + GAP;
+		settingsList = addRenderableWidget(new SettingsList(minecraft, MARGIN, y, panelWidth, contentBottom() - y, this::changeModifier));
+		settingsList.setSettings(getModifierRows());
+	}
+
+	private void changeModifier(GuiClientData.Setting row, String value)
+	{
+		String modifier = ModifierRows.getCommand(row, value);
+		if (modifier == null) { return; }
+
+		if (modifiersOf == ModifiersOf.OWN) { command("%s", "playback modifiers set " + modifier); }
+		else if (selectedScene != null && modifiersOf == ModifiersOf.SCENE) { command("%s", "scenes modify " + quote(selectedScene) + " " + modifier); }
+		else if (selectedScene != null && selectedElement != null)
+		{
+			command("%s", "scenes modify " + quote(selectedScene) + " " + quote(selectedElement) + " " + modifier);
+			if (row.name().equals("recording")) { openTab(Tab.SCENES); } // its name contains the name of the recording
+		}
+	}
+
+	private void initArmyPage()
+	{
+		int panelWidth = Math.min(width - 2 * MARGIN, 300), half = (panelWidth - GAP) / 2;
+		int x = (width - panelWidth) / 2, x2 = x + half + GAP, y = CONTENT_TOP;
+		addTitle(Component.translatable("mocap.gui.army.title"), x, y, panelWidth);
+		y += ROW + GAP;
+		EditBox recording = addField("army.recording", x, y, half), scene = addField("army.scene", x2, y, half);
+		y += ROW;
+		EditBox count = addField("army.count", x, y, half), spacing = addField("army.spacing", x2, y, half);
+		y += ROW;
+		EditBox perRow = addField("army.per_row", x, y, panelWidth);
+		y += ROW;
+		EditBox minDelay = addField("army.min_delay", x, y, half), maxDelay = addField("army.max_delay", x2, y, half);
+		y += ROW + GAP;
+
+		addButton("army.create", x, y, panelWidth, () ->
+		{
+			if (recording.getValue().isBlank() || scene.getValue().isBlank())
+			{
+				onMessage(Component.translatable("mocap.gui.army.enter_names"));
+				return;
+			}
+			String size = getOr(count, "10"), arguments = quote(recording.getValue().trim()) + " " + size + " " + getOr(spacing, "2") + " " + getOr(perRow, size);
+			if (!minDelay.getValue().isBlank() || !maxDelay.getValue().isBlank()) { arguments += " " + getOr(minDelay, "0") + " " + getOr(maxDelay, getOr(minDelay, "0")); }
+			command("%s", "scenes add_many " + quote(scene.getValue().trim()) + " " + arguments);
+			selectedScene = "." + scene.getValue().trim();
+		});
+		y += ROW;
+		addButton("army.show", x, y, panelWidth, () -> openTab(Tab.SCENES));
+	}
+
+	private static String getOr(EditBox editBox, String defaultValue)
+	{
+		String value = editBox.getValue().trim().replace(',', '.');
+		return value.isEmpty() ? defaultValue : value;
+	}
+
+	/** Commands that are rarely needed, or only display something. Their output is on the left side. */
+	private void initOtherPage()
+	{
+		mainList = addList(CONTENT_TOP, contentBottom(), "other.empty", (id) -> {}, () -> {});
+		int x = rightColumn(), w = rightWidth(), half = (w - GAP) / 2, x2 = x + half + GAP, y = CONTENT_TOP;
+
+		EditBox player = addField("other.player", x, y, half);
+		addButton("other.record_player", x2, y, half, () -> { if (!player.getValue().isBlank()) { outputCommand("recording start " + player.getValue().trim()); } });
+		y += ROW;
+		addButton("other.recorded_players", x, y, half, () -> outputCommand("recording list"));
+		addButton("other.stop_player", x2, y, half, () -> { if (!player.getValue().isBlank()) { outputCommand("recording stop " + quote(player.getValue().trim())); } });
+		y += ROW + GAP;
+
+		EditBox position = addField("other.position", x, y, half);
+		addButton("other.play_at", x2, y, half, () ->
+		{
+			if (selectedRecording != null && !position.getValue().isBlank()) { outputCommand("playback start_at " + quote(selectedRecording) + " " + position.getValue().trim()); }
+		});
+		y += ROW;
+		addButton("other.recording_info", x, y, half, () -> { if (selectedRecording != null) { outputCommand("recordings info " + quote(selectedRecording)); } });
+		addButton("other.scene_info", x2, y, half, () -> { if (selectedScene != null) { outputCommand("scenes list " + quote(selectedScene)); } });
+		y += ROW + GAP;
+
+		addButton("other.sync_on", x, y, half, () -> outputCommand("misc sync enable"));
+		addButton("other.sync_off", x2, y, half, () -> outputCommand("misc sync disable"));
+		y += ROW;
+		addButton("other.clear_cache", x, y, half, () -> outputCommand("misc clear_cache"));
+		addButton("other.extensions", x2, y, half, () -> outputCommand("misc extensions"));
+		y += ROW;
+		addButton("other.stop_everything", x, y, half, () -> outputCommand("playback stop_all including_others"));
+		addButton("other.info", x2, y, half, () -> outputCommand("info"));
+	}
+
+	private void outputCommand(String command)
+	{
+		output.clear();
+		command("%s", command);
+		updateLists();
+	}
+
+	private void addTitle(Component title, int x, int y, int width)
+	{
+		Button button = Button.builder(title, (b) -> {}).bounds(x, y, width, BUTTON_HEIGHT).build();
+		button.active = false;
+		addRenderableWidget(button);
 	}
 
 	private void watchNextActor()
@@ -511,6 +688,25 @@ public class MocapScreen extends Screen
 				.map(GuiClientData.Scene::elements).orElse(List.of());
 	}
 
+	// ---- used by automatic tests, they do the same as clicking ----
+
+	void selectForTest(String name)
+	{
+		String id = tab == Tab.SCENES ? "." + name : name;
+		mainList.children().stream().filter((row) -> row.getId().equals(id)).findFirst().ifPresent(mainList::setSelected);
+	}
+
+	void selectElementForTest(String id)
+	{
+		selectedElement = id;
+		updateLists();
+	}
+
+	void useRowForTest(String name, String value)
+	{
+		settingsList.useRowForTest(name, value);
+	}
+
 	private static String getElementId(int pos, GuiClientData.SceneElement element)
 	{
 		return String.format(Locale.ROOT, "%03d-%s", pos + 1, element.name());
@@ -572,6 +768,16 @@ public class MocapScreen extends Screen
 				selected = selectedScene;
 				GuiClientData.scenes.forEach((s) -> rows.add(new SelectionList.RowData(s.name(), s.name().substring(1), String.valueOf(s.elements().size()))));
 			}
+			case OTHER ->
+			{
+				for (Component component : output)
+				{
+					for (net.minecraft.network.chat.FormattedText line : font.getSplitter().splitLines(component, listWidth() - 24, net.minecraft.network.chat.Style.EMPTY))
+					{
+						rows.add(new SelectionList.RowData(String.valueOf(rows.size()), line.getString(1000), ""));
+					}
+				}
+			}
 			case PLAYING ->
 			{
 				if (GuiClientData.playbacks.stream().noneMatch((p) -> p.id().equals(selectedPlayback)))
@@ -624,7 +830,7 @@ public class MocapScreen extends Screen
 
 		if (message != null)
 		{
-			List<FormattedCharSequence> lines = font.split(message, width - 2 * MARGIN - 68);
+			List<FormattedCharSequence> lines = font.split(message, width - 2 * MARGIN - 132);
 			int y = height - (lines.size() > 1 ? 24 : 18);
 			for (FormattedCharSequence line : lines.subList(0, Math.min(lines.size(), 2)))
 			{
