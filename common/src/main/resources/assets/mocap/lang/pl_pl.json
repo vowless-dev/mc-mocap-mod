@@ -126,6 +126,8 @@
   "mocap.scenes.add_to.multiple.error": "§lBłąd:§r nie udało się dodać co najmniej jednego z elementów do sceny!",
   "mocap.scenes.add_to.multiple.success": "Wszystkie elementy zostały pomyślnie dodane do sceny",
   "mocap.scenes.add_to.success": "Element pomyślnie dodany do sceny",
+  "mocap.scenes.add_many.success": "Dodano %s kopii %s do sceny %s",
+  "mocap.scenes.add_many.wrong_delay": "Minimalne opóźnienie nie może być większe od maksymalnego!",
 
   "mocap.scenes.remove_from.error": "§lBłąd:§r nie udało się usunąć elementu ze sceny!",
   "mocap.scenes.remove_from.success": "Element pomyślnie usunięty ze sceny",

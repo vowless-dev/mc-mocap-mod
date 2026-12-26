@@ -65,6 +65,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 		test("delayedEquipment", this::testDelayedEquipment);
 		test("hitting", this::testHitting);
 		test("deduplication", this::testDeduplication);
+		test("army", this::testArmy);
 		test("actorSettings", this::testActorSettings);
 		test("quotedNbt", this::testQuotedNbt);
 		test("swingWithoutHit", this::testSwingWithoutHit);
@@ -1057,6 +1058,72 @@ public class MocapReportedBugsTest extends MocapTestBase
 		check(countEntities("panda") == 2, "moved recording should still have its own panda, got " + countEntities("panda"));
 		command("mocap settings playback deduplicate_entities false");
 		command("mocap settings recording track_entities @vehicles;@projectiles;@items");
+	}
+
+	/** "is there any option to multiply the players", "every recording will start at a random time" */
+	private void testArmy()
+	{
+		resetPosition();
+		// other tests leave holes and blocks behind
+		command("fill ~-5 ~-3 ~-5 ~35 ~-1 ~35 dirt");
+		command("fill ~-5 ~ ~-5 ~35 ~8 ~35 air");
+		command("mocap recording start");
+		ctx.waitTicks(5);
+		ctx.getInput().holdKey((options) -> options.keyUp);
+		ctx.waitTicks(60);
+		ctx.getInput().releaseKey((options) -> options.keyUp);
+		ctx.waitTicks(40);
+		save("soldier");
+
+		command("mocap scenes add_many army soldier 12 2 4");
+		command("mocap playback start .army");
+		ctx.waitTicks(10);
+		List<Vec3> actors = server((server) -> fakePlayers().stream().map(Entity::position).toList());
+		check(actors.size() == 12, "there should be 12 actors, got " + actors.size());
+		double minX = actors.stream().mapToDouble(Vec3::x).min().orElse(0.0), minZ = actors.stream().mapToDouble(Vec3::z).min().orElse(0.0);
+		for (int i = 0; i < 12; i++)
+		{
+			Vec3 expected = new Vec3(minX + (i % 4) * 2.0, actors.get(0).y, minZ + (i / 4) * 2.0);
+			check(actors.stream().filter((pos) -> pos.distanceTo(expected) < 0.1).count() == 1, "there should be one actor at " + expected + ", actors: " + actors);
+		}
+		ctx.takeScreenshot("army");
+		command("mocap playback stop_all");
+		ctx.waitTicks(3);
+
+		command("mocap scenes add_many random soldier 10 1.5 10 1 3");
+		command("mocap playback start .random");
+		ctx.waitTicks(10);
+		List<Vec3> formation = server((server) -> fakePlayers().stream().map(Entity::position).toList());
+		check(formation.size() == 10, "all of them should be there from the beginning, got " + formation.size());
+		int early = -1, middle = 0, late = 0;
+		for (int i = 0; i < 90; i++)
+		{
+			ctx.waitTick();
+			int moving = server((server) ->
+			{
+				int count = 0;
+				for (int k = 0; k < Math.min(formation.size(), fakePlayers().size()); k++) { if (fakePlayers().get(k).position().distanceTo(formation.get(k)) > 0.2) { count++; } }
+				return count;
+			});
+			if (early == -1) { early = moving; }
+			if (moving > 0 && moving < 10) { middle = moving; }
+			late = Math.max(late, moving);
+		}
+		System.out.println("ARMY moving in the beginning " + early + ", then " + middle + ", at the end " + late);
+		check(early == 0, "nobody should move before the minimum delay, got " + early);
+		check(middle > 0, "they shouldn't start moving at the same time");
+		check(late == 10, "all of them should move after the maximum delay, got " + late);
+		command("mocap playback stop_all");
+		ctx.waitTicks(3);
+
+		command("mocap scenes add_many big soldier 300 1.5 20 0 2");
+		command("mocap playback start .big");
+		ctx.waitTicks(100);
+		System.out.println("ARMY of " + fakePlayers().size() + ": " + server((server) -> server.getAverageTickTimeNanos() / 1000000.0) + " ms per tick, " + ctx.computeOnClient((minecraft) -> minecraft.getFps()) + " FPS");
+		check(fakePlayers().size() == 300, "there should be 300 actors, got " + fakePlayers().size());
+		ctx.takeScreenshot("big_army");
+		command("mocap playback stop_all");
+		ctx.waitTicks(3);
 	}
 
 	/** "can i make the bot storger like more hearts", "how to hide a player's nametag", "is there anyway to teleport to my actors" */
