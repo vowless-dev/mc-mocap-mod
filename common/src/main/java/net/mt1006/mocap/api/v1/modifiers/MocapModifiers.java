@@ -48,6 +48,15 @@ public interface MocapModifiers
 
 	MocapModifiers withHideNametag(boolean hideNametag);
 
+	/**
+	 * Settings of addons that are different only for this recording or scene, by default there are none.
+	 * To read them in an addon use {@code MocapSetting.get(MocapActionContext)}.
+	 */
+	java.util.Map<String, String> getAddonSettings();
+
+	/** @param value new value, or null to use the setting of the world again */
+	MocapModifiers withAddonSetting(String key, @Nullable String value);
+
 	@ApiStatus.Internal
 	boolean areDefault();
 

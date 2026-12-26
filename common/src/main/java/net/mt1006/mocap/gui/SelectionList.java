@@ -91,6 +91,11 @@ class SelectionList extends ObjectSelectionList<SelectionList.Row>
 			this.data = data;
 		}
 
+		String getId()
+		{
+			return data.id;
+		}
+
 		@Override public Component getNarration()
 		{
 			return Component.literal(data.name + " " + data.details);
