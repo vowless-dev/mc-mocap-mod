@@ -447,7 +447,12 @@ public class MocapScreen extends Screen
 		int panelWidth = width - 2 * MARGIN, part = (panelWidth - 3 * GAP) / 4, y = CONTENT_TOP;
 		if (modifiersOf == ModifiersOf.OWN)
 		{
-			addTitle(Component.translatable("mocap.gui.modifiers.own"), MARGIN, y, 3 * part + 2 * GAP);
+			addTitle(Component.translatable("mocap.gui.modifiers.own"), MARGIN, y, 2 * part + GAP);
+			addButton("modifiers.add_to", MARGIN + 2 * (part + GAP), y, part, () ->
+			{
+				if (selectedRecording == null || selectedScene == null) { onMessage(Component.translatable("mocap.gui.modifiers.select_both")); }
+				else { command("playback modifiers add_to %s %s", quote(selectedScene.substring(1)), quote(selectedRecording)); }
+			});
 			addButton("modifiers.reset", MARGIN + 3 * (part + GAP), y, part, () -> command("playback modifiers reset"));
 		}
 		else if (modifiersOf == ModifiersOf.SCENE)
@@ -526,32 +531,66 @@ public class MocapScreen extends Screen
 	{
 		mainList = addList(CONTENT_TOP, contentBottom(), "other.empty", (id) -> {}, () -> {});
 		int x = rightColumn(), w = rightWidth(), half = (w - GAP) / 2, x2 = x + half + GAP, y = CONTENT_TOP;
+		int third = (w - 2 * GAP) / 3, second = x + third + GAP, last = second + third + GAP;
 
-		EditBox player = addField("other.player", x, y, half);
-		addButton("other.record_player", x2, y, half, () -> { if (!player.getValue().isBlank()) { outputCommand("recording start " + player.getValue().trim()); } });
+		EditBox player = addField("other.player", x, y, third);
+		EditBox duration = addField("other.duration", second, y, third);
+		EditBox recordingName = addField("other.save_as", last, y, third);
 		y += ROW;
-		addButton("other.recorded_players", x, y, half, () -> outputCommand("recording list"));
-		addButton("other.stop_player", x2, y, half, () -> { if (!player.getValue().isBlank()) { outputCommand("recording stop " + quote(player.getValue().trim())); } });
+		addButton("other.record_player", x, y, half, () -> recordPlayer(player, duration, recordingName));
+		addButton("other.stop_player", x2, y, half, () -> withPlayer(player, (name) -> outputCommand("recording stop " + name)));
+		y += ROW;
+		addButton("record.save", x, y, third, () -> withPlayer(player, (name) ->
+		{
+			if (recordingName.getValue().isBlank()) { onMessage(Component.translatable("mocap.gui.enter_name")); }
+			else { outputCommand("recording save " + quote(recordingName.getValue().trim()) + " " + name); }
+		}));
+		addButton("record.discard", second, y, third, () -> withPlayer(player, (name) -> outputCommand("recording discard " + name)));
+		addButton("other.recorded_players", last, y, third, () -> outputCommand("recording list"));
 		y += ROW + GAP;
 
-		EditBox position = addField("other.position", x, y, half);
-		addButton("other.play_at", x2, y, half, () ->
-		{
-			if (selectedRecording != null && !position.getValue().isBlank()) { outputCommand("playback start_at " + quote(selectedRecording) + " " + position.getValue().trim()); }
-		});
+		EditBox position = addField("other.position", x, y, third);
+		EditBox tick = addField("other.tick", second, y, third);
+		addButton("play", last, y, third, () -> playOther(position.getValue().trim(), tick.getValue().trim()))
+				.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("mocap.gui.other.play.tooltip")));
 		y += ROW;
 		addButton("other.recording_info", x, y, half, () -> { if (selectedRecording != null) { outputCommand("recordings info " + quote(selectedRecording)); } });
 		addButton("other.scene_info", x2, y, half, () -> { if (selectedScene != null) { outputCommand("scenes list " + quote(selectedScene)); } });
 		y += ROW + GAP;
 
-		addButton("other.sync_on", x, y, half, () -> outputCommand("misc sync enable"));
-		addButton("other.sync_off", x2, y, half, () -> outputCommand("misc sync disable"));
+		addButton("other.sync_on", x, y, third, () -> outputCommand("misc sync enable"));
+		addButton("other.sync_off", second, y, third, () -> outputCommand("misc sync disable"));
+		addButton("other.clear_cache", last, y, third, () -> outputCommand("misc clear_cache"));
 		y += ROW;
-		addButton("other.clear_cache", x, y, half, () -> outputCommand("misc clear_cache"));
-		addButton("other.extensions", x2, y, half, () -> outputCommand("misc extensions"));
-		y += ROW;
-		addButton("other.stop_everything", x, y, half, () -> outputCommand("playback stop_all including_others"));
-		addButton("other.info", x2, y, half, () -> outputCommand("info"));
+		addButton("other.extensions", x, y, third, () -> outputCommand("misc extensions"));
+		addButton("other.stop_everything", second, y, third, () -> outputCommand("playback stop_all including_others"));
+		addButton("other.info", last, y, third, () -> outputCommand("info"));
+	}
+
+	private void withPlayer(EditBox player, NameConsumer consumer)
+	{
+		if (player.getValue().isBlank()) { onMessage(Component.translatable("mocap.gui.enter_player")); }
+		else { consumer.accept(quote(player.getValue().trim())); }
+	}
+
+	/** Recording is saved automatically if its duration or name is specified. */
+	private void recordPlayer(EditBox player, EditBox duration, EditBox recordingName)
+	{
+		withPlayer(player, (name) ->
+		{
+			String command = "recording start " + player.getValue().trim();
+			if (!duration.getValue().isBlank()) { command += " " + quote(duration.getValue().trim()); }
+			if (!recordingName.getValue().isBlank()) { command += " " + quote(recordingName.getValue().trim()); }
+			outputCommand(command);
+		});
+	}
+
+	private void playOther(String position, String tick)
+	{
+		if (selectedRecording == null) { onMessage(Component.translatable("mocap.gui.select_recording")); }
+		else if (position.isEmpty() == tick.isEmpty()) { onMessage(Component.translatable("mocap.gui.other.position_or_tick")); }
+		else if (tick.isEmpty()) { outputCommand("playback start_at " + quote(selectedRecording) + " " + position); }
+		else { outputCommand("playback start " + quote(selectedRecording) + " " + tick); }
 	}
 
 	private void outputCommand(String command)

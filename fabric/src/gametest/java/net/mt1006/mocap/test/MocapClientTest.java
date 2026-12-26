@@ -491,6 +491,7 @@ public class MocapClientTest extends MocapTestBase
 		ctx.waitTicks(3);
 		check(server((server) -> actor(server).getGameProfile().name()).equals("Alex"), "own modifiers should be used");
 		command("mocap playback stop_all");
+		ctx.takeScreenshot("gui_own_modifiers");
 		ctx.clickScreenButton("mocap.gui.modifiers.reset");
 		ctx.waitTicks(8);
 
@@ -514,6 +515,20 @@ public class MocapClientTest extends MocapTestBase
 		ctx.clickScreenButton("mocap.gui.other.recording_info");
 		ctx.waitTicks(10);
 		ctx.takeScreenshot("gui_other");
+		String player = server((server) -> server.getPlayerList().getPlayers().get(0).getGameProfile().name());
+		setField("mocap.gui.field.other.player", player);
+		setField("mocap.gui.field.other.duration", "1s");
+		setField("mocap.gui.field.other.save_as", "gui_timed");
+		ctx.clickScreenButton("mocap.gui.other.record_player");
+		ctx.waitTicks(5);
+		command("tp @s ~ ~ ~1"); // recording starts with the first action
+		ctx.waitTicks(35);
+		check(server((server) -> java.nio.file.Files.exists(net.mt1006.mocap.mocap.files.Files.recordingsDirectory.toPath().resolve("gui_timed.mcmocap_rec"))), "recording with a time should be saved");
+		setField("mocap.gui.field.other.tick", "5");
+		ctx.clickScreenButton("mocap.gui.play");
+		ctx.waitTicks(3);
+		check(!fakePlayers().isEmpty(), "play button should start from a tick");
+		command("mocap playback stop_all");
 		ctx.setScreen(() -> null);
 		command("mocap playback modifiers reset");
 	}
