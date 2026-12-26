@@ -11,6 +11,7 @@ import net.mt1006.mocap.api.v1.extension.MocapRecordingData;
 import net.mt1006.mocap.api.v1.extension.actions.MocapActionContext;
 import net.mt1006.mocap.api.v1.extension.actions.MocapBasicActionContext;
 import net.mt1006.mocap.api.v1.extension.actions.MocapBlockAction;
+import net.mt1006.mocap.mocap.playing.playback.PreExecuteContext;
 import net.mt1006.mocap.mocap.settings.Settings;
 import net.mt1006.mocap.utils.Utils;
 import org.jetbrains.annotations.Nullable;
@@ -52,7 +53,8 @@ public class BlockData implements MocapBlockAction
 	@Override public void initBlocks(MocapBasicActionContext ctx)
 	{
 		// without clearing it, items would drop when the block is replaced with the one from before the recording
-		apply(ctx, previousNbt);
+		apply(ctx, null);
+		if (previousNbt != null && ctx instanceof PreExecuteContext preCtx) { preCtx.afterRestoring(() -> apply(ctx, previousNbt)); }
 	}
 
 	@Override public Result execute(MocapActionContext ctx)

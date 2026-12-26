@@ -326,12 +326,12 @@ public class Movement implements MocapAction
 		ctx.changePosition(new Vec3(x, y, z), rotY, rotX, updateRot);
 		if (updateRot) { entity.setYHeadRot(finHeadRot); }
 		((EntityFields)entity).callCheckInsideBlocks();
-		if (Settings.STEP_SOUNDS.val && !Settings.PLAYER_PHYSICS.val) { playStepSound(entity, x - oldPos.x, z - oldPos.z); }
+		if (Settings.STEP_SOUNDS.val && !(entity instanceof net.mt1006.mocap.utils.FakePlayer player && player.usesPhysics)) { playStepSound(entity, x - oldPos.x, z - oldPos.z); }
 
 		boolean isLiving = entity instanceof net.minecraft.world.entity.LivingEntity;
 		boolean isElytra = isLiving && ((net.minecraft.world.entity.LivingEntity)entity).isFallFlying();
 		boolean isPassenger = entity.isPassenger();
-		if (!Settings.PLAYER_PHYSICS.val || !isLiving || isElytra || isPassenger) {
+		if (!(entity instanceof net.mt1006.mocap.utils.FakePlayer fakePlayer && fakePlayer.usesPhysics) || isElytra || isPassenger) {
 			ctx.fluentMovement(() -> new ClientboundTeleportEntityPacket(entity)); //TODO: try packet with higher precision
 		}
 		
