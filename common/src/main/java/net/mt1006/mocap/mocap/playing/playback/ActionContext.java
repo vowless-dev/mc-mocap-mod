@@ -401,10 +401,11 @@ public class ActionContext implements MocapActionContext
 				entity.setXRot(rotX);
 				entity.setYHeadRot(finRotY);
 			} else {
-				entity.moveTo(entity == mainEntityData.entity ? finPos.add(knockback.getOffset()) : finPos, finRotY, rotX);
+				Vec3 actorPos = entity == mainEntityData.entity ? finPos.add(knockback.getOffset()) : finPos;
+				entity.moveTo(actorPos.x, actorPos.y, actorPos.z, finRotY, rotX);
 			}
 
-			if (ghostPlayer != null && entity == mainEntityData.entity) { ghostPlayer.moveTo(finPos, finRotY, rotX); }
+			if (ghostPlayer != null && entity == mainEntityData.entity) { ghostPlayer.moveTo(finPos.x, finPos.y, finPos.z, finRotY, rotX); }
 		} else {
 			double intendedDeltaY = newPos.y - position.y;
 			position = newPos;
@@ -416,7 +417,7 @@ public class ActionContext implements MocapActionContext
 			entity.setXRot(rotX);
 			entity.setYHeadRot(finRotY);
 
-			if (ghostPlayer != null && entity == mainEntityData.entity) { ghostPlayer.moveTo(finPos, finRotY, rotX); }
+			if (ghostPlayer != null && entity == mainEntityData.entity) { ghostPlayer.moveTo(finPos.x, finPos.y, finPos.z, finRotY, rotX); }
 		}
 	}
 

@@ -94,6 +94,6 @@ public class CustomClientSkinManager
 
 	public static ResourceLocation idFromName(String name)
 	{
-		return ResourceLocation.fromNamespaceAndPath(MocapMod.MOD_ID, SKIN_RES_PREFIX + name);
+		return new ResourceLocation(MocapMod.MOD_ID, SKIN_RES_PREFIX + name);
 	}
 }

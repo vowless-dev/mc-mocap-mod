@@ -109,7 +109,7 @@ public class MocapClientTest extends MocapTestBase
 
 	private void testPlacingBed()
 	{
-		Item bed = BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace("red_bed"));
+		Item bed = BuiltInRegistries.ITEM.get(new ResourceLocation("red_bed"));
 		BlockPos pos = server((server) -> player(server).blockPosition().offset(-3, 0, 0));
 		command("mocap recording start");
 		ctx.waitTicks(5);

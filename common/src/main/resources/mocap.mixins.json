@@ -9,6 +9,7 @@
 		"EntityMixin",
 		"FireworkRocketEntityMixin",
 		"LevelMixin",
+		"LivingEntityHurtMixin",
 		"LivingEntityMethodMixin",
 		"ExplosionMixin",
 		"ServerLevelMixin",

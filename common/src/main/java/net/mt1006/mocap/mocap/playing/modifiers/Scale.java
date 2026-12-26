@@ -1,7 +1,5 @@
 package net.mt1006.mocap.mocap.playing.modifiers;
 
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -14,7 +12,8 @@ import org.jetbrains.annotations.Nullable;
 public class Scale
 {
 	public static final Scale NORMAL = new Scale(1.0, 1.0);
-	private static final @Nullable ResourceLocation SCALE_ID = BuiltInRegistries.ATTRIBUTE.getKey(Attributes.SCALE.value());
+	private static final String SCALE_NAME = "mocap_scale";
+	private static final java.util.UUID SCALE_ID = java.util.UUID.nameUUIDFromBytes(SCALE_NAME.getBytes(java.nio.charset.StandardCharsets.UTF_8));
 	public final double playerScale, sceneScale, totalSceneScale;
 
 	private Scale(double playerScale, double sceneScale, double totalSceneScale)
@@ -83,9 +82,9 @@ public class Scale
 
 	private void applyToEntity(Entity entity, double scale)
 	{
-		if (scale == 1.0 || !(entity instanceof LivingEntity) || SCALE_ID == null) { return; }
+		if (scale == 1.0 || !(entity instanceof LivingEntity)) { return; }
 
-		AttributeModifier modifier = new AttributeModifier(SCALE_ID, scale - 1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+		AttributeModifier modifier = new AttributeModifier(SCALE_ID, SCALE_NAME, scale - 1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		AttributeInstance instance = ((LivingEntity)entity).getAttributes().getInstance(Attributes.SCALE);
 		if (instance != null) { instance.addPermanentModifier(modifier); }
 	}

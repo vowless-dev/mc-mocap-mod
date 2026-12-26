@@ -138,9 +138,9 @@ public class MocapCommandsTest extends MocapTestBase
 
 		command("mocap play counts");
 		ctx.waitTicks(10);
-		check(heldItems().equals("5 minecraft:dirt 64 minecraft:torch"), "wrong items: " + heldItems());
+		check(heldItems().equals("5 dirt 64 torch"), "wrong items: " + heldItems());
 		ctx.waitTicks(20);
-		check(heldItems().equals("5 minecraft:stone 64 minecraft:torch"), "wrong items after changing one of them: " + heldItems());
+		check(heldItems().equals("5 stone 64 torch"), "wrong items after changing one of them: " + heldItems());
 	}
 
 	private String heldItems()

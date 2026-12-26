@@ -22,7 +22,6 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.RelativeMovement;
-import net.minecraft.world.level.portal.DimensionTransition;
 import net.mt1006.mocap.mixin.fields.ServerPlayerFields;
 import net.mt1006.mocap.mocap.playing.playback.RecordingPlayback;
 import net.mt1006.mocap.mocap.settings.Settings;
@@ -84,7 +83,7 @@ public class FakePlayer extends ServerPlayer
 		}
 	}
 
-	@Override public Entity changeDimension(@NotNull DimensionTransition dimensionTransition) { return null; }
+	@Override public Entity changeDimension(@NotNull ServerLevel level) { return null; }
 	@Override public void displayClientMessage(@NotNull Component chatComponent, boolean actionBar) { }
 	@Override public void awardStat(@NotNull Stat stat, int amount) { }
 

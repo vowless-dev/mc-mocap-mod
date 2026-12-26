@@ -969,7 +969,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 		String items = server((server) -> actor(server).getMainHandItem() + " " + actor(server).getItemBySlot(EquipmentSlot.HEAD)
 				+ " " + actor(server).getOffhandItem() + " " + actor(server).getItemBySlot(EquipmentSlot.FEET));
 		check(items.contains("iron_sword") && items.contains("diamond_helmet"), "actor should have recorded items, got: " + items);
-		check(items.split("minecraft:air", -1).length == 3, "actor shouldn't have any other items, got: " + items);
+		check(items.split(" air", -1).length == 3, "actor shouldn't have any other items, got: " + items);
 		command("mocap playback modifiers reset");
 	}
 
@@ -1229,7 +1229,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 
 	private static void spawnMob(net.minecraft.server.level.ServerLevel level, String type, Vec3 pos, String tag)
 	{
-		Entity entity = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.withDefaultNamespace(type)).create(level);
+		Entity entity = BuiltInRegistries.ENTITY_TYPE.get(new ResourceLocation(type)).create(level);
 		entity.moveTo(pos);
 		entity.addTag(tag);
 		((Mob)entity).setNoAi(true);

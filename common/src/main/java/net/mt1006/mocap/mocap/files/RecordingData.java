@@ -223,7 +223,7 @@ public class RecordingData implements MocapRecordingData
 			blockStateIdMap.load(reader);
 		}
 
-		if (startDimensionSpecified) { dimensionId = ResourceLocation.parse(reader.readString()); }
+		if (startDimensionSpecified) { dimensionId = new ResourceLocation(reader.readString()); }
 		if (profileAssigned) { assignedProfile = AssignedProfile.read(reader); }
 		if (hasExtensions && !loadExtensionHeaders(out, reader)) { return false; }
 		if (hasExperimentalSubversion) { experimentalSubversion = reader.readByte(); }
@@ -291,7 +291,7 @@ public class RecordingData implements MocapRecordingData
 	{
 		Vec3 pos = teleportFarAway ? PositionTracker.FAR_AWAY : transformer.transformPos(startPos);
 		float rotY = transformer.transformRotation(startRot[0]);
-		entity.moveTo(pos, rotY, startRot[1]);
+		entity.moveTo(pos.x, pos.y, pos.z, rotY, startRot[1]);
 		entity.setYHeadRot(rotY);
 	}
 
@@ -471,7 +471,7 @@ public class RecordingData implements MocapRecordingData
 
 			for (int i = 1; i <= size; i++)
 			{
-				Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(reader.readString()));
+				Item item = BuiltInRegistries.ITEM.get(new ResourceLocation(reader.readString()));
 				refToId.put(item, i);
 				idToRef.add(item);
 			}
@@ -524,7 +524,7 @@ public class RecordingData implements MocapRecordingData
 
 			for (int i = 1; i <= size; i++)
 			{
-				Block block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(reader.readString()));
+				Block block = BuiltInRegistries.BLOCK.get(new ResourceLocation(reader.readString()));
 				StateDefinition<Block, BlockState> stateDefinition = block.getStateDefinition();
 				BlockState blockState = block.defaultBlockState();
 

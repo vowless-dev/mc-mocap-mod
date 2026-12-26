@@ -86,6 +86,6 @@ public class ClientSkinCache
 
 	private static ResourceLocation createDummySkin()
 	{
-		return ResourceLocation.fromNamespaceAndPath(MocapMod.MOD_ID, "dummy_skin/waiting_for_skin");
+		return new ResourceLocation(MocapMod.MOD_ID, "dummy_skin/waiting_for_skin");
 	}
 }

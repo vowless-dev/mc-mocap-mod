@@ -3,10 +3,12 @@ package net.mt1006.mocap.neoforge.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.mt1006.mocap.events.LifecycleEvent;
 import net.mt1006.mocap.gui.GuiClientData;
 import net.mt1006.mocap.gui.MocapScreen;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -23,6 +25,7 @@ public class MocapClientNeoForge
 		eventBus.addListener(MocapClientNeoForge::onRegisterKeys);
 		NeoForge.EVENT_BUS.addListener(MocapClientNeoForge::onTick);
 		NeoForge.EVENT_BUS.addListener(MocapClientNeoForge::onMessage);
+		NeoForge.EVENT_BUS.addListener(MocapClientNeoForge::onDisconnect);
 	}
 
 	private static KeyMapping create(String name, int key)
@@ -35,6 +38,11 @@ public class MocapClientNeoForge
 		event.register(OPEN_GUI);
 		event.register(TOGGLE_RECORDING);
 		event.register(STOP_PLAYBACK);
+	}
+
+	private static void onDisconnect(ClientPlayerNetworkEvent.LoggingOut event)
+	{
+		LifecycleEvent.onClientDisconnect();
 	}
 
 	private static void onMessage(ClientChatReceivedEvent.System event)

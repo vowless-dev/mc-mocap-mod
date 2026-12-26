@@ -14,7 +14,7 @@ import java.util.WeakHashMap;
 public class VoiceInteraction
 {
 	public static final double SILENCE = -127.0;
-	private static final ResourceLocation EVENT_ID = ResourceLocation.fromNamespaceAndPath("vcinteraction", "voice");
+	private static final ResourceLocation EVENT_ID = new ResourceLocation("vcinteraction", "voice");
 	private static final Map<Entity, Long> LAST_EVENT = new WeakHashMap<>();
 
 	public static void onVoice(Entity entity, VoiceChat.Channel channel, VoiceFrame frame)

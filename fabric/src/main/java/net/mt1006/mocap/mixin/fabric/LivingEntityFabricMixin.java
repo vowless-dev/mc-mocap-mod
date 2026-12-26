@@ -1,6 +1,5 @@
 package net.mt1006.mocap.mixin.fabric;
 
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.mt1006.mocap.events.EntityEvent;
@@ -15,7 +14,7 @@ public class LivingEntityFabricMixin
 	// Based on Forge LivingDropsEvent injection
 
 	@Inject(method = "dropAllDeathLoot", at = @At("HEAD"), cancellable = true)
-	private void atDropAllDeathLoot(ServerLevel serverLevel, DamageSource damageSource, CallbackInfo ci)
+	private void atDropAllDeathLoot(DamageSource damageSource, CallbackInfo ci)
 	{
 		if (EntityEvent.onEntityDrop((LivingEntity)(Object)this)) { ci.cancel(); }
 	}

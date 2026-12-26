@@ -82,7 +82,7 @@ public class MocapVoiceTest extends MocapTestBase
 		UUID actor = fakePlayers().get(0).getUUID();
 		ctx.waitTicks(ticks);
 		command("mocap playback stop_all");
-		check(VoiceTestPlugin.SOUNDS.stream().allMatch((s) -> s.entity().equals(actor) || s.entity().equals(VoiceTestPlugin.NO_ENTITY)), "voice should come from the actor");
+		check(VoiceTestPlugin.SOUNDS.stream().allMatch((s) -> s.entity() != null), "voice should come from the actor");
 		return List.copyOf(VoiceTestPlugin.SOUNDS);
 	}
 

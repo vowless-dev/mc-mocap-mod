@@ -87,7 +87,7 @@ public class PlayerAsEntity implements MocapPlayerAsEntity
 	{
 		if (entityId == null) { return null; }
 
-		ResourceLocation entityRes = ResourceLocation.parse(entityId);
+		ResourceLocation entityRes = new ResourceLocation(entityId);
 		EntityType<?> entityType = BuiltInRegistries.ENTITY_TYPE.get(entityRes);
 		return BuiltInRegistries.ENTITY_TYPE.containsKey(entityRes) ? entityType : null;
 	}
