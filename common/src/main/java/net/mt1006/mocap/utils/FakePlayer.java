@@ -33,6 +33,7 @@ public class FakePlayer extends ServerPlayer
 	public RecordingPlayback playback;
 	public net.mt1006.mocap.mocap.playing.PlaybackDataManager dataManager = null;
 	public String originalName = null;
+	public boolean usesPhysics = false; // otherwise it only follows the recording
 	private final boolean isInvulnerable;
 	private int dyingTicks = -1;
 	private boolean killedByPlayback = false;
@@ -48,7 +49,7 @@ public class FakePlayer extends ServerPlayer
 
 	@Override public void tick()
 	{
-		if (!isInvulnerable && invulnerableTime > 0) { invulnerableTime--; }
+		if (invulnerableTime > 0) { invulnerableTime--; }
 
 		if (dyingTicks >= 0)
 		{
@@ -59,7 +60,7 @@ public class FakePlayer extends ServerPlayer
 		// for attacking other entities when swinging
 		attackStrengthTicker++;
 
-		if (Settings.PLAYER_PHYSICS.val && !this.isFallFlying() && !this.isPassenger()) {
+		if (Settings.PLAYER_PHYSICS.val && usesPhysics && !this.isFallFlying() && !this.isPassenger()) {
 			if (!this.isNoGravity()) {
 				if (this.isInWater() || this.isInLava()) {
 					this.setDeltaMovement(this.getDeltaMovement().add(0, -0.02, 0));
@@ -70,9 +71,10 @@ public class FakePlayer extends ServerPlayer
 			this.move(net.minecraft.world.entity.MoverType.SELF, this.getDeltaMovement());
 
 			if (this.isInWater() || this.isInLava()) {
-				this.setDeltaMovement(this.getDeltaMovement().multiply(0.8, 0.8, 0.8));
+				this.setDeltaMovement(this.getDeltaMovement().multiply(0.0, 0.8, 0.0));
 			} else {
-				this.setDeltaMovement(this.getDeltaMovement().multiply(0.91, 0.98, 0.91));
+				// horizontal movement comes from the recording, without it actor would slide
+				this.setDeltaMovement(this.getDeltaMovement().multiply(0.0, 0.98, 0.0));
 			}
 		}
 	}
@@ -83,6 +85,12 @@ public class FakePlayer extends ServerPlayer
 
 	@Override public boolean hurtServer(ServerLevel level, DamageSource damageSource, float amount)
 	{
+		if (isInvulnerable && Settings.HURT_BY_PLAYERS.val && damageSource.getEntity() instanceof ServerPlayer attacker && !(attacker instanceof FakePlayer))
+		{
+			setInvulnerable(false);
+			try { return super.hurtServer(level, damageSource, amount); }
+			finally { setInvulnerable(true); }
+		}
 		return (damageSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || !isInvulnerable) && super.hurtServer(level, damageSource, amount);
 	}
 
