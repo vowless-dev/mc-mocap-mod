@@ -5,9 +5,11 @@ import net.minecraft.world.entity.player.Player;
 import net.mt1006.mocap.api.v1.extension.MocapExtension;
 import net.mt1006.mocap.api.v1.extension.MocapRecordingContext;
 import net.mt1006.mocap.api.v1.extension.MocapRecordingData;
+import net.mt1006.mocap.api.v1.extension.MocapSettings;
 import net.mt1006.mocap.api.v1.extension.actions.MocapAction;
 import net.mt1006.mocap.mocap.actions.ActionType;
 import net.mt1006.mocap.mocap.recording.RecordingManager;
+import net.mt1006.mocap.mocap.settings.Settings;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
@@ -52,6 +54,11 @@ public class MocapExtensionImpl implements MocapExtension
 	@Override public void registerStateAction(int id, MocapAction.FromReader fromReader, MocapAction.FromEntity fromEntity)
 	{
 		actionRegistry.register(id, fromReader, fromEntity);
+	}
+
+	@Override public MocapSettings createSettings(String id, String title)
+	{
+		return Settings.addAddonGroup(id, title);
 	}
 
 	@Override public void setHeaderSupplier(@Nullable Supplier<MocapRecordingData.ExtensionHeader> headerSupplier)
