@@ -5,6 +5,7 @@ import net.mt1006.mocap.mocap.settings.Settings;
 import net.mt1006.mocap.mocap.playing.playback.ActionContext;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -311,6 +312,7 @@ public class EntityUpdate implements MocapAction
 		entity.addTag(PlaybackManager.MOCAP_ENTITY_TAG);
 		if (entity instanceof Mob) { ((Mob)entity).setNoAi(true); }
 		if (entity instanceof FishingHook hook && ctx.getMainEntity() instanceof Player) { hook.setOwner(ctx.getMainEntity()); }
+		if (entity instanceof ItemEntity item && !Settings.CAN_PICK_UP_ITEMS.val) { item.setNeverPickUp(); }
 		if (entity instanceof PrimedTnt tnt) { tnt.setFuse(tnt.getFuse() + 10000); } // explosion is recorded, so it can't really explode
 		ctx.getModifiers().getTransformations().applyScaleToEntity(entity);
 
