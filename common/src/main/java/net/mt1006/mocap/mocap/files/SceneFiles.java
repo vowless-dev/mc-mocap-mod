@@ -55,7 +55,7 @@ public class SceneFiles
 	}
 
 	/** Rows go along the X axis, the next row is placed further along the Z axis. */
-	public static boolean addMany(CommandOutput out, String name, String toAdd, int count, double spacing, int perRow, double minDelay, double maxDelay)
+	public static boolean addMany(CommandOutput out, String name, String toAdd, int count, double spacing, int perRow, double minDelay, double maxDelay, MocapModifiers playerModifiers)
 	{
 		SceneFile file = SceneFile.get(out, name);
 		if (file == null || (!file.exists() && !add(out, name))) { return false; }
@@ -65,7 +65,7 @@ public class SceneFiles
 		Random random = new Random();
 		for (int i = 0; i < count; i++)
 		{
-			MocapModifiers modifiers = PlaybackModifiers.DEFAULT;
+			MocapModifiers modifiers = playerModifiers;
 			MocapOffset offset = new MocapOffset((i % perRow) * spacing, 0.0, (i / perRow) * spacing);
 			MocapTransformations transformations = modifiers.getTransformations().withOffset(offset);
 			if (!offset.isInt)
