@@ -8,6 +8,7 @@ import net.minecraft.world.entity.player.Player;
 import net.mt1006.mocap.api.v1.extension.MocapRecordingData;
 import net.mt1006.mocap.api.v1.extension.actions.MocapActionContext;
 import net.mt1006.mocap.api.v1.extension.actions.MocapStateAction;
+import net.mt1006.mocap.utils.FakePlayer;
 import org.jetbrains.annotations.Nullable;
 
 /** Size of the recorded player, set with the scale attribute. */
@@ -27,7 +28,9 @@ public class PlayerScale implements MocapStateAction
 
 	public static @Nullable PlayerScale fromEntity(Entity entity)
 	{
-		return entity instanceof Player player ? new PlayerScale(player.getAttributeValue(Attributes.SCALE)) : null;
+		if (!(entity instanceof Player player)) { return null; }
+		// scale of actors is multiplied by the "scale" modifier, which isn't a part of their state
+		return new PlayerScale(entity instanceof FakePlayer ? player.getAttributeBaseValue(Attributes.SCALE) : player.getAttributeValue(Attributes.SCALE));
 	}
 
 	@Override public boolean differs(MocapStateAction previousAction)
