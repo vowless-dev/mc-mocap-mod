@@ -1,5 +1,6 @@
 package net.mt1006.mocap.mocap.recording;
 
+import net.mt1006.mocap.mocap.playing.playable.SceneFile;
 import net.mt1006.mocap.utils.Utils;
 import net.mt1006.mocap.command.ChatButtons;
 import net.minecraft.network.chat.Component;
@@ -409,12 +410,20 @@ public class RecordingManager
 			return false;
 		}
 
+		if (ctx.hasMultipleParts())
+		{
+			SceneFile sceneFile = SceneFile.get(out, name);
+			if (sceneFile == null) { return false; }
+			if (sceneFile.exists()) { return out.sendFailure("scenes.failure.already_exists"); }
+		}
+
 		ctx.save(recordingFile.getFile(), name);
 
 		switch (ctx.getState())
 		{
 			case SAVED:
-				if (sendSavedMessage) { out.sendSuccess("recording.save.saved"); }
+				if (ctx.hasMultipleParts()) { out.sendSuccess("recording.save.saved_parts", name); }
+				else if (sendSavedMessage) { out.sendSuccess("recording.save.saved"); }
 				return true;
 
 			case WAITING_FOR_DECISION:
