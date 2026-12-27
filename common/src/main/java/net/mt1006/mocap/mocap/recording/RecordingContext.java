@@ -23,6 +23,8 @@ import net.mt1006.mocap.voice.VoiceRecorder;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.util.List;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Locale;
 
@@ -32,13 +34,15 @@ public class RecordingContext implements MocapRecordingContext
 	public ServerPlayer recordedPlayer;
 	public final RecordingSource source;
 	public final MocapRecordingConfig config;
-	public final RecordingData data = RecordingData.forWriting();
+	public RecordingData data;
+	private final List<Part> previousParts = new ArrayList<>(); // from other dimensions
+	private int partStartTick = 0;
 	private State state = State.WAITING_FOR_ACTION;
 	private @Nullable RecordedEntityState entityState = null;
-	private final PositionTracker positionTracker;
-	private final EntityTracker entityTracker = new EntityTracker(this);
-	public final BlockDataTracker blockDataTracker = new BlockDataTracker(this);
-	public final BlockAreaTracker blockAreaTracker = new BlockAreaTracker(this);
+	private PositionTracker positionTracker;
+	private EntityTracker entityTracker;
+	public BlockDataTracker blockDataTracker;
+	public BlockAreaTracker blockAreaTracker;
 	public final @Nullable String instantSave;
 	private int tick = 0, diedOnTick = 0;
 	private boolean died = false;
@@ -59,12 +63,23 @@ public class RecordingContext implements MocapRecordingContext
 		this.voiceRecorder = new VoiceRecorder(recordedPlayer.getUUID());
 		this.source = source;
 		this.config = config;
-		this.positionTracker = new PositionTracker(recordedPlayer, false, recordedPlayer.position());
 		this.instantSave = instantSave;
-		this.lastDimension = recordedPlayer.level().dimension();
+		startPart();
+	}
 
-		this.positionTracker.writeStartPos(data);
+	/** Every dimension is recorded separately. */
+	private void startPart()
+	{
+		data = RecordingData.forWriting();
+		entityState = null;
+		partStartTick = tick;
+		lastDimension = recordedPlayer.level().dimension();
+		positionTracker = new PositionTracker(recordedPlayer, false, recordedPlayer.position());
+		entityTracker = new EntityTracker(this);
+		blockDataTracker = new BlockDataTracker(this);
+		blockAreaTracker = new BlockAreaTracker(this);
 
+		positionTracker.writeStartPos(data);
 		data.assignedProfile = RecordingData.AssignedProfile.create(recordedPlayer.getGameProfile(), config.getAssignProfile());
 		if (config.getAssignDimension()) { data.dimensionId = recordedPlayer.level().dimension().location(); }
 	}
@@ -113,7 +128,10 @@ public class RecordingContext implements MocapRecordingContext
 	{
 		if (state == State.WAITING_FOR_DECISION)
 		{
-			if (!RecordingFiles.save(CommandOutput.LOGS, recordingFile, name, data)) { return; }
+			boolean success = previousParts.isEmpty()
+					? RecordingFiles.save(CommandOutput.LOGS, recordingFile, name, data)
+					: RecordingFiles.saveParts(CommandOutput.LOGS, name, getParts());
+			if (!success) { return; }
 			setState(State.SAVED);
 		}
 		else
@@ -205,11 +223,37 @@ public class RecordingContext implements MocapRecordingContext
 		}
 		else if (recordedPlayer.level().dimension() != lastDimension)
 		{
+			if (getOnChangeDimension() == MocapOnChangeDimension.CONTINUE_RECORDING)
+			{
+				positionTracker.teleportFarAway(data.actions); // it would stay there until the end of the scene
+				addTickAction();
+				previousParts.add(new Part(data, partStartTick));
+				startPart();
+				return;
+			}
 			onDimensionChange();
 			lastDimension = recordedPlayer.level().dimension();
 		}
 
 		addTickAction();
+	}
+
+	private MocapOnChangeDimension getOnChangeDimension()
+	{
+		MocapOnChangeDimension val = config.getOnChangeDimension();
+		return val == MocapOnChangeDimension.CONTINUE_RECORDING && source.isAPI ? MocapOnChangeDimension.END_RECORDING : val;
+	}
+
+	public boolean hasMultipleParts()
+	{
+		return !previousParts.isEmpty();
+	}
+
+	public List<Part> getParts()
+	{
+		List<Part> parts = new ArrayList<>(previousParts);
+		parts.add(new Part(data, partStartTick));
+		return parts;
 	}
 
 	private Component getTimerComponent()
@@ -252,17 +296,17 @@ public class RecordingContext implements MocapRecordingContext
 
 	private void onDimensionChange()
 	{
-		if (config.getOnChangeDimension() != MocapOnChangeDimension.NOTHING)
+		if (getOnChangeDimension() != MocapOnChangeDimension.NOTHING)
 		{
 			positionTracker.teleportFarAway(data.actions);
 		}
 
-		switch (config.getOnChangeDimension())
+		switch (getOnChangeDimension())
 		{
 			case NOTHING -> {}
 			case END_RECORDING -> selfStop(true);
 			case SPLIT_RECORDING -> splitRecording(recordedPlayer);
-			default -> throw new RuntimeException("Unknown state: " + config.getOnChangeDimension());
+			default -> throw new RuntimeException("Unknown state: " + getOnChangeDimension());
 		}
 	}
 
@@ -406,4 +450,7 @@ public class RecordingContext implements MocapRecordingContext
 		voiceRecorder.setActive(state == State.RECORDING && config.getRecordVoice());
 		MocapEvents.RECORDING_CHANGE_STATE.invoker.onRecordingChangeState(ActiveRecording.get(this), prevState);
 	}
+
+	/** Part of the recording in a single dimension, start tick is counted from the beginning of the whole recording. */
+	public record Part(RecordingData data, int startTick) {}
 }
