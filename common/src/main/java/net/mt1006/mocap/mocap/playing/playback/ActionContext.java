@@ -542,6 +542,7 @@ public class ActionContext implements MocapActionContext
 				entity.setPermanentlyInvulnerable(false);
 				entity.removeTag(PlaybackManager.MOCAP_ENTITY_TAG);
 				if (entity instanceof Mob) { ((Mob)entity).setNoAi(false); }
+				if (entity instanceof net.minecraft.world.entity.item.ItemEntity item) { item.setDefaultPickUpDelay(); }
 				break;
 
 			default:
