@@ -249,6 +249,7 @@ public class RecordingPlayback extends Playback
 				tickUsedItem(previousPos);
 			}
 			ctx.tickKnockback();
+			ctx.settlePositions();
 		}
 	}
 
