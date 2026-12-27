@@ -1,5 +1,9 @@
 package net.mt1006.mocap.test;
 
+import net.minecraft.server.level.ServerLevel;
+import net.mt1006.mocap.api.v1.io.CommandOutput;
+import net.mt1006.mocap.mocap.playing.playable.SceneFile;
+import net.mt1006.mocap.mocap.files.SceneData;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEventListener;
 import net.minecraft.client.sounds.WeighedSoundEvents;
@@ -65,6 +69,8 @@ public class MocapReportedBugsTest extends MocapTestBase
 		test("hitting", this::testHitting);
 		test("deduplication", this::testDeduplication);
 		test("army", this::testArmy);
+		test("changeDimension", this::testChangeDimension);
+		test("teleport", this::testTeleport);
 		test("jumpOverObstacles", this::testJumpOverObstacles);
 		test("actorSettings", this::testActorSettings);
 		test("quotedNbt", this::testQuotedNbt);
@@ -1097,6 +1103,89 @@ public class MocapReportedBugsTest extends MocapTestBase
 		command("mocap playback stop_all");
 		ctx.waitTicks(2);
 		return new double[] {distance, height};
+	}
+
+	/** Recording goes to the Nether and back, it should be played as one. */
+	private void testChangeDimension()
+	{
+		command("execute in the_nether run forceload add 0 0");
+		ctx.waitTicks(20);
+		command("execute in the_nether run fill 0 99 0 8 99 8 stone");
+		command("execute in the_nether run fill 0 100 0 8 104 8 air");
+		resetPosition();
+		command("mocap recording start");
+		ctx.waitTicks(20);
+		command("execute in the_nether run tp @s 4.5 100 4.5");
+		ctx.waitTicks(40);
+		command("execute in overworld run tp @s 3.5 -60 3.5");
+		ctx.waitTicks(20);
+		command("mocap recording stop");
+		command("mocap recording save trip");
+		ctx.waitTicks(5);
+
+		List<Integer> delays = server((server) ->
+		{
+			SceneData data = new SceneData();
+			data.load(CommandOutput.DUMMY, SceneFile.get(CommandOutput.DUMMY, "trip"));
+			return data.elements.stream().map((element) -> element.getModifiers().getTimeModifiers().getStartDelay().ticks).toList();
+		});
+		System.out.println("DIMENSION start delays " + delays);
+		check(delays.size() == 3 && delays.get(0) == 0, "scene should have three parts, got " + delays);
+
+		command("mocap playback start trip");
+		List<String> seen = new java.util.ArrayList<>();
+		for (int i = 0; i < 95; i++)
+		{
+			ctx.waitTick();
+			String where = server((server) ->
+			{
+				StringBuilder text = new StringBuilder();
+				for (ServerLevel level : server.getAllLevels())
+				{
+					// actors which haven't started yet, are far away
+					long count = level.players().stream().filter((player) -> player instanceof FakePlayer && player.position().length() < 10000.0).count();
+					if (count > 0) { text.append(level.dimension().location().getPath()).append(count); }
+				}
+				return text.toString();
+			});
+			if (seen.isEmpty() || !seen.get(seen.size() - 1).equals(i + where) && !seen.get(seen.size() - 1).replaceAll("^[0-9]+ ", "").equals(where)) { seen.add(i + " " + where); }
+		}
+		System.out.println("DIMENSION actors " + seen);
+		List<String> order = seen.stream().map((text) -> text.replaceAll("^[0-9]+ ", "")).filter((text) -> !text.isEmpty()).toList();
+		check(order.equals(List.of("overworld1", "the_nether1", "overworld1")), "actor should go to the nether and back, got " + seen);
+		command("mocap playback stop_all");
+	}
+
+	/** Actor shouldn't be visible on the way between both places. */
+	private void testTeleport()
+	{
+		resetPosition();
+		Vec3 start = server((server) -> player(server).position());
+		command("mocap recording start");
+		ctx.waitTicks(10);
+		command("tp @s ~30 ~ ~");
+		ctx.waitTicks(20);
+		save("teleport");
+		command("tp @s ~-15 ~ ~-6");
+		ctx.waitTicks(10);
+		command("mocap playback start teleport");
+		List<Double> between = new java.util.ArrayList<>();
+		boolean arrived = false;
+		for (int i = 0; i < 28; i++)
+		{
+			ctx.waitTick();
+			double x = ctx.computeOnClient((minecraft) -> minecraft.level.players().stream().filter((player) -> player != minecraft.player).map((player) -> player.getX()).findFirst().orElse(-1000.0)) - start.x;
+			if (x > 1.0 && x < 29.0) { between.add(x); }
+			arrived |= Math.abs(x - 30.0) < 0.1;
+			if (i % 3 == 0)
+			{
+				double finX = x;
+				System.out.println("TELEPORT tick " + i + " client " + finX + ", server " + server((server) -> fakePlayers().isEmpty() ? null : actor(server).getX() - start.x));
+			}
+		}
+		System.out.println("TELEPORT between " + between + ", arrived " + arrived);
+		check(arrived && between.isEmpty(), "actor should be teleported at once, seen at " + between);
+		command("mocap playback stop_all");
 	}
 
 	/** "is there any option to multiply the players", "every recording will start at a random time" */

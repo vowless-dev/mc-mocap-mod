@@ -1,3 +1,7 @@
+===Version 1.5.5===
+-Recordings are now continued when the player goes to another dimension, instead of being ended. They are saved as a scene with a separate recording for each dimension. It can be changed with setting "on_change_dimension".
+-Fixed actors sliding to the new position after being teleported.
+
 ===Version 1.5.4===
 -Added support for Forge.
 -All commands are now available in the GUI - modifiers of recordings, whole scenes and playbacks, armies, recording other players, etc.

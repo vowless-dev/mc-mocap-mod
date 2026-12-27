@@ -42,8 +42,17 @@ public class HiddenEntities
 		if (trackedEntity instanceof Refreshable refreshable) { refreshable.mocap$refresh(level); }
 	}
 
+	/** Clients move entities smoothly to the new position, so after a teleportation it would be visible between both places. */
+	public static void respawnAfterTeleport(Entity entity)
+	{
+		if (entity.isRemoved() || !(entity.level() instanceof ServerLevel level)) { return; }
+		Object trackedEntity = ((ChunkMapFields)level.getChunkSource().chunkMap).getEntityMap().get(entity.getId());
+		if (trackedEntity instanceof Refreshable refreshable) { refreshable.mocap$respawn(level); }
+	}
+
 	public interface Refreshable
 	{
 		void mocap$refresh(ServerLevel level);
+		void mocap$respawn(ServerLevel level);
 	}
 }
