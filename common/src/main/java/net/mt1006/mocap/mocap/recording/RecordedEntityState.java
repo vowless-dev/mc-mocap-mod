@@ -2,9 +2,11 @@ package net.mt1006.mocap.mocap.recording;
 
 import net.minecraft.world.entity.Entity;
 import net.mt1006.mocap.api.v1.extension.actions.MocapAction;
+import net.mt1006.mocap.api.v1.extension.actions.MocapActionContext;
 import net.mt1006.mocap.api.v1.extension.actions.MocapStateAction;
 import net.mt1006.mocap.mocap.actions.ActionType;
 import net.mt1006.mocap.mocap.actions.EntityAction;
+import net.mt1006.mocap.utils.Utils;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -32,6 +34,21 @@ public class RecordedEntityState
 			if (action != null && action.differs(previousAction)) { return true; }
 		}
 		return false;
+	}
+
+	/** Goes back to this state, for example to the one from before the first tick when a playback is repeated. */
+	public void restore(MocapActionContext ctx, Entity entity)
+	{
+		RecordedEntityState current = new RecordedEntityState(entity);
+		for (int i = 0; i < actions.size(); i++)
+		{
+			MocapStateAction action = actions.get(i);
+			MocapStateAction currentAction = current.actions.get(i);
+			if (action == null || currentAction == null || !action.differs(currentAction)) { continue; }
+
+			try { action.execute(ctx); }
+			catch (Exception e) { Utils.exception(e, "Exception occurred while restoring state of an actor!"); }
+		}
 	}
 
 	public void saveDifference(List<MocapAction> actionList, @Nullable RecordedEntityState previousActions)

@@ -73,11 +73,47 @@ public class MocapReportedBugsTest extends MocapTestBase
 		test("teleport", this::testTeleport);
 		test("standStill", this::testStandStill);
 		test("moddedVehicle", this::testModdedVehicle);
+		test("loopState", this::testLoopState);
 		test("jumpOverObstacles", this::testJumpOverObstacles);
 		test("actorSettings", this::testActorSettings);
 		test("quotedNbt", this::testQuotedNbt);
 		test("swingWithoutHit", this::testSwingWithoutHit);
 		test("itemPickup", this::testItemPickup);
+		test("itemDuplication", this::testItemDuplication);
+	}
+
+	/** Things that change during the recording should be like at the beginning in every round. */
+	private void testLoopState()
+	{
+		resetPosition();
+		command("clear @s");
+		command("effect clear @s");
+		command("mocap recording start");
+		ctx.waitTicks(20);
+		command("item replace entity @s armor.chest with iron_chestplate");
+		command("item replace entity @s weapon.mainhand with iron_sword");
+		run((server) -> player(server).setShiftKeyDown(true));
+		run((server) -> player(server).setGlowingTag(true));
+		run((server) -> player(server).setArrowCount(3));
+		ctx.waitTicks(20);
+		save("loop_state");
+		run((server) -> { player(server).setShiftKeyDown(false); player(server).setGlowingTag(false); player(server).setArrowCount(0); });
+		command("clear @s");
+
+		command("mocap playback modifiers set time loop true");
+		command("mocap playback start loop_state");
+		List<String> states = new java.util.ArrayList<>();
+		for (int i = 0; i < 110; i++)
+		{
+			ctx.waitTick();
+			String state = server((server) -> player(server).serverLevel().players().stream().filter((p) -> p != player(server)).findFirst()
+					.map((p) -> p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST) + " " + p.getMainHandItem() + " sneak=" + p.isShiftKeyDown() + " glow=" + p.isCurrentlyGlowing() + " arrows=" + p.getArrowCount()).orElse("no actor"));
+			if (states.isEmpty() || !states.get(states.size() - 1).endsWith(state)) { states.add(i + ": " + state); }
+		}
+		states.forEach((state) -> System.out.println("loopState: " + state));
+		command("mocap playback modifiers reset");
+		command("mocap playback stop_all");
+		check(states.stream().filter((state) -> state.contains(": 0 minecraft:air 0 minecraft:air sneak=false glow=false arrows=0")).count() == 3, "actor should be like at the beginning again in every round");
 	}
 
 	/** Vehicles added by mods are unknown to mocap, just like cows, but it should record them if players steer them. */
@@ -1443,6 +1479,55 @@ public class MocapReportedBugsTest extends MocapTestBase
 		ctx.runOnClient((minecraft) -> minecraft.getSoundManager().removeListener(listener));
 		check(countPlayedDiamonds() == 0, "item should disappear after picking it up");
 		check(sounds.stream().anyMatch((s) -> s.contains("item.pickup")), "there should be a sound of picking up an item: " + sounds);
+	}
+
+	/** Items dropped in a playback appear again every time, so nobody should get them, unless it's enabled. */
+	private void testItemDuplication()
+	{
+		resetPosition();
+		command("clear @s");
+		command("kill @e[type=!player]");
+		ctx.waitTicks(30);
+		command("kill @e[type=!player]"); // loot of killed mobs
+		ctx.waitTicks(5);
+		BlockPos hopper = blockAt(4, 0, 4);
+		command("mocap recording start");
+		ctx.waitTicks(3);
+		for (int x : new int[] {-4, 4})
+		{
+			run((server) ->
+			{
+				var item = new net.minecraft.world.entity.item.ItemEntity(player(server).serverLevel(), hopper.getX() + 0.5 + (x - 4), hopper.getY() + 0.8, hopper.getZ() + 0.5, new ItemStack(Items.DIAMOND));
+				item.setDeltaMovement(Vec3.ZERO);
+				item.setNoGravity(true);
+				player(server).serverLevel().addFreshEntity(item);
+			});
+		}
+		ctx.waitTicks(60);
+		save("item_duplication");
+		command("kill @e[type=item]");
+		run((server) -> player(server).serverLevel().setBlockAndUpdate(hopper, Blocks.HOPPER.defaultBlockState()));
+
+		for (boolean allowed : new boolean[] {false, true})
+		{
+			command("mocap settings playback can_pick_up_items " + allowed);
+			command("mocap playback start item_duplication");
+			ctx.waitTicks(10);
+			run((server) -> player(server).teleportTo(hopper.getX() - 7.5, hopper.getY(), hopper.getZ() + 0.5));
+			ctx.waitTicks(30);
+			int inInventory = server((server) -> player(server).getInventory().countItem(Items.DIAMOND));
+			int inHopper = server((server) -> ((net.minecraft.world.Container)player(server).serverLevel().getBlockEntity(hopper)).countItem(Items.DIAMOND));
+			System.out.println("itemDuplication: allowed " + allowed + ", player got " + inInventory + ", hopper " + inHopper + ", left " + countPlayedDiamonds());
+			check(inInventory == (allowed ? 1 : 0), "player got " + inInventory + " items of the playback, allowed: " + allowed);
+			check(inHopper == (allowed ? 1 : 0), "hopper got " + inHopper + " items of the playback, allowed: " + allowed);
+			check(countPlayedDiamonds() == (allowed ? 0 : 2), "wrong number of items left: " + countPlayedDiamonds());
+			command("mocap playback stop_all");
+			resetPosition();
+		}
+		command("mocap settings playback can_pick_up_items false");
+		command("clear @s");
+		setAir(hopper);
+		command("kill @e[type=item]");
 	}
 
 	private void resetPosition()
