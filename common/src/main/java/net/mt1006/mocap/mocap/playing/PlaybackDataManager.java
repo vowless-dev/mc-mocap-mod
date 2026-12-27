@@ -1,5 +1,6 @@
 package net.mt1006.mocap.mocap.playing;
 
+import net.mt1006.mocap.mocap.files.NameList;
 import net.minecraft.world.entity.Entity;
 import net.mt1006.mocap.api.v1.controller.playable.MocapRecordingFile;
 import net.mt1006.mocap.api.v1.controller.playable.MocapSceneElement;
@@ -28,6 +29,7 @@ public class PlaybackDataManager
 	private final Map<MocapSceneFile, SceneData> sceneMap = new HashMap<>();
 	private final Stack<Playable> resourceStack = new Stack<>();
 	private final Map<String, @Nullable SkinList> skinListMap = new HashMap<>();
+	private final Map<String, @Nullable NameList> nameListMap = new HashMap<>();
 
 	public boolean loadRecording(CommandOutput out, RecordingFile file)
 	{
@@ -96,6 +98,20 @@ public class PlaybackDataManager
 		out.sendFailure(component);
 		out.sendFailure("playback.start.error.load.path", path);
 		return false;
+	}
+
+	/** Chooses a name if it's a list, otherwise returns it unchanged. */
+	public @Nullable String resolveName(CommandOutput out, @Nullable String playerName)
+	{
+		if (!NameList.isList(playerName)) { return playerName; }
+		if (!nameListMap.containsKey(playerName))
+		{
+			NameList list = NameList.load(playerName);
+			nameListMap.put(playerName, list);
+			if (list == null) { out.sendFailure("playback.start.warning.name_list", playerName); }
+		}
+		NameList nameList = nameListMap.get(playerName);
+		return nameList != null ? nameList.next(random) : null;
 	}
 
 	public @Nullable SkinList loadOrGetSkinList(String name)
