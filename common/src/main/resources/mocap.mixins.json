@@ -8,6 +8,7 @@
 		"BlockEntityMixin",
 		"EntityMixin",
 		"FireworkRocketEntityMixin",
+		"HopperBlockEntityMixin",
 		"LevelMixin",
 		"LivingEntityMethodMixin",
 		"ExplosionMixin",
