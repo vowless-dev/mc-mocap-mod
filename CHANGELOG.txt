@@ -1,3 +1,7 @@
+===Version 1.5.7===
+-Fixed actors keeping items, armor and other things from the end of the recording when a playback is repeated.
+-Items dropped in a playback can no longer be picked up by players, mobs and hoppers, which duplicated them. It can be changed with setting "can_pick_up_items".
+
 ===Version 1.5.6===
 -Vehicles added by other mods are now recorded, as long as the recorded player steers them.
 -Fixed voices being cut off after lag or at the end of a playback.
