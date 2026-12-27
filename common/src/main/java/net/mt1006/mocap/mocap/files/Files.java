@@ -24,6 +24,9 @@ public class Files
 	public static final String SKIN_LIST_EXTENSION = ".txt";
 	public static final String SLIM_SKIN_PREFIX = "slim/";
 	public static final String SKIN_LIST_PREFIX = "list/";
+	private static final String NAME_LIST_DIR_NAME = "names";
+	public static final String NAME_LIST_EXTENSION = ".txt";
+	public static final String NAME_LIST_PREFIX = "list/";
 
 	public static boolean initialized = false;
 	public static File mocapDirectory = null;
@@ -32,6 +35,7 @@ public class Files
 	public static File skinDirectory = null;
 	public static File slimSkinDirectory = null;
 	public static File skinListDirectory = null;
+	public static File nameListDirectory = null;
 
 	public static void init()
 	{
@@ -47,6 +51,7 @@ public class Files
 		skinDirectory = createDirectory(mocapDirectory, SKIN_DIR_NAME);
 		slimSkinDirectory = createDirectory(skinDirectory, SLIM_SKIN_DIR_NAME);
 		skinListDirectory = createDirectory(skinDirectory, SKIN_LIST_PREFIX);
+		nameListDirectory = createDirectory(mocapDirectory, NAME_LIST_DIR_NAME);
 
 		if (!mocapDirectory.isDirectory() || !recordingsDirectory.isDirectory() || !sceneDirectory.isDirectory()
 				|| !skinDirectory.isDirectory() || !slimSkinDirectory.isDirectory())

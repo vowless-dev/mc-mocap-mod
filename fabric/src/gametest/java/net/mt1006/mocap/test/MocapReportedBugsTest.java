@@ -81,6 +81,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 		test("swingWithoutHit", this::testSwingWithoutHit);
 		test("itemPickup", this::testItemPickup);
 		test("itemDuplication", this::testItemDuplication);
+		test("armyNames", this::testArmyNames);
 		test("happyGhast", this::testHappyGhast);
 	}
 
@@ -1573,6 +1574,44 @@ public class MocapReportedBugsTest extends MocapTestBase
 		command("clear @s");
 		setAir(hopper);
 		command("kill @e[type=item]");
+	}
+
+	/** "random nicking etc. and skins so it works with multiplying like add_many" */
+	private void testArmyNames()
+	{
+		resetPosition();
+		List<String> names = java.util.stream.IntStream.range(0, 20).mapToObj((i) -> "Guard_" + i).toList();
+		try
+		{
+			java.nio.file.Files.write(net.mt1006.mocap.mocap.files.Files.nameListDirectory.toPath().resolve("guards.txt"), names);
+			java.nio.file.Files.write(net.mt1006.mocap.mocap.files.Files.skinListDirectory.toPath().resolve("guards.txt"), List.of("from_file knight", "from_file archer", "from_file king"));
+		}
+		catch (java.io.IOException e) { throw new RuntimeException(e); }
+
+		command("mocap recording start");
+		ctx.waitTicks(100);
+		save("guard");
+		command("mocap scenes add_many guards guard 30 2 10 0 0 \"list/guards\" skin_from_file list/guards");
+		command("mocap playback start .guards");
+		ctx.waitTicks(30);
+		List<String> seen = server((server) -> player(server).level().players().stream().filter((player) -> player != player(server)).map((player) -> player.getGameProfile().name()).toList());
+		List<String> skins = server((server) -> player(server).level().players().stream().filter((player) -> player != player(server))
+				.flatMap((player) -> player.getGameProfile().properties().get("mocap:skin_from_file").stream()).map((property) -> property.value()).toList());
+		System.out.println("armyNames: " + seen + " " + skins);
+		check(seen.size() == 30 && names.containsAll(seen), "all actors should have names from the list, got " + seen);
+		check(seen.stream().distinct().count() == 20, "names should repeat only after all of them were used, got " + seen);
+		check(skins.size() == 30 && skins.stream().distinct().count() == 3, "all skins of the list should be used, got " + skins);
+		command("mocap playback stop_all");
+
+		command("mocap playback start guard \"list/guards\"");
+		ctx.waitTicks(5);
+		check(names.contains(fakePlayers().get(0).getGameProfile().name()), "a single actor should have a name from the list too");
+		command("mocap playback stop_all");
+		command("mocap playback start guard \"list/missing\"");
+		ctx.waitTicks(5);
+		check(fakePlayers().size() == 1, "a missing list shouldn't stop the playback");
+		command("mocap playback stop_all");
+		command("mocap scenes remove guards");
 	}
 
 	private void resetPosition()
