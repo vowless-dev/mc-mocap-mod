@@ -57,6 +57,7 @@ public class Settings
 	public static final SettingFields.DoubleField ACTOR_HEALTH = PLAYBACK.add(fields.add("actor_health", 0.0));
 	public static final SettingFields.BooleanField STEP_SOUNDS = PLAYBACK.add(fields.add("step_sounds", true));
 	public static final SettingFields.BooleanField PICKUP_ANIMATION = PLAYBACK.add(fields.add("pickup_animation", true));
+	public static final SettingFields.BooleanField CAN_PICK_UP_ITEMS = PLAYBACK.add(fields.add("can_pick_up_items", false));
 	public static final SettingFields.BooleanField PLAY_VOICE = PLAYBACK.add(fields.add("play_voice", true));
 	public static final SettingFields.DoubleField VOICE_DISTANCE = PLAYBACK.add(fields.add("voice_distance", 0.0));
 	public static final SettingFields.BooleanField SHOW_VOICE_ICON = PLAYBACK.add(fields.add("show_voice_icon", true));
