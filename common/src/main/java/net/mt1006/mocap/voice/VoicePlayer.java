@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit;
 public class VoicePlayer
 {
 	private static final long START_DELAY_NANOS = 3 * VoiceFrame.DURATION_NANOS;
-	private static final int MAX_WAITING_FRAMES = 50;
+	private static final int MAX_WAITING_FRAMES = 150;
 
 	/** Used to not play everything at once when part of a recording is being skipped. Only used on the server thread. */
 	public static boolean skipping = false;
@@ -28,6 +28,7 @@ public class VoicePlayer
 
 	private final ConcurrentLinkedQueue<VoiceFrame> frames = new ConcurrentLinkedQueue<>();
 	private volatile @Nullable VoiceChat.Channel channel = null;
+	private volatile boolean finishing = false;
 	private boolean playing = false;
 	private long nextFrameTime = 0;
 
@@ -48,9 +49,17 @@ public class VoicePlayer
 		VoiceInteraction.onVoice(entity, channel, frame);
 	}
 
-	public void clear()
+	/** After lags the voice may be behind the playback, so it isn't cut off. The actor disappears, so the rest is played from its position. */
+	public void finish(Entity entity)
 	{
-		frames.clear();
+		VoiceChat.Channel oldChannel = channel;
+		VoiceChat.Channel newChannel = (oldChannel != null && !frames.isEmpty()) ? VoiceChat.createLocationalChannel(entity) : null;
+		if (newChannel == null) { close(); return; }
+
+		finishing = true;
+		channel = newChannel;
+		oldChannel.flush();
+		oldChannel.close();
 	}
 
 	public void close()
@@ -79,6 +88,7 @@ public class VoicePlayer
 			{
 				playing = false;
 				if (frame != null) { channel.flush(); }
+				if (finishing && frames.isEmpty()) { close(); }
 				return;
 			}
 

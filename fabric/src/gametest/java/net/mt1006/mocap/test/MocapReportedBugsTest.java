@@ -75,12 +75,72 @@ public class MocapReportedBugsTest extends MocapTestBase
 		test("changeDimension", this::testChangeDimension);
 		test("teleport", this::testTeleport);
 		test("standStill", this::testStandStill);
+		test("moddedVehicle", this::testModdedVehicle);
 		test("jumpOverObstacles", this::testJumpOverObstacles);
 		test("actorSettings", this::testActorSettings);
 		test("quotedNbt", this::testQuotedNbt);
 		test("swingWithoutHit", this::testSwingWithoutHit);
 		test("itemPickup", this::testItemPickup);
 		test("happyGhast", this::testHappyGhast);
+	}
+
+	/** Vehicles added by mods are unknown to mocap, just like cows, but it should record them if players steer them. */
+	private void testModdedVehicle()
+	{
+		resetPosition();
+		run((server) ->
+		{
+			for (int i = 0; i < 2; i++) // nobody rides the second one
+			{
+				var cow = new net.minecraft.world.entity.animal.cow.Cow(net.minecraft.world.entity.EntityType.COW, player(server).level())
+				{
+					@Override public net.minecraft.world.entity.LivingEntity getControllingPassenger()
+					{
+						return getFirstPassenger() instanceof net.minecraft.world.entity.LivingEntity entity ? entity : null;
+					}
+				};
+				cow.setPos(player(server).position().add(3.0 * i, 0.0, 0.0));
+				cow.setNoAi(true);
+				cow.addTag("modded_vehicle_" + i);
+				player(server).level().addFreshEntity(cow);
+			}
+		});
+		ctx.waitTicks(3);
+		command("mocap recording start");
+		ctx.waitTicks(5);
+		run((server) -> player(server).startRiding(findCow(server, "modded_vehicle_0"), true, true));
+		for (int i = 0; i < 20; i++)
+		{
+			run((server) -> findCow(server, "modded_vehicle_0").teleportRelative(0.0, 0.0, 0.2));
+			ctx.waitTick();
+		}
+		run((server) -> player(server).stopRiding());
+		ctx.waitTicks(20);
+		Vec3 end = server((server) -> findCow(server, "modded_vehicle_0").position());
+		save("modded_vehicle");
+		command("kill @e[type=cow]");
+		ctx.waitTicks(25);
+
+		command("mocap playback start modded_vehicle");
+		ctx.waitTicks(10);
+		String vehicle = server((server) ->
+		{
+			Entity ridden = player(server).level().players().stream().filter((player) -> player != player(server))
+					.map(Entity::getVehicle).filter((entity) -> entity != null).findFirst().orElse(null);
+			return ridden != null ? net.minecraft.world.entity.EntityType.getKey(ridden.getType()).toString() : "nothing";
+		});
+		check(vehicle.equals("minecraft:cow"), "actor should ride a cow, but rides " + vehicle);
+		ctx.waitTicks(20);
+		List<Vec3> cows = server((server) -> player(server).level().getEntities(net.minecraft.world.entity.EntityType.COW, Entity::isAlive)
+				.stream().map((cow) -> cow.position()).toList());
+		System.out.println("moddedVehicle: cows " + cows + ", recorded one ended at " + end);
+		check(cows.size() == 1, "only the cow that was ridden should be recorded, and it should stay after dismounting");
+		check(cows.get(0).distanceTo(end) < 0.1, "cow should be where the player left it");
+	}
+
+	private Entity findCow(net.minecraft.server.MinecraftServer server, String tag)
+	{
+		return player(server).level().getEntities(net.minecraft.world.entity.EntityType.COW, (cow) -> cow.entityTags().contains(tag)).get(0);
 	}
 
 	/** "using furnaces break mocap recordings", "the instance where i used the furnace freezes" */
