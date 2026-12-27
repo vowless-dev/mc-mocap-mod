@@ -58,7 +58,8 @@ public class ScenesCommand
 			then(Commands.argument("spacing", DoubleArgument.doubleArg()).executes(COMMAND_ADD_MANY).
 			then(Commands.argument("per_row", IntegerArgument.integer(1, MAX_COPIES)).executes(COMMAND_ADD_MANY).
 			then(Commands.argument("min_delay", DoubleArgument.doubleArg(0.0)).
-			then(Commands.argument("max_delay", DoubleArgument.doubleArg(0.0)).executes(COMMAND_ADD_MANY)))))))));
+			then(CommandUtils.withModelArguments(buildContext, Commands.argument("max_delay", DoubleArgument.doubleArg(0.0)).executes(COMMAND_ADD_MANY).
+				then(CommandUtils.playerArguments(buildContext, COMMAND_ADD_MANY)), COMMAND_ADD_MANY, true)))))))));
 		commandBuilder.then(Commands.literal("remove_from").
 			then(CommandUtils.withTwoInputArguments(SceneFiles::removeElement, CommandSuggestions::scene, CommandSuggestions::sceneElement, "scene_name", "to_remove")));
 		commandBuilder.then(Commands.literal("modify").
@@ -216,7 +217,8 @@ public class ScenesCommand
 				info.sendFailure("scenes.add_to.multiple.pattern_with_arguments");
 				return false;
 			}
-			return SceneFiles.addMany(info, name, toAdd, count, spacing, perRow, minDelay, maxDelay);
+			MocapModifiers modifiers = info.getSimpleModifiers(info);
+			return modifiers != null && SceneFiles.addMany(info, name, toAdd, count, spacing, perRow, minDelay, maxDelay, modifiers);
 		}
 		catch (IllegalArgumentException e) { return info.sendException(e, "error.unable_to_get_argument"); }
 	}
