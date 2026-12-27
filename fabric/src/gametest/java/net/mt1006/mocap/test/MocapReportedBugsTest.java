@@ -1652,6 +1652,14 @@ public class MocapReportedBugsTest extends MocapTestBase
 		ctx.waitTicks(5);
 		check(fakePlayers().size() == 1, "a missing list shouldn't stop the playback");
 		command("mocap playback stop_all");
+		try { java.nio.file.Files.write(net.mt1006.mocap.mocap.files.Files.nameListDirectory.toPath().resolve("pair.txt"), List.of("Pair_a", "Pair_b")); }
+		catch (java.io.IOException e) { throw new RuntimeException(e); }
+		command("mocap playback start guard \"list/pair\"");
+		command("mocap playback start guard \"list/pair\"");
+		ctx.waitTicks(5);
+		List<String> pair = fakePlayers().stream().map((player) -> player.getGameProfile().name()).sorted().toList();
+		check(pair.equals(List.of("Pair_a", "Pair_b")), "separate playbacks should continue the list, got " + pair);
+		command("mocap playback stop_all");
 		command("mocap scenes remove guards");
 	}
 
