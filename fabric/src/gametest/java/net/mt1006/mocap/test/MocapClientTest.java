@@ -506,6 +506,7 @@ public class MocapClientTest extends MocapTestBase
 		setField("mocap.gui.field.army.scene", "gui_army");
 		setField("mocap.gui.field.army.count", "6");
 		setField("mocap.gui.field.army.max_delay", "2");
+		setField("mocap.gui.field.army.names", "Guard");
 		ctx.takeScreenshot("gui_army");
 		ctx.clickScreenButton("mocap.gui.army.create");
 		ctx.waitTicks(8);

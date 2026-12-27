@@ -62,7 +62,7 @@ public class RecordingPlayback extends Playback
 	{
 		if (recording == null) { throw new RuntimeException("Provided recording data is null!"); }
 
-		ProfileUtils.Profile oldProfile = getGameProfile(info, config, modifiers.getPlayerName(),
+		ProfileUtils.Profile oldProfile = getGameProfile(info, config, dataManager.resolveName(info, modifiers.getPlayerName()),
 				recording.assignedProfile, modifiers.getPlayerSkin().getSource() == MocapPlayerSkin.Source.DEFAULT);
 		String fakePlayerName = modifiers.getHideNametag() || Settings.HIDE_NAMETAGS.val ? "" : oldProfile.name;
 		GameProfile newProfile = createNewProfile(info, dataManager, fakePlayerName, oldProfile.skin, modifiers.getPlayerSkin());
