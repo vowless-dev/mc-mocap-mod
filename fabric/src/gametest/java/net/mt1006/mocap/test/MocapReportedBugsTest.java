@@ -210,6 +210,15 @@ public class MocapReportedBugsTest extends MocapTestBase
 	private void testItemUse()
 	{
 		resetPosition();
+		// the server stops for a moment at the first playback, then the blocks aren't restored yet
+		command("mocap recording start");
+		ctx.waitTicks(5);
+		save("item_use_warm_up");
+		command("mocap playback start item_use_warm_up");
+		ctx.waitTicks(40);
+		command("mocap playback stop_all");
+		ctx.waitTicks(3);
+
 		BlockPos log = blockAt(2, 0, 0), water = blockAt(-3, 0, 0);
 		run((server) -> player(server).level().setBlockAndUpdate(log, Blocks.OAK_LOG.defaultBlockState()));
 
