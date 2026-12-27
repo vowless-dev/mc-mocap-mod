@@ -1,3 +1,6 @@
+===Version 1.5.9===
+-Fixed separate playbacks starting a name list from the beginning, so their actors could get the same name.
+
 ===Version 1.5.8===
 -Added name lists - "list/<name>" can be used instead of a player name, then every actor gets a different name from "mocap_files/names/<name>.txt".
 -"/mocap scenes add_many" can now set the name and skin of the actors, also in the army page of the GUI.
