@@ -1,5 +1,7 @@
 package net.mt1006.mocap.mocap.playing.modifiers;
 
+import net.mt1006.mocap.mocap.files.Files;
+import net.mt1006.mocap.mocap.files.NameList;
 import com.google.gson.JsonObject;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.arguments.ResourceArgument;
@@ -323,6 +325,7 @@ public class PlaybackModifiers implements MocapModifiers
 	public static boolean checkIfProperPlayerName(CommandOutput out, @Nullable String name)
 	{
 		if (name == null) { return true; }
+		if (NameList.isList(name)) { return Files.check(out, name.substring(Files.NAME_LIST_PREFIX.length())); }
 
 		if (name.length() > 16)
 		{

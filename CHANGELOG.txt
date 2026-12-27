@@ -1,3 +1,7 @@
+===Version 1.5.8===
+-Added name lists - "list/<name>" can be used instead of a player name, then every actor gets a different name from "mocap_files/names/<name>.txt".
+-"/mocap scenes add_many" can now set the name and skin of the actors, also in the army page of the GUI.
+
 ===Version 1.5.7===
 -Fixed actors keeping items, armor and other things from the end of the recording when a playback is repeated.
 -Items dropped in a playback can no longer be picked up by players, mobs and hoppers, which duplicated them. It can be changed with setting "can_pick_up_items".
