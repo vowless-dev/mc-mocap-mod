@@ -20,9 +20,17 @@ public class VoiceChat
 		return currentBackend != null ? currentBackend.createChannel(entity) : null;
 	}
 
+	/** Voice from the current position of the entity, also after the entity gets removed. */
+	public static @Nullable Channel createLocationalChannel(Entity entity)
+	{
+		Backend currentBackend = backend;
+		return currentBackend != null ? currentBackend.createLocationalChannel(entity) : null;
+	}
+
 	public interface Backend
 	{
 		@Nullable Channel createChannel(Entity entity);
+		@Nullable Channel createLocationalChannel(Entity entity);
 	}
 
 	/** Has to support being used from any thread. */
