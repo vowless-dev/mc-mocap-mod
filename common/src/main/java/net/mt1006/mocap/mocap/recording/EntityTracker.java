@@ -79,9 +79,10 @@ public class EntityTracker
 			if (riddenByOtherPlayer) { continue; }
 
 			boolean isTrackedTnt = entity instanceof PrimedTnt && Settings.TRACK_EXPLOSIONS.val;
-			if (!filter.isAllowed(entity) && !isTrackedTnt) { continue; }
-
 			TrackedEntity trackedEntity = map.get(entity);
+			// vehicles added by mods are only known while someone steers them, but they shouldn't disappear afterwards
+			if (trackedEntity == null && !filter.isAllowed(entity) && !isTrackedTnt) { continue; }
+
 			if (trackedEntity == null)
 			{
 				boolean trackedByOther = false;
