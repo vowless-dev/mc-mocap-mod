@@ -1,5 +1,6 @@
 package net.mt1006.mocap.command.commands;
 
+import net.mt1006.mocap.mocap.files.NameList;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.datafixers.util.Pair;
@@ -173,7 +174,9 @@ public class PlaybackCommand
 				case DEFAULT -> element.getModifiers().getPlayerName();
 				default -> null;
 			};
-			if (profileName != null && ProfileUtils.requiresDownload(profileName)) { names.add(profileName); }
+			NameList nameList = NameList.isList(profileName) ? NameList.load(profileName) : null;
+			if (nameList != null) { nameList.getNames().stream().filter(ProfileUtils::requiresDownload).forEach(names::add); }
+			else if (profileName != null && !NameList.isList(profileName) && ProfileUtils.requiresDownload(profileName)) { names.add(profileName); }
 
 			if (element.getName().startsWith("."))
 			{

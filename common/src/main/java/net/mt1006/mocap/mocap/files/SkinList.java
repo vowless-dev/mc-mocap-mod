@@ -36,7 +36,7 @@ public class SkinList
 				else if (skin != null) { skins.add(skin); }
 			}
 
-			return new SkinList(skins);
+			return skins.isEmpty() ? null : new SkinList(skins);
 		}
 		catch (IOException e) { return null; }
 	}
