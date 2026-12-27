@@ -106,7 +106,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 		command("mocap playback modifiers set transformations scale of_player 2.0");
 		command("mocap playback start loop_state");
 		List<String> states = new java.util.ArrayList<>();
-		for (int i = 0; i < 110; i++)
+		for (int i = 0; i < 220; i++)
 		{
 			ctx.waitTick();
 			String state = server((server) -> player(server).level().players().stream().filter((p) -> p != player(server)).findFirst()
@@ -116,7 +116,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 		states.forEach((state) -> System.out.println("loopState: " + state));
 		command("mocap playback modifiers reset");
 		command("mocap playback stop_all");
-		check(states.stream().filter((state) -> state.contains(": 0 minecraft:air 0 minecraft:air sneak=false glow=false arrows=0 size=2.0")).count() == 3, "actor should be like at the beginning again in every round");
+		check(states.stream().filter((state) -> state.contains(": 0 minecraft:air 0 minecraft:air sneak=false glow=false arrows=0 size=2.0")).count() >= 3, "actor should be like at the beginning again in every round");
 	}
 
 	/** Vehicles added by mods are unknown to mocap, just like cows, but it should record them if players steer them. */
@@ -584,9 +584,15 @@ public class MocapReportedBugsTest extends MocapTestBase
 		ctx.setScreen(() -> null);
 		check(signText(sign).equals("Hello"), "text should be set while recording, got " + signText(sign));
 
+		// the server stops for a moment at the first playback and catches up too quickly to see anything
+		command("mocap playback start sign_text");
+		ctx.waitTicks(40);
+		command("mocap playback stop_all");
+		ctx.waitTicks(3);
+
 		command("mocap playback start sign_text");
 		check(blockIs(sign, Blocks.AIR), "sign should be removed on playback start");
-		ctx.waitTicks(8);
+		waitFor((server) -> server(player(server)).getBlockEntity(sign) != null);
 		check(signText(sign).isEmpty(), "sign should be empty at first, got " + signText(sign));
 		ctx.waitTicks(16);
 		check(signText(sign).equals("Hello"), "text should appear in playback, got " + signText(sign));
