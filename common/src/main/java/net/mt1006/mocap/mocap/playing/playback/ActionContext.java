@@ -438,6 +438,7 @@ public class ActionContext implements MocapActionContext
 			}
 
 			if (ghostPlayer != null && entity == mainEntityData.entity) { ghostPlayer.moveTo(finPos, finRotY, rotX); }
+			if (!isPassenger && finPos.distanceToSqr(oldFinPos) > MAX_STEP * MAX_STEP) { HiddenEntities.respawnAfterTeleport(entity); }
 		} else {
 			double intendedDeltaY = newPos.y - position.y;
 			position = newPos;
