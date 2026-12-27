@@ -7,6 +7,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PlayerRideable;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.entity.vehicle.AbstractMinecart;
@@ -182,7 +183,13 @@ public class EntityFilter implements MocapEntityFilter
 			{
 				if (parent.isInstance(entity)) { return true; }
 			}
-			return false;
+			return name.equals(Group.VEHICLES.name) && isModdedVehicle(entity);
+		}
+
+		/** Vehicles added by mods only have in common that players steer them. Riding isn't enough, there are also trains and seats made of blocks. */
+		private static boolean isModdedVehicle(Entity entity)
+		{
+			return entity.getControllingPassenger() instanceof Player;
 		}
 	}
 
