@@ -35,6 +35,7 @@ import net.mt1006.mocap.mocap.actions.Die;
 import net.mt1006.mocap.mocap.files.Files;
 import net.mt1006.mocap.mocap.files.RecordingData;
 import net.mt1006.mocap.mocap.playing.PlaybackDataManager;
+import net.mt1006.mocap.mocap.recording.RecordedEntityState;
 import net.mt1006.mocap.mocap.settings.Settings;
 import net.mt1006.mocap.network.MocapPacketS2C;
 import net.mt1006.mocap.utils.EntityData;
@@ -52,6 +53,7 @@ public class RecordingPlayback extends Playback
 	private final ActionContext ctx;
 	private static final byte FLAG_USING_ITEM = 0b01, FLAG_USING_OFF_HAND = 0b10;
 	private int pos = 0;
+	private @Nullable RecordedEntityState stateBeforeStart = null;
 	private int itemUseTicks = 0;
 
 	private RecordingPlayback(boolean isRoot, @Nullable ServerPlayer owner, MocapPlaybackConfig config,
@@ -236,6 +238,8 @@ public class RecordingPlayback extends Playback
 			if (delayedStart) { recording.initEntityPosition(ctx.getEntity(), ctx.getTransformer(), false); }
 
 			recording.firstExecute(ctx.getEntity());
+			if (stateBeforeStart == null) { stateBeforeStart = new RecordedEntityState(ctx.getEntity()); }
+			else { stateBeforeStart.restore(ctx, ctx.getEntity()); } // otherwise it would still have items from the end of the recording
 			tickInitialActions();
 		}
 		if (startDelay + waitOnStart <= tickCounter)
