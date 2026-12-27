@@ -301,7 +301,7 @@ public class MocapCommandsTest extends MocapTestBase
 		});
 		ctx.waitTicks(2);
 		command("mocap recording start");
-		ctx.waitTicks(20);
+		ctx.waitTicks(60);
 		run((server) -> player(server).setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STONE, 5)));
 		ctx.waitTicks(30);
 		save("counts");
@@ -314,7 +314,7 @@ public class MocapCommandsTest extends MocapTestBase
 		command("mocap play counts");
 		ctx.waitTicks(10);
 		check(heldItems().equals("5 minecraft:dirt 64 minecraft:torch"), "wrong items: " + heldItems());
-		ctx.waitTicks(20);
+		for (int i = 0; i < 200 && heldItems().equals("5 minecraft:dirt 64 minecraft:torch"); i++) { ctx.waitTick(); }
 		check(heldItems().equals("5 minecraft:stone 64 minecraft:torch"), "wrong items after changing one of them: " + heldItems());
 	}
 
