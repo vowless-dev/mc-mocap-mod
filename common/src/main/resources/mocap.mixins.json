@@ -23,6 +23,7 @@
 		"fields.AvatarFields",
 		"fields.BoatFields",
 		"fields.ChunkMapFields",
+		"fields.ServerEntityFields",
 		"fields.EntityFields",
 		"fields.FireworkRocketEntityFields",
 		"fields.HorseFields",
