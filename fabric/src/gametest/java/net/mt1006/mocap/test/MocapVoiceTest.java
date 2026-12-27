@@ -37,6 +37,7 @@ public class MocapVoiceTest extends MocapTestBase
 		int recorded = countFrames("voice");
 		check(recorded == FRAMES + 1, "all frames and the end of speech should be recorded, got " + recorded);
 
+		play("voice", 90); // Simple Voice Chat stops for a moment at the first sound
 		List<VoiceTestPlugin.Sound> sounds = play("voice", 90);
 		System.out.println("VOICE: heard " + sounds.size() + " of " + FRAMES + " frames, longest gap: " + VoiceTestPlugin.longestGap(sounds) + " ms");
 		System.out.println("VOICE: gaps: " + VoiceTestPlugin.describeGaps(sounds));
