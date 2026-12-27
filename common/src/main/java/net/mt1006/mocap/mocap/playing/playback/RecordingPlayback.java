@@ -364,7 +364,8 @@ public class RecordingPlayback extends Playback
 	{
 		if (!stopped)
 		{
-			ctx.voicePlayer.close();
+			if (finished) { ctx.voicePlayer.finish(ctx.getMainEntity()); }
+			else { ctx.voicePlayer.close(); }
 			ctx.removeMainEntity();
 			ctx.removeAdditionalEntities();
 			finished = true;
@@ -379,7 +380,6 @@ public class RecordingPlayback extends Playback
 
 		ctx.removeAdditionalEntities();
 		ctx.resetKnockback();
-		ctx.voicePlayer.clear();
 		pos = 0;
 		tickCounter = 0;
 		finished = false;
