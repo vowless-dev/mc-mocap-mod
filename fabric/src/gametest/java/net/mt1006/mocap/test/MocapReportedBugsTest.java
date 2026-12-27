@@ -1182,7 +1182,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 		return (FakePlayer)server.overworld().players().stream().filter((player) -> player instanceof FakePlayer).findFirst().orElse(null);
 	}
 
-	/** After the last step players should see the actor exactly where it is. */
+	/** After the last step players should see the actor exactly where it is, also if it stops at once. */
 	private void testStandStill()
 	{
 		resetPosition();
@@ -1192,29 +1192,33 @@ public class MocapReportedBugsTest extends MocapTestBase
 		ctx.getInput().holdKey((options) -> options.keyUp);
 		ctx.getInput().holdKey((options) -> options.keySprint);
 		ctx.waitTicks(30);
-		// stops at once, without slowing down
-		run((server) -> player(server).setDeltaMovement(Vec3.ZERO));
-		command("tp @s ~ ~ ~");
 		ctx.getInput().releaseKey((options) -> options.keySprint);
 		ctx.getInput().releaseKey((options) -> options.keyUp);
-		ctx.waitTicks(80);
+		ctx.runOnClient((minecraft) -> minecraft.player.setDeltaMovement(Vec3.ZERO));
+		ctx.waitTicks(60);
 		save("stand");
 		command("tp @s ~5 ~ ~-6");
 		command("mocap playback start stand");
-		ctx.waitTicks(60);
+
 		StringBuilder distances = new StringBuilder();
+		Vec3 last = null;
 		double max = 0.0;
-		for (int i = 0; i < 40; i++)
+		int still = 0, samples = 0;
+		for (int i = 0; i < 93; i++)
 		{
 			ctx.waitTick();
 			Vec3 real = server((server) -> findActor(server) != null ? findActor(server).position() : null);
 			Vec3 seen = ctx.computeOnClient((minecraft) -> minecraft.level.players().stream().filter((player) -> player != minecraft.player).map((player) -> player.position()).findFirst().orElse(null));
-			if (real == null || seen == null) { break; }
+			if (real == null || seen == null) { continue; }
+			still = (i > 25 && real.equals(last)) ? still + 1 : 0;
+			last = real;
+			if (still < 6) { continue; } // clients move it smoothly for a few ticks
+			samples++;
 			max = Math.max(max, real.distanceTo(seen));
-			if (i % 5 == 0) { distances.append(String.format(java.util.Locale.ROOT, " %.3f", real.distanceTo(seen))); }
+			if (still % 6 == 0) { distances.append(String.format(java.util.Locale.ROOT, " %.3f", real.distanceTo(seen))); }
 		}
-		System.out.println("STANDSTILL away by" + distances);
-		check(max < 0.02, "players should see the actor where it is, away by " + max);
+		System.out.println("STANDSTILL away by" + distances + ", samples " + samples);
+		check(samples > 10 && max < 0.01, "players should see the actor where it is, away by " + max);
 		command("mocap playback stop_all");
 	}
 

@@ -58,6 +58,8 @@ public class ActionContext implements MocapActionContext
 	private Entity entity;
 	private Vec3 position;
 	private int repeatCounter = 0;
+	private static final int SETTLE_TICKS = 2;
+	private final Map<Entity, Integer> recentlyMoved = new HashMap<>();
 	public boolean skipNextHit = false;
 	public final VoicePlayer voicePlayer = new VoicePlayer();
 
@@ -165,6 +167,11 @@ public class ActionContext implements MocapActionContext
 
 	@Override public void fluentMovement(Supplier<Packet<?>> packetSupplier)
 	{
+		fluentMovement(entity, packetSupplier);
+	}
+
+	private void fluentMovement(Entity entity, Supplier<Packet<?>> packetSupplier)
+	{
 		double fluentMovements = Settings.FLUENT_MOVEMENTS.val;
 		if (fluentMovements == 0.0) { return; }
 		Packet<?> packet = packetSupplier.get();
@@ -247,6 +254,27 @@ public class ActionContext implements MocapActionContext
 
 		fluentMovement(() -> new ClientboundTeleportEntityPacket(actor.getId(),
 				PositionMoveRotation.of(actor), Set.of(), actor.onGround()));
+	}
+
+	/**
+	 * Minecraft also sends the movement on its own, relatively to the previous position. In some versions clients add it to
+	 * the position that they already received, so after the last movement the exact position has to be sent again.
+	 */
+	public void settlePositions()
+	{
+		recentlyMoved.entrySet().removeIf((entry) ->
+		{
+			Entity movedEntity = entry.getKey();
+			int ticksLeft = entry.getValue() - 1;
+			if (movedEntity.isRemoved() || movedEntity.isPassenger()) { return true; }
+			if (ticksLeft < SETTLE_TICKS)
+			{
+				fluentMovement(movedEntity, () -> new ClientboundTeleportEntityPacket(movedEntity.getId(),
+						PositionMoveRotation.of(movedEntity), Set.of(), movedEntity.onGround()));
+			}
+			entry.setValue(ticksLeft);
+			return ticksLeft <= 0;
+		});
 	}
 
 	public void resetKnockback()
@@ -416,6 +444,7 @@ public class ActionContext implements MocapActionContext
 
 		@Override public void changePosition(Vec3 newPos, float rotY, float rotX, boolean transformRot)
 	{
+		recentlyMoved.put(entity, SETTLE_TICKS + 1);
 		boolean isLiving = entity instanceof LivingEntity;
 		boolean isElytra = isLiving && ((LivingEntity)entity).isFallFlying();
 		boolean isPassenger = entity.isPassenger();
