@@ -44,7 +44,11 @@ public class SimpleVoiceChatPlugin implements VoicechatPlugin
 		VoicechatServerApi api = event.getVoicechat();
 		api.registerVolumeCategory(api.volumeCategoryBuilder().setId(CATEGORY).setName("Actors")
 				.setDescription("Volume of voices played by Mocap Plus").build());
-		VoiceChat.setBackend((entity) -> createChannel(api, entity));
+		VoiceChat.setBackend(new VoiceChat.Backend()
+		{
+			@Override public VoiceChat.Channel createChannel(Entity entity) { return SimpleVoiceChatPlugin.createChannel(api, entity, !Settings.SHOW_VOICE_ICON.val); }
+			@Override public VoiceChat.Channel createLocationalChannel(Entity entity) { return SimpleVoiceChatPlugin.createChannel(api, entity, true); }
+		});
 	}
 
 	private static void onMicrophonePacket(MicrophonePacketEvent event)
@@ -56,7 +60,7 @@ public class SimpleVoiceChatPlugin implements VoicechatPlugin
 				new VoiceFrame(event.getPacket().getOpusEncodedData().clone(), event.getPacket().isWhispering()));
 	}
 
-	private static @Nullable VoiceChat.Channel createChannel(VoicechatServerApi api, Entity entity)
+	private static @Nullable VoiceChat.Channel createChannel(VoicechatServerApi api, Entity entity, boolean locational)
 	{
 		double defaultDistance = api.getVoiceChatDistance();
 		double defaultWhisperDistance = api.getServerConfig().getDouble("whisper_distance", DEFAULT_WHISPER_DISTANCE);
@@ -65,9 +69,9 @@ public class SimpleVoiceChatPlugin implements VoicechatPlugin
 		double distance = Settings.VOICE_DISTANCE.val > 0.0 ? Settings.VOICE_DISTANCE.val : defaultDistance;
 		double whisperDistance = defaultWhisperDistance * (distance / defaultDistance);
 
-		AudioChannel channel = Settings.SHOW_VOICE_ICON.val
-				? api.createEntityAudioChannel(entity.getUUID(), api.fromEntity(entity)) // older versions find the entity with this ID
-				: api.createLocationalAudioChannel(UUID.randomUUID(), api.fromServerLevel(entity.level()), getPosition(api, entity));
+		AudioChannel channel = locational
+				? api.createLocationalAudioChannel(UUID.randomUUID(), api.fromServerLevel(entity.level()), getPosition(api, entity))
+				: api.createEntityAudioChannel(entity.getUUID(), api.fromEntity(entity)); // older versions find the entity with this ID
 		if (channel == null) { return null; }
 
 		channel.setCategory(CATEGORY);
