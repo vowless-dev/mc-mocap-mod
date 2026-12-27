@@ -41,7 +41,7 @@ public class CommandUtils
 
 	public static ArgumentBuilder<CommandSourceStack, ?> playerNameArgument(Command<CommandSourceStack> command)
 	{
-		return Commands.argument("player_name", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::onlinePlayers)).executes(command);
+		return Commands.argument("player_name", StringArgumentType.string()).suggests(CommandSuggestions.of(CommandSuggestions::playerNames)).executes(command);
 	}
 
 	public static ArgumentBuilder<CommandSourceStack, ?> playerArguments(CommandBuildContext buildContext, Command<CommandSourceStack> command)
