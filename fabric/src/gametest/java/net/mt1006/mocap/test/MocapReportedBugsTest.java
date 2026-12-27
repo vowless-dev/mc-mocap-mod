@@ -71,6 +71,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 		test("army", this::testArmy);
 		test("changeDimension", this::testChangeDimension);
 		test("teleport", this::testTeleport);
+		test("standStill", this::testStandStill);
 		test("jumpOverObstacles", this::testJumpOverObstacles);
 		test("actorSettings", this::testActorSettings);
 		test("quotedNbt", this::testQuotedNbt);
@@ -1156,6 +1157,48 @@ public class MocapReportedBugsTest extends MocapTestBase
 		command("mocap playback stop_all");
 	}
 
+	/** Works on the server thread, unlike fakePlayers(). */
+	private static FakePlayer findActor(net.minecraft.server.MinecraftServer server)
+	{
+		return (FakePlayer)server.overworld().players().stream().filter((player) -> player instanceof FakePlayer).findFirst().orElse(null);
+	}
+
+	/** After the last step players should see the actor exactly where it is. */
+	private void testStandStill()
+	{
+		resetPosition();
+		command("tp @s ~ ~ ~ 0 0");
+		command("mocap recording start");
+		ctx.waitTicks(5);
+		ctx.getInput().holdKey((options) -> options.keyUp);
+		ctx.getInput().holdKey((options) -> options.keySprint);
+		ctx.waitTicks(30);
+		// stops at once, without slowing down
+		run((server) -> player(server).setDeltaMovement(Vec3.ZERO));
+		command("tp @s ~ ~ ~");
+		ctx.getInput().releaseKey((options) -> options.keySprint);
+		ctx.getInput().releaseKey((options) -> options.keyUp);
+		ctx.waitTicks(80);
+		save("stand");
+		command("tp @s ~5 ~ ~-6");
+		command("mocap playback start stand");
+		ctx.waitTicks(60);
+		StringBuilder distances = new StringBuilder();
+		double max = 0.0;
+		for (int i = 0; i < 40; i++)
+		{
+			ctx.waitTick();
+			Vec3 real = server((server) -> findActor(server) != null ? findActor(server).position() : null);
+			Vec3 seen = ctx.computeOnClient((minecraft) -> minecraft.level.players().stream().filter((player) -> player != minecraft.player).map((player) -> player.position()).findFirst().orElse(null));
+			if (real == null || seen == null) { break; }
+			max = Math.max(max, real.distanceTo(seen));
+			if (i % 5 == 0) { distances.append(String.format(java.util.Locale.ROOT, " %.3f", real.distanceTo(seen))); }
+		}
+		System.out.println("STANDSTILL away by" + distances);
+		check(max < 0.02, "players should see the actor where it is, away by " + max);
+		command("mocap playback stop_all");
+	}
+
 	/** Actor shouldn't be visible on the way between both places. */
 	private void testTeleport()
 	{
@@ -1180,7 +1223,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 			if (i % 3 == 0)
 			{
 				double finX = x;
-				System.out.println("TELEPORT tick " + i + " client " + finX + ", server " + server((server) -> fakePlayers().isEmpty() ? null : actor(server).getX() - start.x));
+				System.out.println("TELEPORT tick " + i + " client " + finX + ", server " + server((server) -> findActor(server) != null ? findActor(server).getX() - start.x : null));
 			}
 		}
 		System.out.println("TELEPORT between " + between + ", arrived " + arrived);
