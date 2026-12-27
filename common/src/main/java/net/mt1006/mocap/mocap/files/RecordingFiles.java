@@ -9,6 +9,11 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.phys.Vec3;
+import net.mt1006.mocap.mocap.recording.RecordingContext;
+import net.mt1006.mocap.mocap.playing.playable.SceneFile;
+import net.mt1006.mocap.mocap.playing.modifiers.PlaybackModifiers;
+import net.mt1006.mocap.api.v1.modifiers.MocapModifiers;
+import net.mt1006.mocap.api.v1.modifiers.MocapTime;
 import net.mt1006.mocap.MocapMod;
 import net.mt1006.mocap.api.v1.controller.config.MocapDimensionSource;
 import net.mt1006.mocap.api.v1.controller.playable.MocapRecordingFile;
@@ -151,6 +156,40 @@ public class RecordingFiles
 	}
 
 	/** Returns given name with the first number that isn't used yet, characters that can't be used in a filename are removed. */
+	/** Saves a recording which goes through many dimensions, as "name_1", "name_2", etc. and a scene which plays them one after another. */
+	public static boolean saveParts(CommandOutput out, String name, List<RecordingContext.Part> parts)
+	{
+		SceneFile sceneFile = SceneFile.get(out, name);
+		if (sceneFile == null) { return false; }
+
+		SceneData scene = SceneData.empty();
+		List<File> files = new ArrayList<>();
+		for (int i = 0; i < parts.size(); i++)
+		{
+			String partName = getPartName(name, i);
+			RecordingFile file = RecordingFile.get(out, partName);
+			if (file == null || file.exists() || sceneFile.exists()) { return out.sendFailure("recordings.failure.already_exists"); }
+
+			files.add(file.getFile());
+			MocapTime delay = MocapTime.fromTicks(parts.get(i).startTick());
+			MocapModifiers modifiers = PlaybackModifiers.DEFAULT;
+			scene.elements.add(new SceneData.Element(partName, modifiers.withTimeModifiers(modifiers.getTimeModifiers().withStartDelay(delay))));
+		}
+
+		for (int i = 0; i < parts.size(); i++)
+		{
+			if (!save(out, files.get(i), getPartName(name, i), parts.get(i).data())) { return false; }
+		}
+		if (!scene.save(out, sceneFile, name, "scenes.add.success", "scenes.add.error")) { return false; }
+		CommandSuggestions.inputSet.add("." + name);
+		return true;
+	}
+
+	private static String getPartName(String name, int pos)
+	{
+		return String.format(Locale.ROOT, "%s_%d", name, pos + 1);
+	}
+
 	public static String getFreeName(String prefix)
 	{
 		StringBuilder builder = new StringBuilder();
@@ -161,7 +200,8 @@ public class RecordingFiles
 		if (builder.isEmpty()) { builder.append("recording"); }
 
 		int number = 1;
-		while (new File(Files.recordingsDirectory, builder.toString() + number + Files.RECORDING_EXTENSION).exists()) { number++; }
+		while (new File(Files.recordingsDirectory, builder.toString() + number + Files.RECORDING_EXTENSION).exists()
+				|| new File(Files.recordingsDirectory, builder.toString() + number + "_1" + Files.RECORDING_EXTENSION).exists()) { number++; }
 		return builder.toString() + number;
 	}
 
