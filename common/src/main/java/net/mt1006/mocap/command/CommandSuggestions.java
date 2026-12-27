@@ -89,6 +89,22 @@ public class CommandSuggestions
 		return builder.buildFuture();
 	}
 
+	/** Online players and name lists. */
+	public static CompletableFuture<Suggestions> playerNames(CommandContext<?> ctx, SuggestionsBuilder builder)
+	{
+		String[] nameLists = Files.initialized ? Files.nameListDirectory.list(Files::isSkinListFile) : null;
+		if (nameLists != null)
+		{
+			String remaining = builder.getRemaining().toLowerCase(java.util.Locale.ROOT).replace("\"", "");
+			for (String file : nameLists)
+			{
+				String name = Files.NAME_LIST_PREFIX + file.substring(0, file.lastIndexOf('.'));
+				if (name.startsWith(remaining)) { builder.suggest("\"" + name + "\""); }
+			}
+		}
+		return onlinePlayers(ctx, builder);
+	}
+
 	public static CompletableFuture<Suggestions> duration(CommandContext<?> ctx, SuggestionsBuilder builder)
 	{
 		String remaining = builder.getRemaining();

@@ -502,6 +502,8 @@ public class MocapScreen extends Screen
 		EditBox perRow = addField("army.per_row", x, y, panelWidth);
 		y += ROW;
 		EditBox minDelay = addField("army.min_delay", x, y, half), maxDelay = addField("army.max_delay", x2, y, half);
+		y += ROW;
+		EditBox names = addField("army.names", x, y, half), skins = addField("army.skins", x2, y, half);
 		y += ROW + GAP;
 
 		addButton("army.create", x, y, panelWidth, () ->
@@ -512,7 +514,10 @@ public class MocapScreen extends Screen
 				return;
 			}
 			String size = getOr(count, "10"), arguments = quote(recording.getValue().trim()) + " " + size + " " + getOr(spacing, "2") + " " + getOr(perRow, size);
-			if (!minDelay.getValue().isBlank() || !maxDelay.getValue().isBlank()) { arguments += " " + getOr(minDelay, "0") + " " + getOr(maxDelay, getOr(minDelay, "0")); }
+			boolean hasPlayer = !names.getValue().isBlank() || !skins.getValue().isBlank(); // these arguments are after the delays
+			if (hasPlayer || !minDelay.getValue().isBlank() || !maxDelay.getValue().isBlank()) { arguments += " " + getOr(minDelay, "0") + " " + getOr(maxDelay, getOr(minDelay, "0")); }
+			if (!names.getValue().isBlank()) { arguments += " " + quote(names.getValue().trim()); }
+			if (!skins.getValue().isBlank()) { arguments += " skin_from_file " + skins.getValue().trim(); }
 			command("%s", "scenes add_many " + quote(scene.getValue().trim()) + " " + arguments);
 			selectedScene = "." + scene.getValue().trim();
 		});
