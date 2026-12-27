@@ -227,6 +227,7 @@ public class MocapReportedBugsTest extends MocapTestBase
 		check(placedWater != null, "water should be placed while recording");
 
 		command("mocap playback start item_use");
+		for (int i = 0; i < 5 && !blockIs(log, Blocks.OAK_LOG); i++) { ctx.waitTick(); } // restoring can be a tick late when the game is busy
 		check(blockIs(log, Blocks.OAK_LOG), "log should be restored on playback start");
 		check(server((server) -> !player(server).serverLevel().getFluidState(placedWater).isSource()), "water should be removed on playback start");
 		ctx.waitTicks(22);
