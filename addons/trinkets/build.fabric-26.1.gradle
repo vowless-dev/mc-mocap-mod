@@ -1,0 +1,40 @@
+// build script of fabric for 26.1, 26.2, 26.3, 26.4
+plugins
+{
+	id "net.fabricmc.fabric-loom"
+}
+
+ext.loader = "fabric"
+apply from: rootProject.file("shared.gradle")
+
+dependencies
+{
+	minecraft "com.mojang:minecraft:${minecraft_version}"
+
+	implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+
+	// Mocap Plus, Trinkets Updated and libraries used by it, see README
+	implementation fileTree(dir: project.file("libs/fabric"), include: "*.jar")
+	implementation fileTree(dir: project.file("libs/nested"), include: "*.jar") // libraries from inside of the mods
+}
+
+loom
+{
+	mixin.useLegacyMixinAp = false
+}
+
+// Plays a test in the game
+fabricApi
+{
+	configureTests
+	{
+		createSourceSet = true
+		modId = "mocap_trinkets_test"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}
+sourceSets.gametest.java.srcDir file("src/common-clientTest/java")
+sourceSets.gametest.resources.srcDir file("src/common-clientTest/resources")

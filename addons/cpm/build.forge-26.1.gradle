@@ -1,0 +1,43 @@
+// build script of forge for 26.1, 26.2, 26.3, 26.4
+plugins
+{
+	id "net.minecraftforge.gradle"
+}
+
+ext.loader = "forge"
+apply from: rootProject.file("shared.gradle")
+
+minecraft
+{
+	runs
+	{
+		configureEach { workingDir = layout.projectDirectory.dir("run") }
+		register("client") {}
+		register("server") { args "--nogui" }
+	}
+}
+
+repositories
+{
+	minecraft.mavenizer(it)
+	maven fg.forgeMaven
+	maven fg.minecraftLibsMaven
+	mavenCentral()
+}
+
+dependencies
+{
+	implementation minecraft.dependency("net.minecraftforge:forge:${forge_version}")
+
+	// Mocap Plus, Customizable Player Models, see README
+	compileOnly fileTree(dir: project.file("libs/forge"), include: "*.jar")
+	compileOnly fileTree(dir: project.file("libs/nested"), include: "*.jar") // libraries from inside of the mods
+}
+
+// Forge only finds the mod in development if its classes and resources are in the same directory
+sourceSets.each
+{
+	def dir = layout.buildDirectory.dir("sourcesSets/$it.name")
+	it.output.resourcesDir = dir
+	it.java.destinationDirectory = dir
+}

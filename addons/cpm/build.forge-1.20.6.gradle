@@ -1,0 +1,45 @@
+// build script of forge for 1.20.6, 1.21.1, 1.21.3, 1.21.4, 1.21.5, 1.21.8, 1.21.10, 1.21.11
+plugins
+{
+	id "net.minecraftforge.gradle"
+}
+
+ext.loader = "forge"
+apply from: rootProject.file("shared.gradle")
+
+minecraft
+{
+	mappings channel: "official", version: minecraft_version
+
+	runs
+	{
+		configureEach { workingDir = layout.projectDirectory.dir("run") }
+		register("client") {}
+		register("server") { args "--nogui" }
+	}
+}
+
+repositories
+{
+	minecraft.mavenizer(it)
+	maven fg.forgeMaven
+	maven fg.minecraftLibsMaven
+	mavenCentral()
+}
+
+dependencies
+{
+	implementation minecraft.dependency("net.minecraftforge:forge:${forge_version}")
+
+	// Mocap Plus, Customizable Player Models, see README
+	compileOnly fileTree(dir: project.file("libs/forge"), include: "*.jar")
+	compileOnly fileTree(dir: project.file("libs/nested"), include: "*.jar") // libraries from inside of the mods
+}
+
+// Forge only finds the mod in development if its classes and resources are in the same directory
+sourceSets.each
+{
+	def dir = layout.buildDirectory.dir("sourcesSets/$it.name")
+	it.output.resourcesDir = dir
+	it.java.destinationDirectory = dir
+}

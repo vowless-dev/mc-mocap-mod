@@ -1,0 +1,75 @@
+// build script of neoforge for 1.20.4, 1.20.6, 1.21.1, 1.21.3, 1.21.4
+plugins
+{
+	id "net.neoforged.moddev"
+}
+
+ext.loader = "neoforge"
+apply from: rootProject.file("shared.gradle")
+
+sourceSets
+{
+	// the test is shared with Fabric
+	gametest
+	{
+		java.srcDir file("src/gametest/java")
+		java.exclude "**/FabricHarness.java"
+		resources.srcDir file("src/gametest/resources")
+		resources.exclude "fabric.mod.json"
+		compileClasspath += main.output
+		runtimeClasspath += main.output
+	}
+}
+
+neoForge
+{
+	version = neoforge_version
+	addModdingDependenciesTo sourceSets.gametest
+
+	mods
+	{
+		"${mod_id}" { sourceSet sourceSets.main }
+		"${mod_id}_test" { sourceSet sourceSets.gametest }
+	}
+
+	runs
+	{
+		client
+		{
+			client()
+			loadedMods = [mods."${mod_id}"]
+		}
+		server
+		{
+			server()
+			loadedMods = [mods."${mod_id}"]
+		}
+		clientTest
+		{
+			client()
+			gameDirectory = file("run/clientTest")
+			sourceSet = sourceSets.gametest
+			loadedMods = [mods."${mod_id}", mods."${mod_id}_test"]
+		}
+	}
+
+}
+
+dependencies
+{
+	// Mocap Plus, Figura, see README
+	implementation fileTree(dir: project.file("libs/neoforge"), include: "*.jar", exclude: "figura*.jar")
+	compileOnly fileTree(dir: project.file("libs/neoforge"), include: "figura*.jar") // servers crash with it
+	compileOnly fileTree(dir: project.file("libs/nested"), include: "*.jar") // libraries from inside of the mods
+}
+
+configurations
+{
+	gametestImplementation.extendsFrom implementation
+	gametestCompileOnly.extendsFrom compileOnly
+}
+
+dependencies
+{
+	gametestRuntimeOnly fileTree(dir: project.file("libs/neoforge"), include: "figura*.jar")
+}

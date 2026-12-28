@@ -1,0 +1,51 @@
+// build script of forge for 1.20.4
+plugins
+{
+	id "net.minecraftforge.gradle"
+	id "net.minecraftforge.renamer"
+}
+
+ext.loader = "forge"
+apply from: rootProject.file("shared.gradle")
+
+minecraft
+{
+	mappings channel: "official", version: minecraft_version
+
+	runs
+	{
+		configureEach { workingDir = layout.projectDirectory.dir("run") }
+		register("client") {}
+		register("server") { args "--nogui" }
+	}
+}
+
+repositories
+{
+	minecraft.mavenizer(it)
+	maven fg.forgeMaven
+	maven fg.minecraftLibsMaven
+	mavenCentral()
+}
+
+dependencies
+{
+	implementation minecraft.dependency("net.minecraftforge:forge:${forge_version}")
+
+	// Mocap Plus, Traveler's Backpack and libraries used by it, see README
+	compileOnly fileTree(dir: project.file("libs/forge"), include: "*.jar")
+	compileOnly fileTree(dir: project.file("libs/nested"), include: "*.jar") // libraries from inside of the mods
+}
+
+// Forge uses SRG names in the game in this version, so names in the jar have to be changed
+configurations { srgNames }
+dependencies { srgNames "net.minecraft:mappings_official:1.20.4-20231207.112700:map2srg@tsrg.gz" }
+def srgNames = files(configurations.srgNames)
+
+jar { archiveClassifier = "official" }
+
+renamer.classes(tasks.named("jar", Jar))
+{
+	map.from(srgNames)
+	output = tasks.named("jar", Jar).flatMap { it.destinationDirectory.file(it.archiveFileName.map { name -> name.replace("-official", "") }) }
+}

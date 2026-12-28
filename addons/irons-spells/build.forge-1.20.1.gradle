@@ -1,0 +1,47 @@
+// build script of forge for 1.20.1
+plugins
+{
+	id "net.neoforged.moddev.legacyforge"
+}
+
+ext.loader = "forge"
+apply from: rootProject.file("shared.gradle")
+
+base.archivesName = "${mod_jar_name}-FORGE-${minecraft_version}"
+
+// NeoForge 47.1 and Forge 47 are compatible with each other, use "-Pforge" to run it with Forge
+legacyForge
+{
+	enable
+	{
+		if (project.hasProperty("forge")) { forgeVersion = forge_version }
+		else { neoForgeVersion = neoforge_version }
+	}
+
+	runs
+	{
+		client { client() }
+		server { server() }
+		gameTestServer { type = "gameTestServer" }
+	}
+
+	mods
+	{
+		"${mod_id}" { sourceSet sourceSets.main }
+	}
+}
+
+repositories
+{
+	flatDir { dirs project.file("libs/neoforge") }
+}
+
+// Plays a test in the game: "gradlew runClient -PclientTest"
+if (project.hasProperty("clientTest")) { sourceSets.main.java.srcDir "src/forge-clientTest/java" }
+
+dependencies
+{
+	// Mocap Plus, Iron's Spells and libraries used by it, see README
+	project.file("libs/neoforge").listFiles().each { modImplementation([group: "libs", name: it.name.replace("-local.jar", ""), version: "local"]) }
+	compileOnly fileTree(dir: project.file("libs/nested-forge"), include: "*.jar")
+}

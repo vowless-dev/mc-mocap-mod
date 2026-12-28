@@ -1,0 +1,38 @@
+// build script of neoforge for 1.21.1, 1.21.4, 1.21.5, 1.21.8, 1.21.10, 1.21.11, 26.1, 26.2, 26.3, 26.4
+plugins
+{
+	id "net.neoforged.moddev"
+}
+
+ext.loader = "neoforge"
+apply from: rootProject.file("shared.gradle")
+
+neoForge
+{
+	version = neoforge_version
+
+	runs
+	{
+		client { client() }
+		server { server() }
+		gameTestServer { type = "gameTestServer" }
+	}
+
+	mods
+	{
+		"${mod_id}" { sourceSet sourceSets.main }
+	}
+}
+
+// Plays a test in the game: "gradlew runClient -PclientTest"
+if (project.hasProperty("clientTest"))
+{
+	sourceSets.main.java.srcDir "src/neoforge-clientTest/java"
+	sourceSets.main.resources.srcDir "src/neoforge-clientTest/resources"
+}
+
+dependencies
+{
+	// Mocap Plus and Curios, see README
+	implementation fileTree(dir: project.file("libs/neoforge"), include: "*.jar")
+}

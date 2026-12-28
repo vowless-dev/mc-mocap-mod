@@ -1,0 +1,39 @@
+// build script of neoforge for 26.1, 26.2, 26.3, 26.4
+plugins
+{
+	id "net.neoforged.moddev"
+}
+
+ext.loader = "neoforge"
+apply from: rootProject.file("shared.gradle")
+
+neoForge
+{
+	version = neoforge_version
+
+	runs
+	{
+		client { client() }
+		server { server() }
+		gameTestServer { type = "gameTestServer" }
+	}
+
+	mods
+	{
+		"${mod_id}" { sourceSet sourceSets.main }
+	}
+}
+
+// Plays a test in the game: "gradlew :neoforge:runClient -PclientTest"
+if (project.hasProperty("clientTest"))
+{
+	sourceSets.main.java.srcDirs "src/neoforge-clientTest/java", file("src/common-clientTest/java")
+	sourceSets.main.resources.srcDir file("src/common-clientTest/resources")
+}
+
+dependencies
+{
+	// Mocap Plus, Trinkets Updated and libraries used by it, see README
+	implementation fileTree(dir: project.file("libs/neoforge"), include: "*.jar")
+	compileOnly fileTree(dir: project.file("libs/nested"), include: "*.jar") // libraries from inside of the mods
+}

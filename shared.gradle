@@ -1,6 +1,6 @@
 // shared by the build scripts of all nodes, "loader" is set before it's applied
 apply plugin: "java"
-java.toolchain.languageVersion = JavaLanguageVersion.of(java_version)
+java.toolchain.languageVersion = JavaLanguageVersion.of(java_version as int)
 java { withSourcesJar() }
 base { archivesName = "${mod_jar_name}-${loader.toUpperCase()}-${minecraft_version}" }
 
@@ -37,14 +37,11 @@ variantFiles.each { vf ->
 sourceSets.main.resources.srcDir(variantDir)
 
 processResources {
-    def replaceProperties = [
-        "mod_name": mod_name, "mod_jar_name": mod_jar_name, "mod_id": mod_id, "mod_group": mod_group, "mod_author": mod_author,
-        "version": version, "license": license, "homepage": homepage, "source_url": source_url, "issue_tracker": issue_tracker,
-        "mod_description": mod_description, "minecraft_version": minecraft_version, "java_version": java_version,
-        "version_range_fabric": version_range_fabric, "version_range_neoforge": version_range_neoforge,
-        "version_range_forge": project.findProperty("version_range_forge") ?: "", "fabric_loader_version": fabric_loader_version,
-        "fabric_api_version": fabric_api_version, "neoforge_version": neoforge_version,
-    ]
+    def replaceProperties = ["mod_name", "mod_jar_name", "mod_id", "mod_group", "mod_author", "version", "license", "homepage", "source_url",
+        "issue_tracker", "mod_description", "minecraft_version", "java_version", "version_range_fabric", "version_range_neoforge",
+        "version_range_forge", "fabric_loader_version", "fabric_api_version", "neoforge_version"].collectEntries { [it, (project.findProperty(it) ?: "").toString()] }
+    // and every other text property, some addons use their own (mod_author1)
+    project.properties.each { k, v -> if (v instanceof CharSequence && !replaceProperties.containsKey(k)) replaceProperties[k] = v.toString() }
     filesMatching(["pack.mcmeta", "fabric.mod.json", "META-INF/neoforge.mods.toml", "META-INF/mods.toml", "*.mixins.json"]) { expand replaceProperties }
     inputs.properties replaceProperties
 }

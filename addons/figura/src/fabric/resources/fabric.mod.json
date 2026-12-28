@@ -1,0 +1,37 @@
+{
+	"schemaVersion": 1,
+	"id": "${mod_id}",
+	"version": "${version}+mc${minecraft_version}",
+
+	"name": "${mod_name}",
+	"description": "${mod_description}",
+	"authors": ["${mod_author}"],
+	"contact":
+	{
+		"homepage": "${homepage}",
+		"sources": "${source_url}",
+		"issues": "${issue_tracker}"
+	},
+	"license": "${license}",
+
+	"environment": "*",
+	"entrypoints":
+	{
+		"main": ["net.vowless.mocapfigura.MocapFiguraFabric"],
+		"client": ["net.vowless.mocapfigura.MocapFiguraFabricClient"]
+	},
+	"mixins": ["mocap_figura.mixins.json"],
+
+	"depends":
+	{
+		"minecraft": "${version_range_fabric}",
+		"fabricloader": ">=0.16.0",
+		"fabric-api": "*",
+		"java": ">=${java_version}",
+		"mocap": ">=1.5.4"
+	},
+	"suggests":
+	{
+		"figura": ">=0.1.6"
+	}
+}

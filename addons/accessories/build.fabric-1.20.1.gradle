@@ -1,0 +1,40 @@
+// build script of fabric for 1.20.1, 1.20.4
+plugins
+{
+	id "net.fabricmc.fabric-loom-remap"
+}
+
+ext.loader = "fabric"
+apply from: rootProject.file("shared.gradle")
+
+dependencies
+{
+	minecraft "com.mojang:minecraft:${minecraft_version}"
+	mappings loom.officialMojangMappings()
+
+	modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+
+	// Mocap Plus, Accessories, Cloth Config and libraries used by it, see README
+	modImplementation fileTree(dir: project.file("libs/fabric"), include: "*.jar")
+	modImplementation fileTree(dir: project.file("libs/nested"), include: "*.jar") // libraries from inside of the mods
+}
+
+loom
+{
+	mixin.useLegacyMixinAp = false
+}
+
+// Plays a test in the game
+fabricApi
+{
+	configureTests
+	{
+		createSourceSet = true
+		modId = "mocap_accessories_test"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}
+sourceSets.gametest.java.srcDir file("src/common-clientTest/java")

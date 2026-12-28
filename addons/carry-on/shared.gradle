@@ -1,0 +1,67 @@
+// shared by the build scripts of all nodes, "loader" is set before it's applied
+apply plugin: "java"
+java.toolchain.languageVersion = JavaLanguageVersion.of(java_version as int)
+java { withSourcesJar() }
+base { archivesName = "${mod_jar_name}-${loader.toUpperCase()}-${minecraft_version}" }
+
+// common and loader code of the shared src/, Stonecutter puts in the code for this version
+sourceSets.main.java.srcDirs = ["src/common/java", "src/${loader}/java"]
+sourceSets.main.resources.srcDirs = ["src/common/resources", "src/${loader}/resources"]
+
+// resources that differ between versions are in src/<part>/variants/resources/<path>/<first>..<last>
+def scVersion = stonecutter.current.version
+def versionKey = { String v -> v.tokenize(".").collect { it as int } }
+def inRange = { String v, String first, String last ->
+    def k = versionKey(v); def cmp = { a, b -> for (int i = 0; i < Math.max(a.size(), b.size()); i++) { int x = i < a.size() ? a[i] : 0, y = i < b.size() ? b[i] : 0; if (x != y) return x <=> y }; 0 }
+    cmp(k, versionKey(first)) >= 0 && cmp(k, versionKey(last)) <= 0
+}
+def variantFiles = []
+["common", loader].each { part ->
+    def root = rootProject.file("src/${part}/variants/resources")
+    if (!root.isDirectory()) return
+    root.eachFileRecurse { f ->
+        if (!f.isFile() || !f.name.contains("..")) return
+        def (first, last) = f.name.split("\\.\\.")
+        if (inRange(scVersion, first, last)) variantFiles << [file: f, path: root.toPath().relativize(f.parentFile.toPath()).toString().replace("\\", "/")]
+    }
+}
+
+// the variants are copied to a resource folder of the build, so tools that read resources (like the renamer of Forge) find them
+def variantDir = layout.buildDirectory.dir("variant-resources").get().asFile
+variantDir.deleteDir()
+variantFiles.each { vf ->
+    def out = new File(variantDir, vf.path)
+    out.parentFile.mkdirs()
+    out.bytes = vf.file.bytes
+}
+sourceSets.main.resources.srcDir(variantDir)
+
+processResources {
+    def replaceProperties = ["mod_name", "mod_jar_name", "mod_id", "mod_group", "mod_author", "version", "license", "homepage", "source_url",
+        "issue_tracker", "mod_description", "minecraft_version", "java_version", "version_range_fabric", "version_range_neoforge",
+        "version_range_forge", "fabric_loader_version", "fabric_api_version", "neoforge_version"].collectEntries { [it, (project.findProperty(it) ?: "").toString()] }
+    filesMatching(["pack.mcmeta", "fabric.mod.json", "META-INF/neoforge.mods.toml", "META-INF/mods.toml", "*.mixins.json"]) { expand replaceProperties }
+    inputs.properties replaceProperties
+}
+tasks.withType(JavaCompile).configureEach { it.options.encoding = "UTF-8" }
+
+// marks the inner packages as internal (like the branches did), the API in api/v1 is left out
+def packageInfoDir = layout.buildDirectory.dir("package-info").get().asFile
+def packages = [] as Set
+[["common", true], [loader, false]].each { part, isCommon ->
+    def root = rootProject.file("src/${part}/java")
+    if (!root.isDirectory()) return
+    root.eachDirRecurse { dir ->
+        def path = root.toPath().relativize(dir.toPath()).toString().replace(File.separator, "/")
+        if (!path.contains("net/mt1006/mocap") || path.contains("net/mt1006/mocap/api/v1")) return
+        if (!isCommon && (path == "net/mt1006/mocap" || path == "net/mt1006/mocap/mixin")) return
+        packages << path
+    }
+}
+packages.each { path ->
+    def file = new File(packageInfoDir, "${path}/package-info.java")
+    def text = "@ApiStatus.Internal\npackage ${path.replace('/', '.')};\n\nimport org.jetbrains.annotations.ApiStatus;\n"
+    file.parentFile.mkdirs()
+    if (!file.exists() || file.getText("UTF-8") != text) file.write(text, "UTF-8")
+}
+sourceSets.main.java.srcDir(packageInfoDir)

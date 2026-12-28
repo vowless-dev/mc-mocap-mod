@@ -1,0 +1,67 @@
+// build script of forge for 1.20.1
+plugins
+{
+	id "net.neoforged.moddev.legacyforge"
+}
+
+ext.loader = "forge"
+apply from: rootProject.file("shared.gradle")
+
+base.archivesName = "${mod_jar_name}-FORGE-${minecraft_version}"
+
+// NeoForge 47.1 and Forge 47 are compatible with each other, use "-Pforge" to run it with Forge
+legacyForge
+{
+	enable
+	{
+		if (project.hasProperty("forge")) { forgeVersion = forge_version }
+		else { neoForgeVersion = neoforge_version }
+	}
+
+	runs
+	{
+		client { client() }
+		server { server() }
+		gameTestServer { type = "gameTestServer" }
+	}
+
+	mods
+	{
+		"${mod_id}" { sourceSet sourceSets.main }
+	}
+}
+
+repositories
+{
+	flatDir { dirs project.file("libs/neoforge") }
+}
+
+mixin
+{
+	add sourceSets.main, "${mod_id}.refmap.json"
+	config "${mod_id}.mixins.json"
+}
+
+jar { manifest.attributes("MixinConfigs": "${mod_id}.mixins.json") }
+
+processResources
+{
+	filesMatching("*.mixins.json") { filter { it.replace('"minVersion"', "\"refmap\": \"${mod_id}.refmap.json\", \"minVersion\"") } }
+}
+
+// Plays the test of the Fabric module: "gradlew :neoforge:runClient -Pforge -PclientTest"
+if (project.hasProperty("clientTest"))
+{
+	sourceSets.main.java.srcDirs("src/forge-clientTest/java", "../fabric/src/gametest/java")
+	sourceSets.main.java.exclude("**/FabricHarness.java")
+	sourceSets.main.resources.srcDir("../fabric/src/gametest/resources")
+	sourceSets.main.resources.exclude("fabric.mod.json")
+}
+
+dependencies
+{
+	annotationProcessor "org.spongepowered:mixin:0.8.5:processor"
+	// Mocap Plus, Figura, see README
+	project.file("libs/neoforge").listFiles().each { modImplementation([group: "libs", name: it.name.replace("-local.jar", ""), version: "local"]) }
+	compileOnly fileTree(dir: project.file("libs/nested"), include: "*.jar") // libraries from inside of Figura
+}

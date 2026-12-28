@@ -1,0 +1,81 @@
+// build script of forge for 1.20.4
+plugins
+{
+	id "net.minecraftforge.gradle"
+	id "net.minecraftforge.renamer"
+}
+
+ext.loader = "forge"
+apply from: rootProject.file("shared.gradle")
+
+minecraft
+{
+	mappings channel: "official", version: minecraft_version
+
+	runs
+	{
+		configureEach { workingDir = layout.projectDirectory.dir("run") }
+		register("client") { args "--mixin.config", "${mod_id}.mixins.json" }
+		register("server") { args "--nogui", "--mixin.config", "${mod_id}.mixins.json" }
+	}
+}
+
+repositories
+{
+	minecraft.mavenizer(it)
+	maven fg.forgeMaven
+	maven fg.minecraftLibsMaven
+	mavenCentral()
+}
+
+jar { manifest.attributes("MixinConfigs": "${mod_id}.mixins.json") }
+
+// Adds the test of the Fabric version to the file: "gradlew :forge:build -PclientTest", for a real client with "MOCAP_TEST" in its environment
+if (project.hasProperty("clientTest"))
+{
+	sourceSets.main.java.srcDir "src/clientTest/java"
+	sourceSets.main.java.srcDir rootProject.file("fabric/src/gametest/java")
+	sourceSets.main.java.exclude "**/HarnessRunner.java"
+}
+
+dependencies
+{
+	implementation minecraft.dependency("net.minecraftforge:forge:${forge_version}")
+	compileOnly "org.spongepowered:mixin:0.8.5"
+	annotationProcessor "org.spongepowered:mixin:0.8.5:processor"
+
+	// Mocap Plus, Woodwalkers, Remorphed and CraftedCore, see README
+	compileOnly fileTree(dir: project.file("libs/forge"), include: "*.jar")
+	compileOnly fileTree(dir: project.file("libs/nested"), include: "*.jar") // libraries from inside of the mods
+}
+
+// Forge uses SRG names in the game in this version, so names in the jar and in mixins have to be changed
+configurations { srgNames }
+dependencies { srgNames "net.minecraft:mappings_official:1.20.4-20231207.112700:map2srg@tsrg.gz" }
+def srgNames = files(configurations.srgNames)
+
+renamer.enableMixinRefmaps
+{
+	config "${mod_id}.mixins.json"
+	source(sourceSets.main, "${mod_id}.refmap.json")
+	mappings { map = srgNames }
+}
+
+jar
+{
+	archiveClassifier = "official"
+	from(tasks.named("compileJava").map { layout.buildDirectory.file("tmp/compileJava/compileJava-refmap.json") }) { rename { "${mod_id}.refmap.json" } }
+	filesMatching("*.mixins.json") { filter { line -> line.replace('"required": true,', '"required": true, "refmap": "' + mod_id + '.refmap.json",') } }
+}
+
+def allNames = renamer.merge("mergeNames")
+{
+	map srgNames
+	map renamer.mixin.generatedMappings
+}
+
+renamer.classes(tasks.named("jar", Jar))
+{
+	map.from(allNames)
+	output = tasks.named("jar", Jar).flatMap { it.destinationDirectory.file(it.archiveFileName.map { name -> name.replace("-official", "") }) }
+}
