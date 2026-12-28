@@ -39,11 +39,11 @@ dependencies
 }
 
 // addons for other mods are built in their own projects and put into the jar, each only starts when its mod is installed (see addons/README.md)
-repositories { flatDir { dirs rootProject.file("addons/jars/neoforge") } }
+repositories { flatDir { dirs rootProject.file("addons/jars/" + stonecutter.current.version + "/neoforge") } }
 dependencies
 {
 	// a file "<name>-<version>.jar" is found as module "addons:<name>:<version>"
-	(rootProject.file("addons/jars/neoforge").listFiles() ?: []).findAll { it.name.endsWith(".jar") }.each
+	(rootProject.file("addons/jars/" + stonecutter.current.version + "/neoforge").listFiles() ?: []).findAll { it.name.endsWith(".jar") }.each
 	{
 		def name = it.name.substring(0, it.name.length() - 4)
 		jarJar("addons:${name.substring(0, name.lastIndexOf('-'))}:${name.substring(name.lastIndexOf('-') + 1)}")

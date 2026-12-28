@@ -56,7 +56,7 @@ sourceSets.each
 
 // addons for other mods are built in their own projects and put into the jar, each only starts when its mod is installed (see addons/README.md).
 // Forge reads nested jars from META-INF/jarjar with a list of them in metadata.json, a file "<name>-<version>.jar" is listed as "addons:<name>"
-def addonJars = (rootProject.file("addons/jars/forge").listFiles() ?: []).findAll { it.name.endsWith(".jar") }.sort { it.name }
+def addonJars = (rootProject.file("addons/jars/" + stonecutter.current.version + "/forge").listFiles() ?: []).findAll { it.name.endsWith(".jar") }.sort { it.name }
 def addonMetadata = layout.buildDirectory.file("addonJarJar/metadata.json")
 def writeAddonMetadata = tasks.register("addonJarJarMetadata")
 {
