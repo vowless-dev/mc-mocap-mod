@@ -27,8 +27,8 @@ neoForge
 // Plays a test in the game: "gradlew :neoforge:runClient -PclientTest"
 if (project.hasProperty("clientTest"))
 {
-	sourceSets.main.java.srcDirs "src/neoforge-clientTest/java", rootProject.file("common/src/clientTest/java")
-	sourceSets.main.resources.srcDir rootProject.file("common/src/clientTest/resources")
+	sourceSets.main.java.srcDirs rootProject.file("src/neoforge-clientTest/java"), rootProject.file("src/common-clientTest/java")
+	sourceSets.main.resources.srcDir rootProject.file("src/common-clientTest/resources")
 }
 
 dependencies

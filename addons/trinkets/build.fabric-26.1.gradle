@@ -36,5 +36,5 @@ fabricApi
 		eula = true
 	}
 }
-sourceSets.gametest.java.srcDir file("src/common-clientTest/java")
-sourceSets.gametest.resources.srcDir file("src/common-clientTest/resources")
+sourceSets.gametest.java.srcDir rootProject.file("src/common-clientTest/java")
+sourceSets.gametest.resources.srcDir rootProject.file("src/common-clientTest/resources")

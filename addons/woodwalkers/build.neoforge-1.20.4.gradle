@@ -27,8 +27,8 @@ neoForge
 // Plays the test of the Fabric version: "gradlew :neoforge:runClient -PclientTest"
 if (project.hasProperty("clientTest"))
 {
-	sourceSets.main.java.srcDir "src/clientTest/java"
-	sourceSets.main.java.srcDir rootProject.file("fabric/src/gametest/java")
+	sourceSets.main.java.srcDir rootProject.file("src/neoforge-clientTest/java")
+	sourceSets.main.java.srcDir rootProject.file("src/gametest/java")
 	sourceSets.main.java.exclude "**/HarnessRunner.java"
 }
 

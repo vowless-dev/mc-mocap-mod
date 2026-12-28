@@ -31,8 +31,8 @@ repositories
 // Plays a test in the game: "gradlew :forge:runClient -PclientTest", Mocap Plus and Curios have to be in "forge/run/mods"
 if (project.hasProperty("clientTest"))
 {
-	sourceSets.main.java.srcDirs "src/forge-clientTest/java", rootProject.file("common/src/clientTest/java")
-	sourceSets.main.resources.srcDir rootProject.file("common/src/clientTest/resources")
+	sourceSets.main.java.srcDirs rootProject.file("src/forge-clientTest/java"), rootProject.file("src/common-clientTest/java")
+	sourceSets.main.resources.srcDir rootProject.file("src/common-clientTest/resources")
 }
 
 jar { manifest.attributes("MixinConfigs": "${mod_id}.mixins.json") }

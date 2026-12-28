@@ -15,26 +15,35 @@ def inRange = { String v, String first, String last ->
     def k = versionKey(v); def cmp = { a, b -> for (int i = 0; i < Math.max(a.size(), b.size()); i++) { int x = i < a.size() ? a[i] : 0, y = i < b.size() ? b[i] : 0; if (x != y) return x <=> y }; 0 }
     cmp(k, versionKey(first)) >= 0 && cmp(k, versionKey(last)) <= 0
 }
-def variantFiles = []
-["common", loader].each { part ->
-    def root = rootProject.file("src/${part}/variants/resources")
-    if (!root.isDirectory()) return
-    root.eachFileRecurse { f ->
-        if (!f.isFile() || !f.name.contains("..")) return
-        def (first, last) = f.name.split("\\.\\.")
-        if (inRange(scVersion, first, last)) variantFiles << [file: f, path: root.toPath().relativize(f.parentFile.toPath()).toString().replace("\\", "/")]
+// variants of each source set: main from common and the loader, the test source sets from their own parts
+def variantsOf = { List parts ->
+    def found = []
+    parts.each { part ->
+        def root = rootProject.file("src/${part}/variants/resources")
+        if (!root.isDirectory()) return
+        root.eachFileRecurse { f ->
+            if (!f.isFile() || !f.name.contains("..")) return
+            def (first, last) = f.name.split(java.util.regex.Pattern.quote(".."))
+            if (inRange(scVersion, first, last)) found << [file: f, path: root.toPath().relativize(f.parentFile.toPath()).toString().replace(File.separator, "/")]
+        }
     }
+    found
 }
-
-// the variants are copied to a resource folder of the build, so tools that read resources (like the renamer of Forge) find them
-def variantDir = layout.buildDirectory.dir("variant-resources").get().asFile
-variantDir.deleteDir()
-variantFiles.each { vf ->
-    def out = new File(variantDir, vf.path)
-    out.parentFile.mkdirs()
-    out.bytes = vf.file.bytes
+// copied to a resource folder of the build, so tools that read resources (like the renamer of Forge) find them
+def addVariants = { String setName, List parts ->
+    def set = sourceSets.findByName(setName)
+    if (set == null) return
+    def dir = layout.buildDirectory.dir("variant-resources/${setName}").get().asFile
+    dir.deleteDir()
+    variantsOf(parts).each { vf ->
+        def out = new File(dir, vf.path)
+        out.parentFile.mkdirs()
+        out.bytes = vf.file.bytes
+    }
+    set.resources.srcDir(dir)
 }
-sourceSets.main.resources.srcDir(variantDir)
+addVariants("main", ["common", loader])
+afterEvaluate { addVariants("gametest", ["gametest"]) }
 
 processResources {
     def replaceProperties = ["mod_name", "mod_jar_name", "mod_id", "mod_group", "mod_author", "version", "license", "homepage", "source_url",

@@ -15,9 +15,9 @@ sourceSets
 	// the test is shared with Fabric
 	gametest
 	{
-		java.srcDir file("src/gametest/java")
+		java.srcDir rootProject.file("src/gametest/java")
 		java.exclude "**/FabricHarness.java"
-		resources.srcDir file("src/gametest/resources")
+		resources.srcDir rootProject.file("src/gametest/resources")
 		resources.exclude "fabric.mod.json"
 		compileClasspath += main.output
 		runtimeClasspath += main.output

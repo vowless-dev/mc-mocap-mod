@@ -37,7 +37,7 @@ repositories
 }
 
 // Plays a test in the game: "gradlew runClient -PclientTest"
-if (project.hasProperty("clientTest")) { sourceSets.main.java.srcDir "src/forge-clientTest/java" }
+if (project.hasProperty("clientTest")) { sourceSets.main.java.srcDir rootProject.file("src/forge-clientTest/java") }
 
 mixin { config "${mod_id}.mixins.json" }
 
