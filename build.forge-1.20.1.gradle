@@ -1,0 +1,78 @@
+// build script of forge for 1.20.1
+plugins
+{
+	id "net.neoforged.moddev.legacyforge"
+}
+
+ext.loader = "forge"
+apply from: rootProject.file("shared.gradle")
+
+base.archivesName = "${mod_jar_name}-FORGE-${minecraft_version}"
+
+// NeoForge 47.1 and Forge 47 are compatible with each other, use "-Pforge" to run it with Forge
+legacyForge
+{
+	enable
+	{
+		if (project.hasProperty("forge")) { forgeVersion = forge_version }
+		else { neoForgeVersion = neoforge_version }
+	}
+	parchment
+	{
+		minecraftVersion = parchment_minecraft
+		mappingsVersion = parchment_version
+	}
+
+	runs
+	{
+		client { client() }
+		server { server() }
+		gameTestServer { type = "gameTestServer" }
+	}
+
+	mods
+	{
+		"${mod_id}" { sourceSet sourceSets.main }
+	}
+}
+
+repositories
+{
+	maven
+	{
+		url = "https://maven.maxhenkel.de/repository/public"
+		content { includeGroup "de.maxhenkel.voicechat" }
+	}
+}
+
+mixin
+{
+	add sourceSets.main, "${mod_id}.refmap.json"
+	config "${mod_id}.mixins.json"
+	config "${mod_id}.neoforge.mixins.json"
+}
+
+jar { manifest.attributes("MixinConfigs": "${mod_id}.mixins.json,${mod_id}.neoforge.mixins.json") }
+
+processResources
+{
+	filesMatching("*.mixins.json") { filter { it.replace('"minVersion"', "\"refmap\": \"${mod_id}.refmap.json\", \"minVersion\"") } }
+}
+
+dependencies
+{
+	annotationProcessor "org.spongepowered:mixin:0.8.5:processor"
+	compileOnly "de.maxhenkel.voicechat:voicechat-api:${voicechat_api_version}"
+}
+
+// addons for other mods are built in their own projects and put into the jar, each only starts when its mod is installed (see addons/README.md)
+repositories { flatDir { dirs rootProject.file("addons/jars/neoforge") } }
+dependencies
+{
+	// a file "<name>-<version>.jar" is found as module "addons:<name>:<version>"
+	(rootProject.file("addons/jars/neoforge").listFiles() ?: []).findAll { it.name.endsWith(".jar") }.each
+	{
+		def name = it.name.substring(0, it.name.length() - 4)
+		jarJar("addons:${name.substring(0, name.lastIndexOf('-'))}:${name.substring(name.lastIndexOf('-') + 1)}")
+	}
+}

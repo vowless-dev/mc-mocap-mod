@@ -1,0 +1,87 @@
+// build script of fabric for 1.20.1, 1.20.2, 1.20.4, 1.20.6, 1.21.3, 1.21.4, 1.21.5, 1.21.8, 1.21.10, 1.21.11
+plugins
+{
+	id "net.fabricmc.fabric-loom-remap"
+}
+
+ext.loader = "fabric"
+apply from: rootProject.file("shared.gradle")
+
+repositories
+{
+	maven { url = "https://maven.parchmentmc.org/" }
+	maven { url = "https://maven.terraformersmc.com/releases/" }
+	maven { url = "https://oss.sonatype.org/content/repositories/snapshots" }
+	maven
+	{
+		url = "https://maven.maxhenkel.de/repository/public"
+		content { includeGroup "de.maxhenkel.voicechat" }
+	}
+	maven
+	{
+		url = "https://api.modrinth.com/maven"
+		content { includeGroup "maven.modrinth" }
+	}
+}
+
+dependencies
+{
+	minecraft "com.mojang:minecraft:${minecraft_version}"
+	mappings loom.layered {
+		officialMojangMappings()
+		parchment("org.parchmentmc.data:parchment-${parchment_minecraft}:${parchment_version}@zip")
+	}
+
+	modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+	compileOnly "de.maxhenkel.voicechat:voicechat-api:${voicechat_api_version}"
+}
+
+loom
+{
+	mixin.useLegacyMixinAp = false
+}
+
+// Real client tests, run with "gradlew :fabric:runClientGameTest" (uses its own run directory)
+fabricApi
+{
+	configureTests
+	{
+		createSourceSet = true
+		modId = "mocap-test"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}
+
+// voice chat is optional, set MOCAP_NO_VOICE=1 to test without it
+dependencies
+{
+	modGametestCompileOnly "maven.modrinth:simple-voice-chat:fabric-${minecraft_version}-${voicechat_version}"
+	if (System.getenv("MOCAP_NO_VOICE") == null) { modGametestRuntimeOnly "maven.modrinth:simple-voice-chat:fabric-${minecraft_version}-${voicechat_version}" }
+}
+
+// separate directories allow running multiple groups of tests at the same time
+if (System.getenv("MOCAP_TEST_DIR") != null)
+{
+	loom.runs.named("clientGameTest") { runDir = "build/run/" + System.getenv("MOCAP_TEST_DIR") }
+}
+
+// allows to run only selected tests, e.g. MOCAP_TEST="gui|pov"
+tasks.matching { it.name == "runClientGameTest" }.configureEach
+{
+	environment "MOCAP_TEST", System.getenv("MOCAP_TEST") ?: ".*"
+}
+
+// addons for other mods are built in their own projects and put into the jar, each only starts when its mod is installed (see addons/README.md)
+repositories { flatDir { dirs rootProject.file("addons/jars/fabric") } }
+dependencies
+{
+	// a file "<name>-<version>.jar" is found as module "addons:<name>:<version>"
+	(rootProject.file("addons/jars/fabric").listFiles() ?: []).findAll { it.name.endsWith(".jar") }.each
+	{
+		def name = it.name.substring(0, it.name.length() - 4)
+		include "addons:${name.substring(0, name.lastIndexOf('-'))}:${name.substring(name.lastIndexOf('-') + 1)}"
+	}
+}

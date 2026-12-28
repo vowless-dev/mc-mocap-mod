@@ -1,0 +1,82 @@
+// build script of forge for 1.21.1, 1.21.3, 1.21.4, 1.21.5, 1.21.8, 1.21.10, 1.21.11
+plugins
+{
+	id "net.minecraftforge.gradle"
+}
+
+ext.loader = "forge"
+apply from: rootProject.file("shared.gradle")
+
+minecraft
+{
+	mappings channel: "official", version: minecraft_version
+
+	runs
+	{
+		configureEach { workingDir = layout.projectDirectory.dir("run") }
+		register("client") { args "--mixin.config", "${mod_id}.mixins.json", "--mixin.config", "${mod_id}.forge.mixins.json" }
+		register("server") { args "--nogui", "--mixin.config", "${mod_id}.mixins.json", "--mixin.config", "${mod_id}.forge.mixins.json" }
+	}
+}
+
+repositories
+{
+	minecraft.mavenizer(it)
+	maven fg.forgeMaven
+	maven fg.minecraftLibsMaven
+	mavenCentral()
+	maven
+	{
+		url = "https://maven.maxhenkel.de/repository/public"
+		content { includeGroup "de.maxhenkel.voicechat" }
+	}
+}
+
+jar { manifest.attributes("MixinConfigs": "${mod_id}.mixins.json,${mod_id}.forge.mixins.json") }
+
+dependencies
+{
+	implementation minecraft.dependency("net.minecraftforge:forge:${forge_version}")
+	compileOnly "org.spongepowered:mixin:0.8.5"
+	compileOnly "de.maxhenkel.voicechat:voicechat-api:${voicechat_api_version}"
+}
+
+// Forge only finds the mod in development if its classes and resources are in the same directory
+sourceSets.each
+{
+	def dir = layout.buildDirectory.dir("sourcesSets/$it.name")
+	it.output.resourcesDir = dir
+	it.java.destinationDirectory = dir
+}
+
+// addons for other mods are built in their own projects and put into the jar, each only starts when its mod is installed (see addons/README.md).
+// Forge reads nested jars from META-INF/jarjar with a list of them in metadata.json, a file "<name>-<version>.jar" is listed as "addons:<name>"
+def addonJars = (rootProject.file("addons/jars/forge").listFiles() ?: []).findAll { it.name.endsWith(".jar") }.sort { it.name }
+def addonMetadata = layout.buildDirectory.file("addonJarJar/metadata.json")
+def writeAddonMetadata = tasks.register("addonJarJarMetadata")
+{
+	inputs.files(addonJars)
+	outputs.file(addonMetadata)
+	doLast
+	{
+		def jars = addonJars.collect
+		{
+			def name = it.name.substring(0, it.name.length() - 4)
+			def version = name.substring(name.lastIndexOf('-') + 1)
+			[identifier: [group: "addons", artifact: name.substring(0, name.lastIndexOf('-'))],
+			 version: [range: "[${version},)", artifactVersion: version], path: "META-INF/jarjar/${it.name}", isObfuscated: false]
+		}
+		def file = addonMetadata.get().asFile
+		file.parentFile.mkdirs()
+		file.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([jars: jars]))
+	}
+}
+jar
+{
+	if (!addonJars.isEmpty())
+	{
+		dependsOn writeAddonMetadata
+		from(addonJars) { into "META-INF/jarjar" }
+		from(addonMetadata) { into "META-INF/jarjar" }
+	}
+}
