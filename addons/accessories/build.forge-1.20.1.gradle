@@ -37,7 +37,7 @@ repositories
 }
 
 // Plays a test in the game: "gradlew :neoforge:runClient -PclientTest"
-if (project.hasProperty("clientTest")) { sourceSets.main.java.srcDirs rootProject.file("src/forge-clientTest/java"), rootProject.file("src/common-clientTest/java") }
+if (project.hasProperty("clientTest")) { sourceSets.main.java.srcDirs "src/forge-clientTest/java", "src/common-clientTest/java" }
 
 mixin { config "${mod_id}.mixins.json" }
 

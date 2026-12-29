@@ -32,8 +32,8 @@ repositories
 // Plays a test in the game: "gradlew :forge:runClient -PclientTest", Mocap Plus and Curios with official names have to be in "forge/run/mods"
 if (project.hasProperty("clientTest"))
 {
-	sourceSets.main.java.srcDirs rootProject.file("src/forge-clientTest/java"), rootProject.file("src/common-clientTest/java")
-	sourceSets.main.resources.srcDir rootProject.file("src/common-clientTest/resources")
+	sourceSets.main.java.srcDirs "src/forge-clientTest/java", "src/common-clientTest/java"
+	sourceSets.main.resources.srcDir "src/common-clientTest/resources"
 
 	// Forge only finds the mod in development if its classes and resources are in the same directory
 	def dir = layout.buildDirectory.dir("sourceSets/main")

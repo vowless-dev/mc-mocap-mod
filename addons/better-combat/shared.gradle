@@ -42,7 +42,7 @@ def addVariants = { String setName, List parts ->
     }
     set.resources.srcDir(dir)
 }
-addVariants("main", ["common", loader])
+addVariants("main", ["common", loader] + (project.hasProperty("clientTest") ? ["common-clientTest", loader + "-clientTest"] : [])) // the client tests of the addons are part of main
 afterEvaluate { addVariants("gametest", ["gametest"]) }
 
 processResources {
