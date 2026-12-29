@@ -43,7 +43,7 @@ def addVariants = { String setName, List parts ->
     set.resources.srcDir(dir)
 }
 addVariants("main", ["common", loader] + (project.hasProperty("clientTest") ? ["common-clientTest", loader + "-clientTest"] : [])) // the client tests of the addons are part of main
-afterEvaluate { addVariants("gametest", ["gametest"]) }
+afterEvaluate { addVariants("gametest", ["gametest", loader + "-gametest"]) }
 
 processResources {
     def replaceProperties = ["mod_name", "mod_jar_name", "mod_id", "mod_group", "mod_author", "version", "license", "homepage", "source_url",

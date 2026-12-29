@@ -16,6 +16,7 @@ sourceSets
 	gametest
 	{
 		java.srcDir "src/gametest/java"
+		java.srcDir "src/neoforge-gametest/java" // the default folder of the source set in the old module
 		java.exclude "**/FabricHarness.java"
 		resources.srcDir "src/gametest/resources"
 		resources.exclude "fabric.mod.json"
