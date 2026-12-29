@@ -108,10 +108,13 @@ public class TestSlots
 	}
 
 	/** Like clicking the button in the inventory. */
+	private static final Map<String, Boolean> sentVisible = new java.util.HashMap<>();
+
 	static void toggleFromClient(String slot, int index)
 	{
-		Player player = Minecraft.getInstance().player;
-		boolean visible = !TrinketsApi.getAttachment(player).getInventory(slot).isVisible(index);
+		// the last state sent, Trinkets doesn't always tell the client its own visibility
+		boolean visible = !sentVisible.getOrDefault(slot + index, true);
+		sentVisible.put(slot + index, visible);
 		Minecraft.getInstance().player.connection.send(new ServerboundCustomPayloadPacket(new ToggleVisibilityPayload(new TrinketSlotReference(slot, index), visible)));
 	}
 
