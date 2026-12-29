@@ -72,7 +72,13 @@ public class ContraptionPlayback
 		seats.keySet().removeIf(Entity::isRemoved);
 		blockSeats.keySet().removeIf(Entity::isRemoved);
 		sitting.removeIf((entity) -> entity.isRemoved() || !updateSeat(entity));
-		positions.forEach((entity, position) -> position.apply(entity));
+		positions.forEach((entity, position) ->
+		{
+			position.apply(entity);
+			//? if >=1.21.11 {
+			TrainSync.mark(entity); // so players see actors at their place on the train
+			//?}
+		});
 	}
 
 	/** @return false if the entity got up */

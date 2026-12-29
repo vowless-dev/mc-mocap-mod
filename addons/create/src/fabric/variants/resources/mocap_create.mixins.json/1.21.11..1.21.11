@@ -1,0 +1,8 @@
+{
+	"required": false,
+	"minVersion": "0.8",
+	"package": "net.vowless.mocapcreate.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": ["TrainSyncMixin"], "client": ["CarriageApproachMixin"],
+	"injectors": { "defaultRequire": 0 }
+}

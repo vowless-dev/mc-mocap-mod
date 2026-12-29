@@ -15,7 +15,8 @@
 	"license": "${license}",
 
 	"environment": "*",
-	"entrypoints": { "main": ["net.vowless.mocapcreate.MocapCreateFabric"] },
+	"entrypoints": { "main": ["net.vowless.mocapcreate.MocapCreateFabric"], "client": ["net.vowless.mocapcreate.MocapCreateFabricClient"] },
+	"mixins": ["mocap_create.mixins.json"],
 	"suggests": { "create": "*" },
 
 

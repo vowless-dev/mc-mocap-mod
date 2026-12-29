@@ -23,6 +23,12 @@ public class MocapCreateFabric implements ModInitializer
 	{
 		if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("create")) { return; }
 		MocapCreate.init();
+		//? if >=1.21.11 {
+		net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playC2S().register(StandingPayload.TYPE, StandingPayload.CODEC);
+		net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(StandingPayload.TYPE, (payload, context) ->
+				ReportedPosition.report(context.player(), payload.entityId(), new net.minecraft.world.phys.Vec3(payload.x(), payload.y(), payload.z())));
+		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ReportedPosition.forget(handler.player));
+		//?}
 		ServerTickEvents.END_SERVER_TICK.addPhaseOrdering(Event.DEFAULT_PHASE, AFTER_MOCAP);
 		ServerTickEvents.END_SERVER_TICK.register(AFTER_MOCAP, (server) -> ContraptionPlayback.onEndTick());
 		ServerLifecycleEvents.SERVER_STOPPED.register((server) -> ContraptionPlayback.onServerStop());

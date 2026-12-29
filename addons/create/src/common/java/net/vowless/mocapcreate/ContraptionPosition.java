@@ -39,6 +39,11 @@ public class ContraptionPosition implements MocapStateAction
 
 	public static ContraptionPosition fromEntity(Entity entity)
 	{
+		//? if >=1.21.11 {
+		TrainSync.mark(entity);
+		ReportedPosition.Found reported = entity.isPassenger() ? null : ReportedPosition.get(entity);
+		if (reported != null) { return new ContraptionPosition(ContraptionId.of(reported.contraption()), reported.local()); }
+		//?}
 		AbstractContraptionEntity contraption = entity.isPassenger() ? null : getContraptionBelow(entity);
 		return contraption != null
 				? new ContraptionPosition(ContraptionId.of(contraption), contraption.toLocalVector(entity.position(), 1.0f))

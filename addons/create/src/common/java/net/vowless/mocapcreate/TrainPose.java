@@ -75,8 +75,15 @@ public class TrainPose implements MocapStateAction
 
 	public static TrainPose fromEntity(Entity entity)
 	{
-		AbstractContraptionEntity contraption = entity.getVehicle() instanceof AbstractContraptionEntity vehicle ? vehicle : ContraptionPosition.getContraptionBelow(entity);
+		//? if >=1.21.11 {
+		ReportedPosition.Found reported = entity.isPassenger() ? null : ReportedPosition.get(entity); // see ReportedPosition
+		AbstractContraptionEntity contraption = entity.getVehicle() instanceof AbstractContraptionEntity vehicle ? vehicle
+				: reported != null ? reported.contraption() : ContraptionPosition.getContraptionBelow(entity);
+		//?} elif <1.21.11 {
+		/*AbstractContraptionEntity contraption = entity.getVehicle() instanceof AbstractContraptionEntity vehicle ? vehicle : ContraptionPosition.getContraptionBelow(entity);
+		*///?}
 		Train train = contraption instanceof CarriageContraptionEntity carriage && carriage.trainId != null ? Create.RAILWAYS.trains.get(carriage.trainId) : null;
+		if (System.getenv("MOCAP_CREATE_DEBUG") != null) { System.out.println("TPDEBUG tick " + entity.level().getGameTime() + " reported " + (reported != null) + " contraption " + (contraption != null) + " train " + (train != null) + " speed " + (train != null ? train.speed : 0)); }
 		if (train == null || train.derailed || train.graph == null) { return new TrainPose(null, 0.0f, List.of()); }
 
 		List<Point> points = new ArrayList<>();
@@ -142,6 +149,7 @@ public class TrainPose implements MocapStateAction
 	@Override public Result execute(MocapActionContext ctx)
 	{
 		Entity entity = ctx.getEntity();
+		if (System.getenv("MOCAP_CREATE_DEBUG") != null) { System.out.println("TPEXEC tick " + (entity != null ? entity.level().getGameTime() : -1) + " moved " + (entity != null && ContraptionPlayback.isMoved(ctx)) + " train " + (train != null)); }
 		if (entity == null || ContraptionPlayback.isMoved(ctx)) { return Result.IGNORED; }
 
 		// after leaving it the train moves on its own again

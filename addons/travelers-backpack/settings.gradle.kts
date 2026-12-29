@@ -27,7 +27,6 @@ stonecutter {
         version("1.20.1-fabric", "1.20.1").buildscript("build.fabric-1.20.1.gradle")
         version("1.20.1-forge", "1.20.1").buildscript("build.forge-1.20.1.gradle")
         version("1.20.2-fabric", "1.20.2").buildscript("build.fabric-1.20.1.gradle")
-        version("1.20.2-neoforge", "1.20.2").buildscript("build.neoforge-1.20.2.gradle")
         version("1.20.2-forge", "1.20.2").buildscript("build.forge-1.20.2.gradle")
         version("1.20.4-fabric", "1.20.4").buildscript("build.fabric-1.20.1.gradle")
         version("1.20.4-neoforge", "1.20.4").buildscript("build.neoforge-1.20.4.gradle")
