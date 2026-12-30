@@ -1,9 +1,7 @@
 # Mocap Plus - Woodwalkers
 
-Makes [Woodwalkers](https://modrinth.com/mod/woodwalkers) and [Remorphed](https://modrinth.com/mod/remorphed) morphs show up in mocap recordings. Old recordings need to be redone.
-
-Needs [Mocap Plus](https://modrinth.com/mod/mocap-plus) 1.5.4 and Woodwalkers. Only needed on the server.
+Records [Woodwalkers](https://modrinth.com/mod/woodwalkers) and [Remorphed](https://modrinth.com/mod/remorphed) morphs. Built into [Mocap Plus](https://modrinth.com/mod/mocap-plus) 1.5.10 and newer.
 
 ## Building
 
-Put the Mocap Plus, Woodwalkers, CraftedCore and Remorphed jars in `libs/fabric` and `libs/neoforge` and run `gradlew build`. Each Minecraft version is on its own branch.
+Built with the rest of Mocap Plus, see its [README](../../README.md#building). Put the jars of Mocap Plus, Woodwalkers, CraftedCore and Remorphed in `versions/<version>-<loader>/libs/<loader>`.

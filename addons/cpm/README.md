@@ -1,9 +1,7 @@
 # Mocap Plus - Customizable Player Models
 
-Makes [Customizable Player Models](https://modrinth.com/plugin/custom-player-models) show up in mocap recordings. Gestures work too. Old recordings need to be redone.
-
-Needs [Mocap Plus](https://modrinth.com/mod/mocap-plus). Only needed on the server.
+Records [Customizable Player Models](https://modrinth.com/plugin/custom-player-models) models and gestures. Built into [Mocap Plus](https://modrinth.com/mod/mocap-plus) 1.5.10 and newer.
 
 ## Building
 
-Put the Mocap Plus and Customizable Player Models jars in `libs/fabric`, `libs/neoforge` and `libs/forge` and run `gradlew build`. Each Minecraft version is on its own branch.
+Built with the rest of Mocap Plus, see its [README](../../README.md#building). Put the jars of Mocap Plus and Customizable Player Models in `versions/<version>-<loader>/libs/<loader>`.

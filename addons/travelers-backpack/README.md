@@ -1,9 +1,7 @@
 # Mocap Plus - Traveler's Backpack
 
-Makes backpacks from [Traveler's Backpack](https://modrinth.com/mod/travelersbackpack) show up in mocap recordings. Old recordings need to be redone.
-
-Needs [Mocap Plus](https://modrinth.com/mod/mocap-plus). Only needed on the server.
+Records backpacks from [Traveler's Backpack](https://modrinth.com/mod/travelersbackpack). Built into [Mocap Plus](https://modrinth.com/mod/mocap-plus) 1.5.10 and newer.
 
 ## Building
 
-Put the Mocap Plus and Traveler's Backpack jars (and what it needs) in `libs/fabric` and `libs/neoforge` and run `gradlew build`. Each Minecraft version is on its own branch.
+Built with the rest of Mocap Plus, see its [README](../../README.md#building). Put the jars of Mocap Plus, Traveler's Backpack and the mods it needs in `versions/<version>-<loader>/libs/<loader>`.

@@ -1,16 +1,9 @@
 # Mocap Plus - Valkyrien Skies
 
-Keeps actors on moving [Valkyrien Skies](https://modrinth.com/mod/valkyrien-skies) ships. The ship moves like it did while recording and the actors stay at the same place on it.
+Keeps actors on moving [Valkyrien Skies](https://modrinth.com/mod/valkyrien-skies) ships. The ship moves like it did while recording and the actors stay at their place on it. Built into [Mocap Plus](https://modrinth.com/mod/mocap-plus) 1.5.10 and newer.
 
-**How to use it**
-1. Install [Mocap Plus](https://modrinth.com/mod/mocap-plus), Valkyrien Skies and this addon
-2. Record with `/mocap record <name>` and stop with `/mocap stop`
-3. Play it with `/mocap play <name>`
-
-Only the server needs this addon. Recordings from before you installed it need to be redone.
-
-If you only want the players to move: `/mocap settings addons valkyrien_skies replay_ships false`
+`/mocap settings addons valkyrien_skies replay_ships false` only plays the players, the ship stays where it is.
 
 ## Building
 
-Put the Mocap Plus and Valkyrien Skies jars in `libs/fabric` and `libs/neoforge` (with `-local` at the end of the name there), the libraries from inside of Valkyrien Skies in `libs/nested` and run `gradlew build`.
+Built with the rest of Mocap Plus, see its [README](../../README.md#building). Put the jars of Mocap Plus and Valkyrien Skies in `versions/<version>-<loader>/libs/<loader>` (for Forge with `-local` at the end of the name) and the libraries from inside of Valkyrien Skies into `libs/nested`.

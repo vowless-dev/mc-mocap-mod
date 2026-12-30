@@ -1,16 +1,9 @@
 # Mocap Plus - Sable
 
-Keeps actors on moving [Sable](https://modrinth.com/mod/sable) structures. The structure moves like it did while recording and the actors stay at the same place on it.
+Keeps actors on moving [Sable](https://modrinth.com/mod/sable) structures. The structure moves like it did while recording and the actors stay at their place on it. Built into [Mocap Plus](https://modrinth.com/mod/mocap-plus) 1.5.10 and newer.
 
-**How to use it**
-1. Install [Mocap Plus](https://modrinth.com/mod/mocap-plus), Sable and this addon
-2. Record with `/mocap record <name>` and stop with `/mocap stop`
-3. Play it with `/mocap play <name>`
-
-Only the server needs this addon. Recordings from before you installed it need to be redone.
-
-If you only want the players to move: `/mocap settings addons sable replay_structures false`
+`/mocap settings addons sable replay_structures false` only plays the players, the structure stays where it is.
 
 ## Building
 
-Put the Mocap Plus and Sable jars in `libs/fabric` and `libs/neoforge`, the jars from inside of Sable in `libs/fabric` and `libs/nested-neoforge` and run `gradlew build`.
+Built with the rest of Mocap Plus, see its [README](../../README.md#building). Put the jars of Mocap Plus and Sable in `versions/<version>-<loader>/libs/<loader>` and the jars from inside of Sable into `libs/nested-neoforge` (NeoForge) or `libs/fabric` (Fabric).
