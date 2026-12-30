@@ -126,13 +126,15 @@ public class CreateTest implements FabricClientGameTest
 				samples++;
 				if (samples < 3) { continue; }
 				max = Math.max(max, distance);
-				client = Math.max(client, ctx.computeOnClient((minecraft) ->
+				double seen = ctx.computeOnClient((minecraft) ->
 				{
 					AbstractContraptionEntity contraption = contraption(minecraft.level);
 					if (contraption == null) { return 0.0; }
 					return minecraft.level.players().stream().filter((p) -> p != minecraft.player).findFirst()
 							.map((p) -> contraption.toLocalVector(p.position(), 1.0f).distanceTo(expected)).orElse(0.0);
-				}));
+				});
+				if (seen > 0.3) { trace.append(String.format("(players %.2f) ", seen)); }
+				client = Math.max(client, seen);
 				if (samples == 40) { ctx.takeScreenshot("standing"); }
 			}
 			System.out.println("CR: ride ended at " + rideEnd + ", distance at each tick " + trace);

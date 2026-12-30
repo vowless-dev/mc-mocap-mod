@@ -12,12 +12,12 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Where players stand on a contraption, as their client sees it. With Create Fly the server sees players on a moving train
- * behind their real place (the train arrives late at the client), so the place from the client is recorded instead.
+ * Which contraption players stand on, as their client sees it. With Create Fly the server sees players on a moving train
+ * behind their real place (the train arrives late at the client), so the server can't always find the contraption below them.
  */
 public class ReportedPosition
 {
-	private static final int MAX_AGE_TICKS = 5;
+	private static final int MAX_AGE_TICKS = 40; // slow clients (under 20 FPS) tick less often than the server
 	private static final Map<UUID, Report> reports = new ConcurrentHashMap<>();
 
 	public record Report(int entityId, Vec3 local, int tick) {}
@@ -25,6 +25,7 @@ public class ReportedPosition
 
 	public static void report(ServerPlayer player, int entityId, Vec3 local)
 	{
+		if (entityId < 0) { reports.remove(player.getUUID()); return; } // the player got off
 		if (!Double.isFinite(local.x) || !Double.isFinite(local.y) || !Double.isFinite(local.z) || local.lengthSqr() > 1.0e6) { return; }
 		reports.put(player.getUUID(), new Report(entityId, local, player.level().getServer().getTickCount()));
 	}

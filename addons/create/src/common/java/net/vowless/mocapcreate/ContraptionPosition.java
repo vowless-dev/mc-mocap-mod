@@ -41,8 +41,17 @@ public class ContraptionPosition implements MocapStateAction
 	{
 		//? if >=1.21.11 {
 		TrainSync.mark(entity);
+		// Trains are sent every tick near recordings (TrainSync), so the place the client saw is right. Other contraptions arrive
+		// at clients with a delay, and players see actors on them with the same delay, so there the place on the server is used.
 		ReportedPosition.Found reported = entity.isPassenger() ? null : ReportedPosition.get(entity);
-		if (reported != null) { return new ContraptionPosition(ContraptionId.of(reported.contraption()), reported.local()); }
+		if (reported != null && reported.contraption() instanceof com.zurrtum.create.content.trains.entity.CarriageContraptionEntity)
+		{
+			return new ContraptionPosition(ContraptionId.of(reported.contraption()), reported.local());
+		}
+		if (reported != null && getContraptionBelow(entity) == null)
+		{
+			return new ContraptionPosition(ContraptionId.of(reported.contraption()), reported.contraption().toLocalVector(entity.position(), 1.0f));
+		}
 		//?}
 		AbstractContraptionEntity contraption = entity.isPassenger() ? null : getContraptionBelow(entity);
 		return contraption != null
