@@ -140,7 +140,7 @@ dependencies.components.withModule("net.neoforged:minecraft-dependencies", NonSt
 configurations.configureEach { resolutionStrategy.force "cpw.mods:modlauncher:10.0.9" }
 
 // addons for other mods are built in their own projects and put into the jar, each only starts when its mod is installed (see addons/README.md)
-repositories { flatDir { dirs rootProject.file("addons/jars/" + stonecutter.current.version + "/neoforge") } }
+repositories { exclusiveContent { forRepository { flatDir { dirs rootProject.file("addons/jars/" + stonecutter.current.version + "/neoforge") } }; filter { includeGroup "addons" } } }
 dependencies
 {
 	// a file "<name>-<version>.jar" is found as module "addons:<name>:<version>"

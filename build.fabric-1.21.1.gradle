@@ -56,7 +56,7 @@ fabricApi
 }
 
 // addons for other mods are built in their own projects and put into the jar, each only starts when its mod is installed (see addons/README.md)
-repositories { flatDir { dirs rootProject.file("addons/jars/" + stonecutter.current.version + "/fabric") } }
+repositories { exclusiveContent { forRepository { flatDir { dirs rootProject.file("addons/jars/" + stonecutter.current.version + "/fabric") } }; filter { includeGroup "addons" } } }
 dependencies
 {
 	// a file "<name>-<version>.jar" is found as module "addons:<name>:<version>"
