@@ -146,7 +146,7 @@ public class ContraptionPosition implements MocapStateAction
 		ContraptionPlayback.Follow follow = isTrain(contraptionEntity) ? null : ContraptionPlayback.follow(entity);
 		if (follow == null) { entity.setPos(target); return; }
 
-		// players get the start of a contraption a bit later, so the actor waits for it (setting start_delay)
+		// players get the start of a contraption a bit later, so the actor waits for it (setting sync_with_contraption)
 		boolean moving = follow.lastTarget != null && target.distanceToSqr(follow.lastTarget) > PRECISION * PRECISION;
 		// only after it stood still for a while, a short stop while moving doesn't reach players either
 		if (moving && !follow.wasMoving && follow.stillTicks >= MIN_STILL_TICKS) { follow.hold = ContraptionPlayback.delay(entity); }

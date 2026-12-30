@@ -1,0 +1,40 @@
+// build script of fabric for 1.21.4, 1.21.8, 1.21.10, 1.21.11
+plugins
+{
+	id "net.fabricmc.fabric-loom-remap"
+}
+
+ext.loader = "fabric"
+apply from: rootProject.file("shared.gradle")
+
+dependencies
+{
+	minecraft "com.mojang:minecraft:${minecraft_version}"
+	mappings loom.officialMojangMappings()
+
+	modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+
+	// Mocap Plus, Essential, see README
+	modImplementation fileTree(dir: project.file("libs/fabric"), include: "*.jar")
+	modCompileOnly fileTree(dir: project.file("libs/essential"), include: "*.jar")
+	modImplementation fileTree(dir: project.file("libs/nested"), include: "*.jar") // libraries that Essential downloads
+}
+
+loom
+{
+	mixin.useLegacyMixinAp = false
+}
+
+// Real client test, run with "gradlew :fabric:runClientGameTest"
+fabricApi
+{
+	configureTests
+	{
+		createSourceSet = true
+		modId = "mocap_essential_test"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}

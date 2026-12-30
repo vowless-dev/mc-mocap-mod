@@ -1,0 +1,33 @@
+// build script of neoforge for 1.21.4, 1.21.8, 1.21.11, 26.1, 26.2, 26.3
+plugins
+{
+	id "net.neoforged.moddev"
+}
+
+ext.loader = "neoforge"
+apply from: rootProject.file("shared.gradle")
+
+neoForge
+{
+	version = neoforge_version
+
+	runs
+	{
+		client { client() }
+		server { server() }
+		gameTestServer { type = "gameTestServer" }
+	}
+
+	mods
+	{
+		"${mod_id}" { sourceSet sourceSets.main }
+	}
+}
+
+dependencies
+{
+	// Mocap Plus, Essential, see README
+	implementation fileTree(dir: project.file("libs/neoforge"), include: "*.jar")
+	compileOnly fileTree(dir: project.file("libs/essential-neoforge"), include: "*.jar")
+	compileOnly fileTree(dir: project.file("libs/nested"), include: "*.jar") // libraries that Essential downloads
+}

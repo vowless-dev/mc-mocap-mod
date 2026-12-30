@@ -5,7 +5,7 @@ Records [Create](https://modrinth.com/mod/create) and [Create Fly](https://modri
 ## Settings
 
 - `/mocap settings addons create replay_trains false` only plays the players, without moving the train.
-- `/mocap settings addons create start_delay 2` makes actors wait 2 ticks when the contraption under them starts moving. Players get the start of a contraption a bit later than the server, so with the default 0 they see actors move a moment before it. Trains with Create Fly don't need it.
+- `/mocap settings addons create sync_with_contraption false` lets actors move at once when the contraption under them starts. Players get the start of a contraption a bit later than the server, so by default actors wait that moment and players see them start together with it.
 
 Needs [Mocap Plus](https://modrinth.com/mod/mocap-plus) 1.5.4 or newer on the server. With Create Fly it should also be on the players' game: the server sees players standing on a moving train behind their real place, so their game tells it where they stand.
 

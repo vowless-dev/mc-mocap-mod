@@ -1,0 +1,46 @@
+// build script of forge for 1.21.1
+plugins
+{
+	id "net.minecraftforge.gradle"
+}
+
+ext.loader = "forge"
+apply from: rootProject.file("shared.gradle")
+
+minecraft
+{
+	mappings channel: "official", version: minecraft_version
+
+	runs
+	{
+		configureEach { workingDir = layout.projectDirectory.dir("run") }
+		register("client") {}
+		register("server") { args "--nogui" }
+	}
+}
+
+repositories
+{
+	minecraft.mavenizer(it)
+	maven fg.forgeMaven
+	maven fg.minecraftLibsMaven
+	mavenCentral()
+}
+
+dependencies
+{
+	implementation minecraft.dependency("net.minecraftforge:forge:${forge_version}")
+
+	// Mocap Plus, Essential, see README
+	compileOnly fileTree(dir: project.file("libs/forge"), include: "*.jar")
+	compileOnly fileTree(dir: project.file("libs/essential-forge"), include: "*.jar")
+	compileOnly fileTree(dir: project.file("libs/nested"), include: "*.jar") // libraries that Essential downloads
+}
+
+// Forge only finds the mod in development if its classes and resources are in the same directory
+sourceSets.each
+{
+	def dir = layout.buildDirectory.dir("sourcesSets/$it.name")
+	it.output.resourcesDir = dir
+	it.java.destinationDirectory = dir
+}

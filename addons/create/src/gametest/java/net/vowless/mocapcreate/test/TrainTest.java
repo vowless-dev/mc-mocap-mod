@@ -234,12 +234,19 @@ public class TrainTest implements FabricClientGameTest
 			if (samples < 5) { continue; }
 			if (distance(path, pos) > 0.3) { System.out.println("TR: ride tick " + i + ", actor at " + pos + ", away by " + distance(path, pos)); }
 			max = Math.max(max, distance(path, pos));
-			client = Math.max(client, ctx.computeOnClient((minecraft) ->
+			double seen = ctx.computeOnClient((minecraft) ->
 			{
 				CarriageContraptionEntity train = train(minecraft.level);
 				return train == null ? 0.0 : minecraft.level.players().stream().filter((p) -> p != minecraft.player).findFirst()
 						.map((p) -> distance(path, train.toLocalVector(p.position(), 1.0f))).orElse(0.0);
-			}));
+			});
+			if (seen > 0.6)
+			{
+				String clientSide = ctx.computeOnClient((minecraft) -> { var t = train(minecraft.level); var p = minecraft.level.players().stream().filter((q) -> q != minecraft.player).findFirst().orElse(null); return (t != null ? String.format("%.2f", t.getX()) : "-") + "/" + (p != null ? String.format("%.2f %.2f", p.getX(), p.getY()) : "-"); });
+				String serverSide = world.getServer().computeOnServer((server) -> String.format("%.2f/%.2f %.2f", train(level(server)).getX(), actor(server) != null ? actor(server).getX() : 0.0, actor(server) != null ? actor(server).getY() : 0.0));
+				System.out.println("TR: ride tick " + i + ", players see it away by " + String.format("%.2f", seen) + ", train/actor server " + serverSide + " client " + clientSide);
+			}
+			client = Math.max(client, seen);
 		}
 		drive(world, 0.0);
 		System.out.println("TR: " + name + ", actor on the train for " + samples + " ticks, away from its place " + max + ", for players " + client + ", sat for " + sat);

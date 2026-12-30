@@ -19,8 +19,8 @@ public class MocapCreate
 			if (extension == null) { LOGGER.error("Failed to register mocap extension!"); return; }
 			var settings = extension.createSettings("create", "Create");
 			ContraptionPlayback.replayTrains = settings.addBoolean("replay_trains", true, "Trains drive like in the recording. If disabled, they stay where they are and actors only keep their place on them");
-			ContraptionPlayback.startDelay = settings.addInteger("start_delay", 0, "Ticks that actors on a contraption wait when it starts moving. "
-					+ "Players get the start of a contraption a bit later than the server, so with 0 they see actors move a moment before it. 2 matches most players");
+			ContraptionPlayback.syncWithContraption = settings.addBoolean("sync_with_contraption", true, "Actors on a contraption start moving with it as players see it. "
+					+ "Players get the start of a contraption a bit later than the server, so without it they see actors move a moment before it");
 			extension.registerStateAction(0, (reader, data) -> new ContraptionPosition(reader), ContraptionPosition::fromEntity);
 			extension.registerStateAction(1, (reader, data) -> new ContraptionSeat(reader), ContraptionSeat::fromEntity);
 			extension.registerStateAction(2, (reader, data) -> new BlockSeat(reader), BlockSeat::fromEntity);

@@ -1,0 +1,72 @@
+// build script of neoforge for 1.21.1
+plugins
+{
+	id "net.neoforged.moddev"
+}
+
+ext.loader = "neoforge"
+apply from: rootProject.file("shared.gradle")
+
+sourceSets
+{
+	// the test is shared with Fabric
+	gametest
+	{
+		java.srcDir "src/gametest/java"
+		java.srcDir "src/neoforge-gametest/java" // the default folder of the source set in the old module
+		java.exclude "**/FabricHarness.java"
+		resources.srcDir "src/gametest/resources"
+		resources.exclude "fabric.mod.json"
+		compileClasspath += main.output
+		runtimeClasspath += main.output
+	}
+}
+
+neoForge
+{
+	version = neoforge_version
+	addModdingDependenciesTo sourceSets.gametest
+
+	mods
+	{
+		"${mod_id}" { sourceSet sourceSets.main }
+		"${mod_id}_test" { sourceSet sourceSets.gametest }
+	}
+
+	runs
+	{
+		client
+		{
+			client()
+			loadedMods = [mods."${mod_id}"]
+		}
+		server
+		{
+			server()
+			loadedMods = [mods."${mod_id}"]
+		}
+		clientTest
+		{
+			client()
+			gameDirectory = file("run/clientTest")
+			sourceSet = sourceSets.gametest
+			loadedMods = [mods."${mod_id}", mods."${mod_id}_test"]
+		}
+	}
+
+}
+
+dependencies
+{
+	// Mocap Plus, Essential, see README
+	implementation fileTree(dir: project.file("libs/neoforge"), include: "*.jar")
+	compileOnly fileTree(dir: project.file("libs/essential-neoforge"), include: "*.jar")
+	compileOnly fileTree(dir: project.file("libs/nested"), include: "*.jar") // libraries that Essential downloads
+}
+
+configurations
+{
+	gametestImplementation.extendsFrom implementation
+	gametestCompileOnly.extendsFrom compileOnly
+}
+

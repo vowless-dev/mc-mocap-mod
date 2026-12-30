@@ -102,8 +102,9 @@ public class CreateTest implements FabricClientGameTest
 		{
 			moveBack(ctx, world);
 			// a later start also tests the setting for players, who get the start of the platform a bit later
-			int startDelay = delay == 25 ? 2 : 0;
-			command(ctx, world, "mocap settings addons create start_delay " + startDelay);
+			boolean sync = delay == 25; // also tests sync_with_contraption off with the other one
+			int startDelay = sync ? 2 : 0;
+			command(ctx, world, "mocap settings addons create sync_with_contraption " + sync);
 			Vec3[] lastPlatform = {null};
 			int startTick = -1;
 			command(ctx, world, "mocap playback start standing");
@@ -157,7 +158,7 @@ public class CreateTest implements FabricClientGameTest
 			check(samples > 30, "actor should be on the platform");
 			check(max < 0.3, "actor should stay at its place, was " + max + " away");
 			check(client < 0.6, "players should see it there too, was " + client + " away");
-			command(ctx, world, "mocap settings addons create start_delay 0");
+			command(ctx, world, "mocap settings addons create sync_with_contraption true");
 			command(ctx, world, "mocap playback stop_all");
 		}
 	}

@@ -29,9 +29,9 @@ public class ContraptionPlayback
 	private static final Map<Entity, PlayedTrain> trains = new HashMap<>();
 	/** Without it only actors are moved. */
 	static MocapSetting<Boolean> replayTrains;
-	/** Ticks that actors wait when their contraption starts moving, see MocapCreate. */
-	static MocapSetting<Integer> startDelay;
-	private static final int MAX_START_DELAY = 20;
+	/** Actors wait a moment when their contraption starts moving, see MocapCreate. */
+	static MocapSetting<Boolean> syncWithContraption;
+	private static final int SYNC_TICKS = 2; // players get the start of a contraption about this much later
 	private static final Map<Entity, Integer> delays = new HashMap<>();
 	private static final Map<Entity, Follow> follows = new HashMap<>();
 	private static final Map<Entity, MocapActionContext> contexts = new HashMap<>();
@@ -60,7 +60,7 @@ public class ContraptionPlayback
 		if (position != null)
 		{
 			positions.put(entity, position);
-			delays.put(entity, Math.max(0, Math.min(startDelay.get(ctx), MAX_START_DELAY)));
+			delays.put(entity, syncWithContraption.get(ctx) ? SYNC_TICKS : 0);
 			contexts.put(entity, ctx);
 		}
 		else { positions.remove(entity); delays.remove(entity); follows.remove(entity); contexts.remove(entity); }
