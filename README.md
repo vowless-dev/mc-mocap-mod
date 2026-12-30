@@ -74,7 +74,7 @@ Mocap Plus also records what these mods add. The support is inside Mocap Plus an
 | [Traveler's Backpack](https://modrinth.com/mod/travelersbackpack) | Backpacks |
 | [Woodwalkers](https://modrinth.com/mod/woodwalkers), [Remorphed](https://modrinth.com/mod/remorphed) | Morphs |
 
-Not every mod exists for every Minecraft version and loader, so the support is only there where the mod is. Their settings are in `/mocap settings addons`.
+Settings for them are in `/mocap settings addons`.
 
 # Example
 
@@ -87,11 +87,11 @@ One recording of climbing stairs used multiple times in a scene with start delay
 ![](https://raw.githubusercontent.com/mt1006/mc-mocap-mod/_common/screenshots/example2.png)
 
 # Building
-All Minecraft versions and loaders are built from this branch with [Stonecutter](https://stonecutter.kikugie.dev/). Each version has its folder in `versions/<version>-<loader>`, the sources are in `src`, and code that differs between versions is marked with comments like `//? if >=1.21.11 {`.
+All versions are built from this branch with [Stonecutter](https://stonecutter.kikugie.dev/). Code that differs between versions is marked with comments like `//? if >=1.21.11 {`.
 
 ```
 gradlew :26.4-fabric:build      one version
 gradlew build                   all of them
 ```
 
-The support for other mods is in `addons/<mod>`, each a project of its own built the same way. After building them, `python addons/collect.py` puts their jars into `addons/jars/<version>/<loader>`, and from there the Mocap Plus build of that version puts them into its jar.
+Support for other mods is in `addons/<mod>`, each built the same way. After building them, `python addons/collect.py` copies their jars to `addons/jars`, where the Mocap Plus build picks them up.

@@ -1,8 +1,8 @@
 ===Version 1.5.10===
--Support for other mods is now inside Mocap Plus: Accessories, Better Combat, Carry On, Combat Roll, Create, Curios, Customizable Player Models, Emotecraft, Essential, Figura, Iron's Spells 'n Spellbooks, ParCool!, Sable, TaCZ, Traveler's Backpack, Trinkets, Valkyrien Skies and Woodwalkers. Each part only turns on when its mod is installed, the separate addon mods aren't needed anymore.
+-Support for other mods is now part of Mocap Plus: Accessories, Better Combat, Carry On, Combat Roll, Create, Curios, Customizable Player Models, Emotecraft, Essential, Figura, Iron's Spells 'n Spellbooks, ParCool!, Sable, TaCZ, Traveler's Backpack, Trinkets, Valkyrien Skies and Woodwalkers. Each part only works when its mod is installed.
 -Added support for Essential cosmetics and emotes.
--Create: added setting "sync_with_contraption" (true by default), so players see actors start moving together with a contraption instead of a moment before it.
--Create Fly: players standing on a moving train are now recorded at their real place on it, with Mocap Plus also installed on their game.
+-Added Create setting "sync_with_contraption" (true by default).
+-Fixed players standing on Create Fly trains being recorded in the wrong spot (needs Mocap Plus on the client too).
 
 ===Version 1.5.9===
 -Fixed separate playbacks starting a name list from the beginning, so their actors could get the same name.
