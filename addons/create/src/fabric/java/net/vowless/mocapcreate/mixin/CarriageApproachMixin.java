@@ -19,12 +19,18 @@ public class CarriageApproachMixin
 	@Unique private static final float QUICK_PART = 0.5f;
 	@Shadow private int ticksSince;
 	@Unique private int mocap$freshScore = 0;
+	@Unique private float mocap$moved = 0.0f; // part of the way to the last place from the server that was already gone
 
 	@ModifyVariable(method = "approach", at = @At("HEAD"), argsOnly = true)
 	private float closerWhenFresh(float partial)
 	{
+		if (ticksSince == 0) { mocap$moved = 0.0f; }
 		mocap$freshScore = ticksSince == 0 ? Math.min(mocap$freshScore + 1, MAX_SCORE) : Math.max(mocap$freshScore - 1, 0);
-		return mocap$freshScore >= QUICK_SCORE ? Math.max(partial, QUICK_PART) : partial;
+		float part = mocap$freshScore >= QUICK_SCORE ? Math.max(partial, QUICK_PART) : partial;
+		// never further than the place itself: when the next one is late, going on would overshoot it and Create drives it back
+		part = Math.max(0.0f, Math.min(part, 1.0f - mocap$moved));
+		mocap$moved += part;
+		return part;
 	}
 }
 //?}
