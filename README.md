@@ -14,6 +14,14 @@ It records:
 - chest contents and sign text
 - explosions
 - voice chat (with Simple Voice Chat)
+- emotes (with Emotecraft or Essential)
+- cosmetics, avatars and player models (with Essential, Figura or Customizable Player Models)
+- worn accessories (with Curios, Trinkets or Accessories)
+- attacks, rolls and parkour moves (with Better Combat, Combat Roll or ParCool!)
+- guns and spells (with TaCZ or Iron's Spells)
+- morphs (with Woodwalkers)
+- carried blocks and mobs, and backpacks (with Carry On or Traveler's Backpack)
+- trains, contraptions and ships (with Create, Sable or Valkyrien Skies)
 
 After you save recording, you can create a scene, to which you can add multiple recordings or other scenes, with parameters like player name, position offset, or start delay.
 
