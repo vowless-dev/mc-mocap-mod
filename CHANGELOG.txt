@@ -1,3 +1,6 @@
+===Version 1.5.11===
+-Added support for Pehkui and Pehkui Rebuilt: sizes of players and mobs are recorded.
+
 ===Version 1.5.10===
 -Support for other mods is now part of Mocap Plus: Accessories, Better Combat, Carry On, Combat Roll, Create, Curios, Customizable Player Models, Emotecraft, Essential, Figura, Iron's Spells 'n Spellbooks, ParCool!, Sable, TaCZ, Traveler's Backpack, Trinkets, Valkyrien Skies and Woodwalkers. Each part only works when its mod is installed.
 -Added support for Essential cosmetics and emotes.

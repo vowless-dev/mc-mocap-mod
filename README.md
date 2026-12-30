@@ -76,6 +76,7 @@ Mocap Plus also supports the following mods via built-in [addons](https://github
 | [Essential](https://modrinth.com/mod/essential) | Cosmetics and emotes |
 | [Figura](https://modrinth.com/mod/figura) | Avatars and pings |
 | [Iron's Spells 'n Spellbooks](https://modrinth.com/mod/irons-spells-n-spellbooks) | Spells, also charged and continuous ones |
+| [Pehkui](https://modrinth.com/mod/pehkui), [Pehkui Rebuilt](https://modrinth.com/mod/pehkui-rebuilt) | Sizes of players and mobs |
 | [ParCool!](https://modrinth.com/mod/parcool) | Wall runs, rolls, hanging on edges and other moves |
 | [Sable](https://modrinth.com/mod/sable), [Valkyrien Skies](https://modrinth.com/mod/valkyrien-skies) | Moving structures and ships with the actors on them |
 | [TaCZ](https://modrinth.com/mod/timeless-and-classics-zero) | Aiming, shooting and reloading guns |
