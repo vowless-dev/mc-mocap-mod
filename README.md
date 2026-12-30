@@ -54,7 +54,7 @@ Other useful commands:
 Recordings from the original mod still work.
 
 # Other mods
-Mocap Plus also records what these mods add. The support is inside Mocap Plus and only turns on when the other mod is installed, so nothing extra has to be downloaded. The separate addon mods from before aren't needed anymore.
+Mocap Plus also records what these mods add. The support is inside Mocap Plus and only turns on when the other mod is installed, so nothing extra has to be downloaded.
 
 | Mod | What gets recorded |
 |---|---|
