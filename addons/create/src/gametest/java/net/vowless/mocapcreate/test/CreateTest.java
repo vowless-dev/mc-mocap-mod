@@ -101,6 +101,11 @@ public class CreateTest implements FabricClientGameTest
 		for (int delay : new int[] {5, 25}) // it can also start later than in the recording
 		{
 			moveBack(ctx, world);
+			// a later start also tests the setting for players, who get the start of the platform a bit later
+			int startDelay = delay == 25 ? 2 : 0;
+			command(ctx, world, "mocap settings addons create start_delay " + startDelay);
+			Vec3[] lastPlatform = {null};
+			int startTick = -1;
 			command(ctx, world, "mocap playback start standing");
 			int playbackStart = time(world);
 			ctx.waitTicks(delay);
@@ -121,11 +126,16 @@ public class CreateTest implements FabricClientGameTest
 				});
 				if (distance == null) { continue; }
 				int tick = time(world) - playbackStart;
+				Vec3 platform = world.getServer().computeOnServer((server) -> contraption(server.overworld()) != null ? contraption(server.overworld()).position() : null);
+				if (startTick < 0 && platform != null && lastPlatform[0] != null && platform.distanceTo(lastPlatform[0]) > 0.0001) { startTick = tick; }
+				lastPlatform[0] = platform;
 				trace.append(String.format("%d:%.2f ", tick, distance));
+				boolean waiting = startDelay > 0 && startTick >= 0 && tick <= startTick + startDelay; // the actor waits for the platform on purpose
+				if (waiting) { trace.append("(waits) "); }
 				if (tick > rideEnd - 10) { continue; } // in the recording it already stopped
 				samples++;
 				if (samples < 3) { continue; }
-				max = Math.max(max, distance);
+				if (!waiting) { max = Math.max(max, distance); }
 				double seen = ctx.computeOnClient((minecraft) ->
 				{
 					AbstractContraptionEntity contraption = contraption(minecraft.level);
@@ -133,7 +143,12 @@ public class CreateTest implements FabricClientGameTest
 					return minecraft.level.players().stream().filter((p) -> p != minecraft.player).findFirst()
 							.map((p) -> contraption.toLocalVector(p.position(), 1.0f).distanceTo(expected)).orElse(0.0);
 				});
-				if (seen > 0.3) { trace.append(String.format("(players %.2f) ", seen)); }
+				if (seen > 0.3)
+				{
+					String clientSide = ctx.computeOnClient((minecraft) -> { var c = contraption(minecraft.level); var p = minecraft.level.players().stream().filter((q) -> q != minecraft.player).findFirst().orElse(null); return (c != null ? String.format("%.3f", c.getX()) : "-") + "/" + (p != null ? String.format("%.3f", p.getX()) : "-"); });
+					String serverSide = world.getServer().computeOnServer((server) -> String.format("%.3f/%.3f", contraption(server.overworld()).getX(), actor(server) != null ? actor(server).getX() : 0.0));
+					trace.append(String.format("(players %.2f, platform/actor server %s client %s) ", seen, serverSide, clientSide));
+				}
 				client = Math.max(client, seen);
 				if (samples == 40) { ctx.takeScreenshot("standing"); }
 			}
@@ -142,6 +157,7 @@ public class CreateTest implements FabricClientGameTest
 			check(samples > 30, "actor should be on the platform");
 			check(max < 0.3, "actor should stay at its place, was " + max + " away");
 			check(client < 0.6, "players should see it there too, was " + client + " away");
+			command(ctx, world, "mocap settings addons create start_delay 0");
 			command(ctx, world, "mocap playback stop_all");
 		}
 	}

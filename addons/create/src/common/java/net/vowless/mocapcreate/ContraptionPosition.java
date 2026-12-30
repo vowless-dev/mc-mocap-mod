@@ -22,6 +22,7 @@ public class ContraptionPosition implements MocapStateAction
 	private static final double PRECISION = 0.0001;
 	private static final double JUMP_HEIGHT = 1.5;
 	private static final int MAX_LAG_TICKS = 6;
+	private static final int MIN_STILL_TICKS = 3;
 	private final @Nullable ContraptionId contraption;
 	private final Vec3 pos;
 
@@ -131,7 +132,7 @@ public class ContraptionPosition implements MocapStateAction
 		Entity entity = ctx.getEntity();
 		if (entity == null || ContraptionPlayback.isMoved(ctx)) { return Result.IGNORED; }
 
-		ContraptionPlayback.setPosition(entity, contraption != null ? this : null);
+		ContraptionPlayback.setPosition(entity, contraption != null ? this : null, ctx);
 		return Result.OK;
 	}
 
@@ -140,6 +141,36 @@ public class ContraptionPosition implements MocapStateAction
 	{
 		if (entity.isPassenger()) { return; }
 		AbstractContraptionEntity contraptionEntity = contraption.find(entity.level());
-		if (contraptionEntity != null) { entity.setPos(contraptionEntity.toGlobalVector(pos, 1.0f)); }
+		if (contraptionEntity == null) { return; }
+		Vec3 target = contraptionEntity.toGlobalVector(pos, 1.0f);
+		ContraptionPlayback.Follow follow = isTrain(contraptionEntity) ? null : ContraptionPlayback.follow(entity);
+		if (follow == null) { entity.setPos(target); return; }
+
+		// players get the start of a contraption a bit later, so the actor waits for it (setting start_delay)
+		boolean moving = follow.lastTarget != null && target.distanceToSqr(follow.lastTarget) > PRECISION * PRECISION;
+		// only after it stood still for a while, a short stop while moving doesn't reach players either
+		if (moving && !follow.wasMoving && follow.stillTicks >= MIN_STILL_TICKS) { follow.hold = ContraptionPlayback.delay(entity); }
+		follow.stillTicks = moving ? 0 : follow.stillTicks + 1;
+		follow.wasMoving = moving;
+		follow.lastTarget = target;
+		if (follow.hold > 0 && follow.lastPos != null)
+		{
+			follow.hold--;
+			entity.setPos(follow.lastPos);
+			return;
+		}
+		follow.hold = 0;
+		follow.lastPos = target;
+		entity.setPos(target);
+	}
+
+	/** Trains are sent to players every tick near playbacks, see TrainSync. */
+	private static boolean isTrain(AbstractContraptionEntity contraption)
+	{
+		//? if >=1.21.11 {
+		return contraption instanceof com.zurrtum.create.content.trains.entity.CarriageContraptionEntity;
+		//?} elif <1.21.11 {
+		/*return false;
+		*///?}
 	}
 }

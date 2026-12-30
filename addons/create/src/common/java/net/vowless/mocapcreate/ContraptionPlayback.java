@@ -29,11 +29,41 @@ public class ContraptionPlayback
 	private static final Map<Entity, PlayedTrain> trains = new HashMap<>();
 	/** Without it only actors are moved. */
 	static MocapSetting<Boolean> replayTrains;
+	/** Ticks that actors wait when their contraption starts moving, see MocapCreate. */
+	static MocapSetting<Integer> startDelay;
+	private static final int MAX_START_DELAY = 20;
+	private static final Map<Entity, Integer> delays = new HashMap<>();
+	private static final Map<Entity, Follow> follows = new HashMap<>();
+	private static final Map<Entity, MocapActionContext> contexts = new HashMap<>();
 
-	static void setPosition(Entity entity, @Nullable ContraptionPosition position)
+	/** Where an actor was put in the last tick and if its place on the contraption moved then. */
+	static class Follow
 	{
-		if (position != null) { positions.put(entity, position); }
-		else { positions.remove(entity); }
+		@Nullable Vec3 lastTarget, lastPos;
+		boolean wasMoving;
+		int hold, stillTicks;
+	}
+
+	static @Nullable Follow follow(Entity entity)
+	{
+		int delay = delays.getOrDefault(entity, 0);
+		return delay > 0 ? follows.computeIfAbsent(entity, (e) -> new Follow()) : null;
+	}
+
+	static int delay(Entity entity)
+	{
+		return delays.getOrDefault(entity, 0);
+	}
+
+	static void setPosition(Entity entity, @Nullable ContraptionPosition position, MocapActionContext ctx)
+	{
+		if (position != null)
+		{
+			positions.put(entity, position);
+			delays.put(entity, Math.max(0, Math.min(startDelay.get(ctx), MAX_START_DELAY)));
+			contexts.put(entity, ctx);
+		}
+		else { positions.remove(entity); delays.remove(entity); follows.remove(entity); contexts.remove(entity); }
 	}
 
 	static void setSeat(Entity entity, @Nullable ContraptionSeat seat)
@@ -69,12 +99,19 @@ public class ContraptionPlayback
 			return false;
 		});
 		positions.keySet().removeIf(Entity::isRemoved);
+		delays.keySet().removeIf(Entity::isRemoved);
+		contexts.keySet().removeIf(Entity::isRemoved);
+		follows.keySet().removeIf((entity) -> entity.isRemoved() || !positions.containsKey(entity));
 		seats.keySet().removeIf(Entity::isRemoved);
 		blockSeats.keySet().removeIf(Entity::isRemoved);
 		sitting.removeIf((entity) -> entity.isRemoved() || !updateSeat(entity));
 		positions.forEach((entity, position) ->
 		{
+			Vec3 before = entity.position();
 			position.apply(entity);
+			// mocap already sent where it put the actor, so players have to get the place on the contraption too
+			MocapActionContext ctx = contexts.get(entity);
+			if (ctx != null && entity.position().distanceToSqr(before) > 1.0e-8) { ctx.fluentMovement(() -> teleportPacket(entity)); }
 			//? if >=1.21.11 {
 			TrainSync.mark(entity); // so players see actors at their place on the train
 			//?}
@@ -96,9 +133,22 @@ public class ContraptionPlayback
 		return true;
 	}
 
+	private static net.minecraft.network.protocol.Packet<?> teleportPacket(Entity entity)
+	{
+		//? if >=1.21.3 {
+		return new net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket(entity.getId(),
+				net.minecraft.world.entity.PositionMoveRotation.of(entity), java.util.Set.of(), entity.onGround());
+		//?} elif <1.21.3 {
+		/*return new net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket(entity);
+		*///?}
+	}
+
 	public static void onServerStop()
 	{
 		positions.clear();
+		delays.clear();
+		contexts.clear();
+		follows.clear();
 		seats.clear();
 		blockSeats.clear();
 		sitting.clear();
