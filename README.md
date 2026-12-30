@@ -53,6 +53,29 @@ Other useful commands:
 
 Recordings from the original mod still work.
 
+# Other mods
+Mocap Plus also records what these mods add. The support is inside Mocap Plus and only turns on when the other mod is installed, so nothing extra has to be downloaded. The separate addon mods from before aren't needed anymore.
+
+| Mod | What gets recorded |
+|---|---|
+| [Accessories](https://modrinth.com/mod/accessories), [Curios](https://modrinth.com/mod/curios), [Trinkets Updated](https://modrinth.com/mod/trinkets-updated) | Items in their slots, also cosmetic and hidden ones |
+| [Better Combat](https://modrinth.com/mod/better-combat) | Attacks with their animations, also with two weapons |
+| [Carry On](https://modrinth.com/mod/carry-on) | Carried blocks and mobs |
+| [Combat Roll](https://modrinth.com/mod/combat-roll) | Rolls |
+| [Create](https://modrinth.com/mod/create), [Create Fly](https://modrinth.com/mod/create-fly) | Trains and players on them, seats, other contraptions |
+| [Customizable Player Models](https://modrinth.com/plugin/custom-player-models) | Models and gestures |
+| [Emotecraft](https://modrinth.com/plugin/emotecraft) | Emotes |
+| [Essential](https://modrinth.com/mod/essential) | Cosmetics and emotes |
+| [Figura](https://modrinth.com/mod/figura) | Avatars and pings |
+| [Iron's Spells 'n Spellbooks](https://modrinth.com/mod/irons-spells-n-spellbooks) | Spells, also charged and continuous ones |
+| [ParCool!](https://modrinth.com/mod/parcool) | Wall runs, rolls, hanging on edges and other moves |
+| [Sable](https://modrinth.com/mod/sable), [Valkyrien Skies](https://modrinth.com/mod/valkyrien-skies) | Moving structures and ships with the actors on them |
+| [TaCZ](https://modrinth.com/mod/timeless-and-classics-zero) | Aiming, shooting and reloading guns |
+| [Traveler's Backpack](https://modrinth.com/mod/travelersbackpack) | Backpacks |
+| [Woodwalkers](https://modrinth.com/mod/woodwalkers), [Remorphed](https://modrinth.com/mod/remorphed) | Morphs |
+
+Not every mod exists for every Minecraft version and loader, so the support is only there where the mod is. Their settings are in `/mocap settings addons`.
+
 # Example
 
 Simple example of one recording used 4 times in a scene with time and position offset
@@ -62,3 +85,13 @@ Simple example of one recording used 4 times in a scene with time and position o
 One recording of climbing stairs used multiple times in a scene with start delay
 
 ![](https://raw.githubusercontent.com/mt1006/mc-mocap-mod/_common/screenshots/example2.png)
+
+# Building
+All Minecraft versions and loaders are built from this branch with [Stonecutter](https://stonecutter.kikugie.dev/). Each version has its folder in `versions/<version>-<loader>`, the sources are in `src`, and code that differs between versions is marked with comments like `//? if >=1.21.11 {`.
+
+```
+gradlew :26.4-fabric:build      one version
+gradlew build                   all of them
+```
+
+The support for other mods is in `addons/<mod>`, each a project of its own built the same way. After building them, `python addons/collect.py` puts their jars into `addons/jars/<version>/<loader>`, and from there the Mocap Plus build of that version puts them into its jar.
