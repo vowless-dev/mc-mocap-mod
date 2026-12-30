@@ -88,11 +88,11 @@ Settings for them are in `/mocap settings addons`.
 
 Simple example of one recording used 4 times in a scene with time and position offset
 
-![](https://raw.githubusercontent.com/mt1006/mc-mocap-mod/_common/screenshots/example1.png)
+![recording used 4 times in a scene with time and position offset](https://raw.githubusercontent.com/vowless-dev/mc-mocap-mod/_common/screenshots/example1.png)
 
 One recording of climbing stairs used multiple times in a scene with start delay
 
-![](https://raw.githubusercontent.com/mt1006/mc-mocap-mod/_common/screenshots/example2.png)
+![recording of climbing stairs used multiple times in a scene with start delay](https://raw.githubusercontent.com/vowless-dev/mc-mocap-mod/_common/screenshots/example2.png)
 
 # Building
 All versions are built from this branch with [Stonecutter](https://stonecutter.kikugie.dev/). Code that differs between versions is marked with comments like `//? if >=1.21.11 {`.
