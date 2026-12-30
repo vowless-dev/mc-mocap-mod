@@ -62,7 +62,7 @@ Other useful commands:
 Recordings from the original mod still work.
 
 # Other mods
-Mocap Plus also records what these mods add. The support is inside Mocap Plus and only turns on when the other mod is installed, so nothing extra has to be downloaded.
+Mocap Plus also supports the following mods via built-in [addons](https://github.com/vowless-dev/mc-mocap-mod/wiki/Addons).
 
 | Mod | What gets recorded |
 |---|---|
