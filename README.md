@@ -64,7 +64,7 @@ Other useful commands:
 Recordings from the original mod still work.
 
 # Other mods
-Mocap Plus also supports the following mods via built-in [addons](https://github.com/vowless-dev/mc-mocap-mod/wiki/Addons).
+Mocap Plus also supports the following mods, most of them via built-in [addons](https://github.com/vowless-dev/mc-mocap-mod/wiki/Addons).
 
 | Mod | What gets recorded |
 |---|---|
@@ -81,17 +81,18 @@ Mocap Plus also supports the following mods via built-in [addons](https://github
 | [Figura](https://modrinth.com/mod/figura) | Avatars and pings |
 | [Immersive Melodies](https://modrinth.com/mod/immersive-melodies) | Playing instruments, from the same point of the song |
 | [Iron's Spells 'n Spellbooks](https://modrinth.com/mod/irons-spells-n-spellbooks) | Spells, also charged and continuous ones |
-| [Pehkui](https://modrinth.com/mod/pehkui), [Pehkui Rebuilt](https://modrinth.com/mod/pehkui-rebuilt) | Sizes of players and mobs |
 | [ParCool!](https://modrinth.com/mod/parcool) | Wall runs, rolls, hanging on edges and other moves |
+| [Pehkui](https://modrinth.com/mod/pehkui), [Pehkui Rebuilt](https://modrinth.com/mod/pehkui-rebuilt) | Sizes of players and mobs |
 | [playerAnimator](https://modrinth.com/mod/playeranimator) | Animations of other mods that use it (needs Mocap Plus and playerAnimator on the clients) |
 | [Sable](https://modrinth.com/mod/sable), [Valkyrien Skies](https://modrinth.com/mod/valkyrien-skies) | Moving structures and ships with the actors on them |
+| [Simple Hats](https://modrinth.com/mod/simple-hats) | Hats, worn on the head or in accessory slots |
+| [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) | Voice chat, played from the actors |
+| [Sophisticated Backpacks](https://modrinth.com/mod/sophisticated-backpacks) | Backpacks, worn on the chest or in accessory slots |
 | [Spell Engine](https://modrinth.com/mod/spell-engine) | Spells, cast again by the actors |
 | [Superb Warfare](https://modrinth.com/mod/superb-warfare) | Shots, actors fire real bullets |
 | [TaCZ](https://modrinth.com/mod/timeless-and-classics-zero) | Aiming, shooting and reloading guns |
 | [Traveler's Backpack](https://modrinth.com/mod/travelersbackpack) | Backpacks |
 | [Woodwalkers](https://modrinth.com/mod/woodwalkers), [Remorphed](https://modrinth.com/mod/remorphed) | Morphs |
-
-Hats and backpacks worn in armor or accessory slots, like those of Simple Hats and Sophisticated Backpacks, are recorded without an addon.
 
 Settings for them are in `/mocap settings addons`.
 
