@@ -1,3 +1,7 @@
+===Version 1.5.12===
+-Added support for Cobblemon, Do a Barrel Roll, Immersive Melodies, playerAnimator, Spell Engine and Superb Warfare.
+-Added Superb Warfare setting "bullets_hurt" (true by default).
+
 ===Version 1.5.11===
 -Added support for Pehkui and Pehkui Rebuilt: sizes of players and mobs are recorded.
 

@@ -14,12 +14,14 @@ It records:
 - chest contents and sign text
 - explosions
 - voice chat (with Simple Voice Chat)
-- emotes (with Emotecraft or Essential)
+- emotes and animations (with Emotecraft, Essential or playerAnimator)
 - cosmetics, avatars and player models (with Essential, Figura or Customizable Player Models)
 - worn accessories (with Curios, Trinkets or Accessories)
-- attacks, rolls and parkour moves (with Better Combat, Combat Roll or ParCool!)
-- guns and spells (with TaCZ or Iron's Spells)
-- morphs (with Woodwalkers)
+- attacks, rolls, elytra rolls and parkour moves (with Better Combat, Combat Roll, Do a Barrel Roll or ParCool!)
+- guns and spells (with TaCZ, Superb Warfare, Iron's Spells or Spell Engine)
+- morphs and sizes (with Woodwalkers or Pehkui)
+- playing instruments (with Immersive Melodies)
+- Pokemon (with Cobblemon)
 - carried blocks and mobs, and backpacks (with Carry On or Traveler's Backpack)
 - trains, contraptions and ships (with Create, Sable or Valkyrien Skies)
 
@@ -69,19 +71,27 @@ Mocap Plus also supports the following mods via built-in [addons](https://github
 | [Accessories](https://modrinth.com/mod/accessories), [Curios](https://modrinth.com/mod/curios), [Trinkets Updated](https://modrinth.com/mod/trinkets-updated) | Items in their slots, also cosmetic and hidden ones |
 | [Better Combat](https://modrinth.com/mod/better-combat) | Attacks with their animations, also with two weapons |
 | [Carry On](https://modrinth.com/mod/carry-on) | Carried blocks and mobs |
+| [Cobblemon](https://modrinth.com/mod/cobblemon) | Pokemon, also sent out ones (add `cobblemon:pokemon` to `track_entities`) |
 | [Combat Roll](https://modrinth.com/mod/combat-roll) | Rolls |
 | [Create](https://modrinth.com/mod/create), [Create Fly](https://modrinth.com/mod/create-fly) | Trains and players on them, seats, other contraptions |
 | [Customizable Player Models](https://modrinth.com/plugin/custom-player-models) | Models and gestures |
+| [Do a Barrel Roll](https://modrinth.com/mod/do-a-barrel-roll) | Rolls while flying with an elytra |
 | [Emotecraft](https://modrinth.com/plugin/emotecraft) | Emotes |
 | [Essential](https://modrinth.com/mod/essential) | Cosmetics and emotes |
 | [Figura](https://modrinth.com/mod/figura) | Avatars and pings |
+| [Immersive Melodies](https://modrinth.com/mod/immersive-melodies) | Playing instruments, from the same point of the song |
 | [Iron's Spells 'n Spellbooks](https://modrinth.com/mod/irons-spells-n-spellbooks) | Spells, also charged and continuous ones |
 | [Pehkui](https://modrinth.com/mod/pehkui), [Pehkui Rebuilt](https://modrinth.com/mod/pehkui-rebuilt) | Sizes of players and mobs |
 | [ParCool!](https://modrinth.com/mod/parcool) | Wall runs, rolls, hanging on edges and other moves |
+| [playerAnimator](https://modrinth.com/mod/playeranimator) | Animations of other mods that use it (needs Mocap Plus and playerAnimator on the clients) |
 | [Sable](https://modrinth.com/mod/sable), [Valkyrien Skies](https://modrinth.com/mod/valkyrien-skies) | Moving structures and ships with the actors on them |
+| [Spell Engine](https://modrinth.com/mod/spell-engine) | Spells, cast again by the actors |
+| [Superb Warfare](https://modrinth.com/mod/superb-warfare) | Shots, actors fire real bullets |
 | [TaCZ](https://modrinth.com/mod/timeless-and-classics-zero) | Aiming, shooting and reloading guns |
 | [Traveler's Backpack](https://modrinth.com/mod/travelersbackpack) | Backpacks |
 | [Woodwalkers](https://modrinth.com/mod/woodwalkers), [Remorphed](https://modrinth.com/mod/remorphed) | Morphs |
+
+Hats and backpacks worn in armor or accessory slots, like those of Simple Hats and Sophisticated Backpacks, are recorded without an addon.
 
 Settings for them are in `/mocap settings addons`.
 

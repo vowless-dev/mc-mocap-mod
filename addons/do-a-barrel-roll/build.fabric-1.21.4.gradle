@@ -1,0 +1,50 @@
+// build script of fabric for 1.21.4, 1.21.5, 1.21.8, 1.21.10, 1.21.11
+plugins
+{
+	id "net.fabricmc.fabric-loom-remap"
+}
+
+ext.loader = "fabric"
+apply from: rootProject.file("shared.gradle")
+
+dependencies
+{
+	minecraft "com.mojang:minecraft:${minecraft_version}"
+	mappings loom.officialMojangMappings()
+
+	modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+
+	// Mocap Plus, Do a Barrel Roll, see README
+	modImplementation fileTree(dir: project.file("libs/fabric"), include: "*.jar")
+	modImplementation fileTree(dir: project.file("libs/nested"), include: "*.jar") // libraries from inside of the mods
+}
+
+loom
+{
+	mixin.useLegacyMixinAp = false
+}
+
+// Client test, run with "gradlew :fabric:runClientTest". The official tool doesn't exist on NeoForge, so a simple replacement from Mocap Plus is used
+fabricApi
+{
+	configureTests
+	{
+		createSourceSet = true
+		modId = "mocap_do_a_barrel_roll_test"
+		enableGameTests = false
+		enableClientGameTests = false
+		eula = true
+	}
+}
+
+loom.runs
+{
+	clientTest
+	{
+		inherit client
+		source sourceSets.gametest
+		environmentVariable "MOCAP_TEST", "1"
+		runDir "build/run/clientTest"
+	}
+}

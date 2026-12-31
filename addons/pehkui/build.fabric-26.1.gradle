@@ -30,7 +30,7 @@ fabricApi
 	configureTests
 	{
 		createSourceSet = true
-		modId = "mocap_woodwalkers_test"
+		modId = "mocap_pehkui_test"
 		enableGameTests = false
 		enableClientGameTests = false
 		eula = true

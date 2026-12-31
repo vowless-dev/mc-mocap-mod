@@ -1,0 +1,39 @@
+// build script of fabric for 1.20.1, 1.20.2, 1.20.4, 1.20.6, 1.21.1, 1.21.3
+plugins
+{
+	id "net.fabricmc.fabric-loom-remap"
+}
+
+ext.loader = "fabric"
+apply from: rootProject.file("shared.gradle")
+
+dependencies
+{
+	minecraft "com.mojang:minecraft:${minecraft_version}"
+	mappings loom.officialMojangMappings()
+
+	modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+
+	// Mocap Plus, Player Animator, see README
+	modImplementation fileTree(dir: project.file("libs/fabric"), include: "*.jar")
+	modImplementation fileTree(dir: project.file("libs/nested"), include: "*.jar") // libraries from inside of the mods
+}
+
+loom
+{
+	mixin.useLegacyMixinAp = false
+}
+
+// Client test, there is no official tool for it in this version, so a simple replacement from Mocap Plus is used
+fabricApi
+{
+	configureTests
+	{
+		createSourceSet = true
+		modId = "mocap_player_animator_test"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}
