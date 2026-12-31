@@ -1,3 +1,6 @@
+===Version 1.5.13===
+-Added support for Vivecraft and Visor: VR players are recorded with their head, hands and body trackers, and players in VR see actors move the same way.
+
 ===Version 1.5.12===
 -Added support for Cobblemon, Do a Barrel Roll, Immersive Melodies, playerAnimator, Spell Engine and Superb Warfare.
 -Added Superb Warfare setting "bullets_hurt" (true by default).

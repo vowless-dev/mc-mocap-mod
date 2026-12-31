@@ -24,6 +24,7 @@ It records:
 - Pokemon (with Cobblemon)
 - carried blocks and mobs, and backpacks (with Carry On or Traveler's Backpack)
 - trains, contraptions and ships (with Create, Sable or Valkyrien Skies)
+- VR players with their head and hands (with Vivecraft or Visor)
 
 After you save recording, you can create a scene, to which you can add multiple recordings or other scenes, with parameters like player name, position offset, or start delay.
 
@@ -92,6 +93,8 @@ Mocap Plus also supports the following mods, most of them via built-in [addons](
 | [Superb Warfare](https://modrinth.com/mod/superb-warfare) | Shots, actors fire real bullets |
 | [TaCZ](https://modrinth.com/mod/timeless-and-classics-zero) | Aiming, shooting and reloading guns |
 | [Traveler's Backpack](https://modrinth.com/mod/travelersbackpack) | Backpacks |
+| [Visor](https://modrinth.com/mod/visor) | VR players: head, hands, body trackers and fingers |
+| [Vivecraft](https://modrinth.com/mod/vivecraft) | VR players: head, hands and body trackers |
 | [Woodwalkers](https://modrinth.com/mod/woodwalkers), [Remorphed](https://modrinth.com/mod/remorphed) | Morphs |
 
 Settings for them are in `/mocap settings addons`.
